@@ -26,7 +26,7 @@ export function attachBrowserSession(sessionId, profile, page) {
 const FINAL = /\b(submit|send|finish|complete application|bewerbung (absenden|senden)|envoyer|soumettre)\b/i;
 const NAVIGATION = /\b(next|continue|back|previous|save|weiter|zurück|suivant|continuer)\b/i;
 export const finalControl = (label, type) => FINAL.test(label) || (type === "submit" && !NAVIGATION.test(label));
-export const pageHash = (page) => digest(JSON.stringify({ url: page.url, fields: page.fields.map(({ label, type, required, value, options, pageUrl }) => ({ label, type, required, value, options, pageUrl })), controls: page.controls.map(({ label, final }) => ({ label, final })) }));
+export const pageHash = (page) => digest(JSON.stringify({ url: page.url, fields: page.fields.map(({ label, type, required, value, options, pageUrl, fingerprint, group }) => ({ label, type, required, value, options, pageUrl, fingerprint, group })), controls: page.controls.map(({ label, final, fingerprint }) => ({ label, final, fingerprint })) }));
 
 function root(config) { return path.join(config.data, "browser"); }
 function profileName(input) { requireValue(["gmail", "portals"].includes(input.profile), "Choose the Gmail or portals profile."); return input.profile; }
@@ -102,6 +102,13 @@ async function connect(config, input, signal) {
   state.connected = true;
   return { opened: true, connected: true, email: state.account };
 }
+function elementFingerprint(element) {
+  return JSON.stringify({ tag: element.tagName, type: element.type, name: element.getAttribute("name"), id: element.id, role: element.getAttribute("role"), label: element.getAttribute("aria-label"), labelledBy: element.getAttribute("aria-labelledby"), placeholder: element.getAttribute("placeholder"), required: element.required || element.getAttribute("aria-required"), disabled: element.disabled || element.getAttribute("aria-disabled"), accept: element.getAttribute("accept"), multiple: element.multiple, href: element.getAttribute("href"), formAction: element.getAttribute("formaction"), formMethod: element.getAttribute("formmethod"), action: element.form?.action, method: element.form?.method });
+}
+export function incompleteFields(fields) {
+  return fields.some((field) => field.valid === false || field.required && (field.type === "checkbox" ? field.value !== "true" : field.type === "radio" ? field.value !== "true" && !fields.some((other) => other.type === "radio" && other.pageUrl === field.pageUrl && other.group && other.group === field.group && other.value === "true") : !field.value.trim()));
+}
+
 export async function observe(page) {
   const fields = [], controls = [], links = [];
   const refs = new Map();
@@ -117,11 +124,16 @@ export async function observe(page) {
       const visible = (element) => element && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
       const resolveId = (element, id) => element.getRootNode().getElementById?.(id) || document.getElementById(id);
       const text = (element) => element?.innerText?.trim() || element?.textContent?.trim() || "";
+      const labelText = (element) => {
+        const copy = element.cloneNode(true);
+        for (const control of copy.querySelectorAll('input,select,textarea,button,[role="option"]')) control.remove();
+        return copy.textContent?.trim() || "";
+      };
       const label = (element) => {
         const host = element.getRootNode().host;
         const labelled = (node) => (node?.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean).map((id) => text(resolveId(node, id))).join(" ").trim();
-        const explicit = [...(element.labels || [])].map(text).join(" ") || element.getAttribute("aria-label") || labelled(element)
-          || (host && ([...(host.labels || [])].map(text).join(" ") || host.getAttribute("aria-label") || labelled(host)));
+        const explicit = [...(element.labels || [])].map(labelText).join(" ") || element.getAttribute("aria-label") || labelled(element)
+          || (host && ([...(host.labels || [])].map(labelText).join(" ") || host.getAttribute("aria-label") || labelled(host)));
         if (explicit) return explicit;
         if (element.matches('button,a,[role="button"],[role="option"],input[type="submit"],input[type="button"]')) return text(element) || element.value || element.getAttribute("title") || element.getAttribute("name") || "Unlabelled control";
         let current = element;
@@ -158,7 +170,8 @@ export async function observe(page) {
           controls.push({ id, label: name, final: new RegExp(finalPattern, "i").test(name) || (type === "submit" && !new RegExp(navPattern, "i").test(name)) });
         } else {
           const context = text(element.closest('fieldset,[role="group"]')?.querySelector('legend,[role="heading"]')).slice(0, 500);
-          fields.push({ id, label: name, context, type, required: element.required || element.getAttribute("aria-required") === "true", value: ["checkbox", "radio"].includes(type) ? String(element.checked ?? element.getAttribute("aria-checked") === "true") : element.tagName === "SELECT" ? [...element.selectedOptions].map((option) => option.label).join(", ") : upload ? [...element.files].map((file) => file.name).join(", ") : element.value ?? element.textContent ?? "", options: element.tagName === "SELECT" ? [...element.options].map((option) => option.label) : [], pageUrl: location.href, valid: element.validity ? element.validity.valid : element.getAttribute("aria-invalid") !== "true" });
+          const group = element.getAttribute("name") || element.closest('[role="radiogroup"]')?.getAttribute("aria-label") || element.closest('[role="radiogroup"]')?.id || "";
+          fields.push({ id, label: name, context, type, required: element.required || element.getAttribute("aria-required") === "true" || element.closest('[role="radiogroup"]')?.getAttribute("aria-required") === "true", group: group ? `${frameIndex}:${group}` : "", value: ["checkbox", "radio"].includes(type) ? String(element.checked ?? element.getAttribute("aria-checked") === "true") : element.tagName === "SELECT" ? [...element.selectedOptions].map((option) => option.label).join(", ") : upload ? [...element.files].map((file) => file.name).join(", ") : element.value ?? element.textContent ?? "", options: element.tagName === "SELECT" ? [...element.options].map((option) => option.label) : [], pageUrl: location.href, valid: element.validity ? element.validity.valid : element.getAttribute("aria-invalid") !== "true" });
         }
       }
       for (const { element, widget, id } of combos) {
@@ -173,7 +186,11 @@ export async function observe(page) {
       return { fields, controls, shadowRootCount: roots.length - 1, links: roots.flatMap((root) => [...root.querySelectorAll("a[href]")]).filter(visible).map((link) => ({ label: text(link).slice(0, 300), url: link.href })).filter((link) => /^https?:/.test(link.url)), text: [document.body?.innerText || "", ...roots.slice(1).filter((root) => visible(root.host)).map((root) => [...root.children].filter(visible).map((node) => node.innerText || "").join("\n"))].join("\n").slice(0, 30_000) };
 
     }, { token, frameIndex, finalPattern: FINAL.source, navPattern: NAVIGATION.source });
-    for (const field of [...result.fields, ...result.controls]) refs.set(field.id, frame.locator(`[data-btalalos-ref="${field.id}"]`));
+    await Promise.all([...result.fields, ...result.controls].map(async (field) => {
+      const locator = frame.locator(`[data-btalalos-ref="${field.id}"]`);
+      refs.set(field.id, locator);
+      field.fingerprint = await locator.evaluate(elementFingerprint);
+    }));
     fields.push(...result.fields); controls.push(...result.controls); links.push(...result.links); texts.push(result.text);
     shadowRootCount += result.shadowRootCount;
   }
@@ -241,11 +258,13 @@ export async function browserOperation(config, input, signal) {
     const index = session.observation?.controls.findIndex((control) => control.id === input.controlId) ?? -1;
     const fresh = await observe(session.page);
     Object.assign(session, fresh);
-    if (index < 0 || !fresh.observation.controls[index]?.final || input.authorizationHash !== pageHash(fresh.observation) || fresh.observation.fields.some((field) => field.valid === false)) return { attempted: false, observation: fresh.observation, reason: "The reviewed page changed or contains invalid fields. Review it again before submission." };
+    if (index < 0 || !fresh.observation.controls[index]?.final || input.authorizationHash !== pageHash(fresh.observation) || incompleteFields(fresh.observation.fields)) return { attempted: false, observation: fresh.observation, reason: "The reviewed page changed or contains invalid fields. Review it again before submission." };
     input = { ...input, controlId: fresh.observation.controls[index].id };
   }
   const locator = session.refs.get(input.fieldId || input.controlId);
   requireValue(locator && await locator.count() === 1, "The page changed. Inspect it again before acting.");
+  const observed = [...session.observation.fields, ...session.observation.controls].find((item) => item.id === (input.fieldId || input.controlId));
+  requireValue(session.page.url() === session.observation.url && observed?.fingerprint === await locator.evaluate(elementFingerprint), "The field or control changed. Inspect the page again before acting.");
   if (input.command === "expand") {
     const field = session.observation.fields.find((field) => field.id === input.fieldId);
     requireValue(field?.type === "combobox", "Choose an observed custom dropdown to expand.");

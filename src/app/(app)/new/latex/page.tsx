@@ -4,13 +4,13 @@ import { NewLatex } from "@/components/preparation/new-latex";
 import { loadProject } from "@/lib/preparation/data";
 import { projectSchema } from "@/lib/preparation/types";
 import { prisma } from "@/lib/prisma";
-import { postingText } from "@/lib/job-search/search";
+import { safeLink, postingText } from "@/lib/job-search/search";
 import { getStartup, startupPostingText } from "@/lib/startups/store";
 export const metadata = { title: "New LaTeX application" };
 export default async function NewLatexPage({
   searchParams,
 }: PageProps<"/new/latex">) {
-  const { posting, startup } = await searchParams;
+  const { posting, startup, url } = await searchParams;
   const project = await loadProject();
   const profiles = await prisma.applicationProfile.findMany({
     select: { id: true, name: true },
@@ -40,7 +40,7 @@ export default async function NewLatexPage({
               ? startupPostingText(startupSource)
               : ""
         }
-        initialUrl={source?.url ?? startupSource?.website ?? ""}
+        initialUrl={source?.url ?? startupSource?.website ?? (typeof url === "string" ? safeLink(url) : "")}
       />
     </>
   );

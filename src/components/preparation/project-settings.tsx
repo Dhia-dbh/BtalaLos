@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/toast";
@@ -116,6 +117,8 @@ export function ProjectSettings({
                     cvPath: "",
                     letterPath: "",
                     editablePaths: [],
+                    phdContextPaths: [],
+                    jobContextPaths: [],
                   },
             );
           }}
@@ -218,6 +221,7 @@ export function ProjectSettings({
             </option>
           ))}
         </Select>
+        {(["phdContextPaths", "jobContextPaths"] as const).map((key) => <ContextPathsEditor key={`${project.repository}:${key}`} label={key === "phdContextPaths" ? "PhD read-only templates and reference files" : "Job read-only templates and reference files"} paths={project[key] ?? []} onChange={(paths) => setProject({ ...project, [key]: paths })} />)}
         <p className="text-sm text-muted">
           These CLI defaults control new LaTeX applications. AI provider settings
           control native documents and other AI tools. Existing preparations retain their saved settings.
@@ -270,4 +274,9 @@ export function ProjectSettings({
       </Card>
     </>
   );
+}
+
+function ContextPathsEditor({ label, paths, onChange }: { label: string; paths: string[]; onChange: (paths: string[]) => void }) {
+  const [text, setText] = useState(paths.join("\n"));
+  return <Textarea label={label} rows={5} value={text} onChange={(event) => { setText(event.target.value); onChange(event.target.value.split("\n").map((path) => path.trim()).filter(Boolean)); }} hint="One repository-relative .tex, .md or .txt path per line. Current file contents are snapshotted as read-only context, including uncommitted templates. Files are never authorized for editing." />;
 }

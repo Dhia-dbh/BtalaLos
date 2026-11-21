@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SEARCH_FIELDS } from "@/lib/application-search";
 import { preparationRequest } from "./client";
+import { RecruiterFollowup } from "./recruiter-followup";
 import { JobFormAnswers } from "./job-form-answers";
 import { RequirementsAssessment } from "./requirements-assessment";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,7 @@ export function Overview({ applicationId }: { applicationId: string }) {
   return <section className="mx-auto grid w-full max-w-3xl gap-4 p-6" aria-label="Job overview">
     <div className="flex justify-between"><h2 className="font-serif text-section">Overview</h2>{!draft && <Button disabled={Boolean(saved.active)} onClick={() => setDraft(structuredClone(saved))}>Edit details</Button>}</div>
     <p className="text-sm">Application type: {saved.applicationType === "JOB" ? "Job — base CV retained" : "PhD — CV and letter tailored"}</p>
-    {saved.applicationType === "JOB" && <JobFormAnswers applicationId={applicationId} />}
+    {saved.applicationType === "JOB" && <><JobFormAnswers applicationId={applicationId} /><RecruiterFollowup applicationId={applicationId} /></>}
     <RequirementsAssessment key={JSON.stringify([saved.requirements, saved.postingText])} applicationId={applicationId} />
     <p className="text-sm text-muted">Changes apply to subsequent generation. Existing documents remain as generated.</p>
     {Boolean(saved.active) && <p>Cancel preparation before editing its inputs.</p>}

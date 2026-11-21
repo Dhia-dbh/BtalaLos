@@ -72,6 +72,14 @@ if (args[0] === "app-server") {
         ),
       })),
     };
+    if (prompt.includes("Return its path as templatePath.")) {
+      const marker = "READ-ONLY SOURCE CONTEXT:\n";
+      const start = prompt.indexOf(marker) + marker.length;
+      const context = JSON.parse(prompt.slice(start, prompt.indexOf("\nCV INSTRUCTIONS:", start)));
+      const template = Object.entries(context).find(([, content]) => content.includes("\\begin{document}"));
+      answer.templatePath = template[0];
+      answer.files = answer.files.map((file) => file.path === "letter.tex" ? { ...file, content: template[1].replace("Original letter.", "Position-specific alignment.") } : file);
+    }
     if (
       prompt.includes("Shorten only overflowing") &&
       !prompt.includes("NEVER_FIT")

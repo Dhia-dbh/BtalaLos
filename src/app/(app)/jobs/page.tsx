@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 
 import { isAiUsable } from "@/lib/ai/config";
 import { handsOffToClaude } from "@/lib/connector/handoff";
-import { loadJobSearchConfig } from "@/lib/job-search/config";
+import { loadSettings } from "@/lib/settings-data";
+import { JOB_SOURCES } from "@/lib/job-search/search";
+import { credentialsFor, loadJobSearchConfig } from "@/lib/job-search/config";
 import { COUNTRIES } from "@/lib/job-search/countries";
 import { defaultSearch, latestRole, queryFromParams, viewFromParams } from "@/lib/job-search/search";
 import { countSearches, listSearches, loadSearch } from "@/lib/posting-searches";
@@ -44,6 +46,8 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
   return (
     <JobsScreen
       source={config.source}
+      interests={(await loadSettings()).searchInterests}
+      availableSources={JOB_SOURCES.filter((source) => { try { credentialsFor(config, source); return true; } catch { return false; } })}
       arbeitsagenturNote={config.source === "ARBEITSAGENTUR" && !config.arbeitsagentur.acceptedAt}
       scoreInClaude={scoreInClaude}
       // Named here: the browser's ICU can name a few countries differently from the server's.
@@ -72,5 +76,5 @@ async function profileSearch() {
     prisma.experience.findMany({ select: { role: true, current: true, startYear: true, startMonth: true, endYear: true, endMonth: true } }),
   ]);
   const field = (key: string) => fields.find((entry) => entry.key === key)?.value ?? "";
-  return defaultSearch({ role: latestRole(experience), city: field("city"), country: field("country") });
+  return defaultSearch({ role: latestRole(experience), city: "", country: field("country") });
 }

@@ -9,7 +9,7 @@ import { EMPTY_QUERY, POSTED_WITHIN, safeLink, type FoundPosting, type SearchPag
 import { plainText } from "./text";
 
 const BASE = "https://freehire.me/api/v1";
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 50;
 const maybeText = z.string().nullish();
 const resultSchema = z.object({
   public_slug: z.string().min(1),
@@ -59,7 +59,7 @@ async function searchPage(query: SearchQuery, { key }: SourceCredentials["FREEHI
   const offset = next === null ? 0 : Number(next.replace(/^offset:/, ""));
   if (!Number.isInteger(offset) || offset < 0 || offset + PAGE_SIZE > 10_000) throw jobSearchError("changed", "FREEHIRE");
   const url = new URL(`${context.baseUrl ?? BASE}/agent/jobs/search`);
-  url.searchParams.set("q", query.keywords);
+  url.searchParams.set("q", query.requireAllTerms && query.keywords.trim() ? `"${query.keywords.replaceAll('"', "")}"` : query.keywords);
   url.searchParams.set("description_format", "text");
   url.searchParams.set("limit", String(PAGE_SIZE));
   url.searchParams.set("offset", String(offset));
@@ -90,6 +90,7 @@ async function searchPage(query: SearchQuery, { key }: SourceCredentials["FREEHI
   const following = offset + PAGE_SIZE;
   return {
     postings,
+    total: answer.data.meta.total,
     next: answer.data.data.length > 0 && following < answer.data.meta.total && following + PAGE_SIZE <= 10_000 ? `offset:${following}` : null,
   };
 }

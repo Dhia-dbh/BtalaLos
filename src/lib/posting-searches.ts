@@ -7,7 +7,9 @@ import {
   EMPTY_QUERY,
   foundPostingSchema,
   postingKey,
+  linkKey,
   searchQuerySchema,
+  searchCoverageSchema,
   type FoundPosting,
   type PastSearchDay,
   type SearchProblem,
@@ -15,6 +17,7 @@ import {
   type ShownPosting,
   type StoredSearch,
 } from "@/lib/job-search/search";
+import { mergeCoverage, uniquePostings } from "@/lib/job-search/multi";
 import { postingStates } from "@/lib/postings";
 import { prisma } from "@/lib/prisma";
 
@@ -50,7 +53,7 @@ export async function runSearch(query: SearchQuery): Promise<{ ok: true; id: str
   const answer = await askSource(query);
   if (!answer.ok) return answer;
   const search = await prisma.postingSearch.create({
-    data: { source: answer.source, query, postings: answer.postings, found: answer.postings.length, next: answer.next },
+    data: { source: answer.source, query, postings: answer.postings, found: answer.postings.length, next: answer.next, ...(answer.coverage ? { coverage: answer.coverage } : {}) },
     select: { id: true },
   });
   return { ok: true, id: search.id };
@@ -66,6 +69,7 @@ export async function loadSearch(id?: string, { timeZone, now = new Date() }: { 
     id: search.id,
     source: search.source,
     query: queryOf(search.query),
+    coverage: search.coverage ? searchCoverageSchema.parse(search.coverage) : undefined,
     ranAt: ranAtLabel(search.createdAt, timeZone, now),
     postings: await withStates(postingsOf(search.postings)),
     next: search.next,
@@ -73,18 +77,19 @@ export async function loadSearch(id?: string, { timeZone, now = new Date() }: { 
 }
 
 /** "Show more": the next page from the search's own source, added to the kept search. */
-export async function showMoreFor(id: string): Promise<{ ok: true; postings: ShownPosting[]; next: string | null } | SearchProblem> {
+export async function showMoreFor(id: string): Promise<{ ok: true; postings: ShownPosting[]; next: string | null; coverage?: import("@/lib/job-search/search").SearchCoverage } | SearchProblem> {
   const search = await prisma.postingSearch.findUnique({ where: { id } });
   if (!search) return { ok: false, problem: "changed", message: "That search is no longer kept. Search again." };
   if (!search.next) return { ok: true, postings: [], next: null };
   const answer = await askSource(queryOf(search.query), { source: search.source, next: search.next });
   if (!answer.ok) return answer;
   const kept = postingsOf(search.postings);
-  const seen = new Set(kept.map(postingKey));
-  const added = answer.postings.filter((posting) => !seen.has(postingKey(posting)));
-  const postings = [...kept, ...added];
-  await prisma.postingSearch.update({ where: { id }, data: { postings, found: postings.length, next: answer.next } });
-  return { ok: true, postings: await withStates(added), next: answer.next };
+  const postings = uniquePostings([...kept, ...answer.postings]);
+  const previous = new Set(kept.map((posting) => posting.url ? linkKey(posting.url) : postingKey(posting)));
+  const added = postings.filter((posting) => !previous.has(posting.url ? linkKey(posting.url) : postingKey(posting)));
+  const coverage = mergeCoverage(search.coverage ? searchCoverageSchema.parse(search.coverage) : [], answer.coverage);
+  await prisma.postingSearch.update({ where: { id }, data: { postings, found: postings.length, next: answer.next, coverage } });
+  return { ok: true, postings: await withStates(added), next: answer.next, coverage };
 }
 
 /** Every kept search, newest first, grouped by the day it ran in the user's time zone. */

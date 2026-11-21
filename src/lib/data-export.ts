@@ -44,14 +44,14 @@ import { appVersion } from "@/lib/version";
 
 export const EXPORT_FORMAT = "dossier-export";
 /** Bump when the file's shape changes; imports refuse versions they don't know. 2 added Find jobs' postings and keys (E14-9), 3 projects (PRO-13) and the job agent (E16), 4 facts (PRO-14, APP-15), 5 publications (#218), the profile photo's theme and application options (#224) and Startups (#222); 6 application preparation, profiles, supporting PDFs and artifact manifests. */
-export const EXPORT_SCHEMA_VERSION = 10;
+export const EXPORT_SCHEMA_VERSION = 11;
 /** The versions imports can read. */
-export const EXPORT_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+export const EXPORT_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
 /** The setting that holds the encrypted API key, which only this server can read. */
 const API_KEY_SETTING = "apiKeyEnc";
 /** The settings that hold encrypted keys, which only this server can read: never exported as they are. */
-export const SECRET_SETTINGS: readonly string[] = [API_KEY_SETTING, "jsearchKeyEnc", "adzunaKeyEnc", "freehireKeyEnc", "browserAiKeyEnc"];
+export const SECRET_SETTINGS: readonly string[] = [API_KEY_SETTING, "jsearchKeyEnc", "adzunaKeyEnc", "freehireKeyEnc", "browserAiKeyEnc", "braveSearchKeyEnc"];
 /** The settings that belong to this install rather than its data (the usage ping's and its consent, the update check's, the Google client and the browser's time zone): never exported, and kept by an import. */
 export const INSTALL_SETTINGS: readonly string[] = [
   "usagePingId",
@@ -318,6 +318,7 @@ const postingSearch = z.object({
   source: z.enum(PostingSource),
   query: z.unknown(),
   postings: z.unknown(),
+  coverage: z.unknown().optional(),
   found: int,
   next: text.nullable(),
   createdAt: date,
@@ -328,6 +329,7 @@ const packageProfile = z.object({ id: text, name: text, version: int, items: bun
 const supportingVersion = z.object({ id: text, documentId: text, version: int, path: text, checksum: text, pages: int, createdAt: date });
 const supportingDocument = z.object({ id: text, name: text, deletedAt: optionalDate, versions: z.array(supportingVersion).min(1) });
 const preparation = z.object({ id: text, applicationId: text, kind: text, status: text, snapshot: z.unknown(), steps: z.unknown(), error: text.nullable(), createdAt: date, finishedAt: optionalDate });
+const recruiterFollowup = z.object({ id: text, applicationId: text, candidates: z.unknown(), selectedUrl: text, message: text, query: text, evidence: z.unknown(), revision: int, createdAt: date, updatedAt: date });
 const browserRun = z.object({ id: text, applicationId: text.nullable(), kind: text, status: text, revision: int, snapshot: z.unknown(), error: text.nullable(), createdAt: date, updatedAt: date, finishedAt: optionalDate, events: z.array(z.object({ id: text, kind: text, data: z.unknown(), createdAt: date })) });
 const artifact = z.object({ id: text, applicationId: text, runId: text, role: text, version: int, path: text, checksum: text, pages: int.nullable(), manifest: z.unknown(), createdAt: date });
 
@@ -346,7 +348,7 @@ const generationTrace = z.object({ id: text, applicationId: text.nullable(), typ
 /** An export file as read back (E10-6). */
 export const exportSchema = z.object({
   format: z.literal(EXPORT_FORMAT),
-  schemaVersion: z.literal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+  schemaVersion: z.literal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]),
   appVersion: text,
   exportedAt: date,
   profile: z.object({
@@ -368,13 +370,14 @@ export const exportSchema = z.object({
   /** The AI provider's key in plain text, only when the user asked for it. */
   apiKey: text.optional(),
   /** The job sources' keys in plain text, likewise (E14-9). */
-  jobSourceKeys: z.object({ jsearch: text.optional(), adzuna: text.optional(), freehire: text.optional() }).optional(),
+  jobSourceKeys: z.object({ jsearch: text.optional(), adzuna: text.optional(), freehire: text.optional(), brave: text.optional() }).optional(),
   applications: z.array(application),
   packageProfiles: z.array(packageProfile).default([]),
   supportingDocuments: z.array(supportingDocument).default([]),
   preparations: z.array(preparation).default([]),
   artifacts: z.array(artifact).default([]),
   browserRuns: z.array(browserRun).default([]),
+  recruiterFollowups: z.array(recruiterFollowup).default([]),
   generationTraces: z.array(generationTrace).default([]),
   /** Saved and dismissed postings (E14-9); absent in version 1 files. */
   postings: z.array(posting).default([]),
@@ -406,7 +409,7 @@ export async function buildExport(
   { includeApiKey = false, now = new Date() }: { includeApiKey?: boolean; now?: Date } = {},
 ): Promise<BtalalosExport> {
   return db.$transaction(async (tx) => {
-    const [fields, skills, languages, experience, projects, education, publications, references, facts, themes, settings, applications, postings, searches, agentCandidates, startups, startupBlocks, packageProfiles, supportingDocuments, preparations, artifacts, browserRuns, generationTraces] = await Promise.all([
+    const [fields, skills, languages, experience, projects, education, publications, references, facts, themes, settings, applications, postings, searches, agentCandidates, startups, startupBlocks, packageProfiles, supportingDocuments, preparations, artifacts, browserRuns, generationTraces, recruiterFollowups] = await Promise.all([
       tx.profileField.findMany({ select: { key: true, value: true }, orderBy: { key: "asc" } }),
       tx.skill.findMany({ select: { id: true, name: true, sort: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
       tx.language.findMany({ select: { id: true, name: true, level: true, sort: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
@@ -445,6 +448,7 @@ export async function buildExport(
       tx.applicationArtifact.findMany(),
       tx.browserRun.findMany({ where: { applicationId: { not: null } }, omit: { activeKey: true, approvedHash: true, jobId: true }, include: { events: { omit: { runId: true }, orderBy: { createdAt: "asc" } } } }),
       tx.generationTrace.findMany({ where: { applicationId: { not: null } } }),
+      tx.recruiterFollowup.findMany(),
     ]);
 
     // Keys only when asked for, decrypted; one that's unreadable here too (DOSSIER_SECRET changed) has nothing to export.
@@ -462,6 +466,7 @@ export async function buildExport(
         jsearch: readable(stored("jsearchKeyEnc"), (value) => decryptSecret(JOB_SOURCE_KEY, value)),
         adzuna: readable(stored("adzunaKeyEnc"), (value) => decryptSecret(JOB_SOURCE_KEY, value)),
         freehire: readable(stored("freehireKeyEnc"), (value) => decryptSecret(JOB_SOURCE_KEY, value)),
+        brave: readable(stored("braveSearchKeyEnc"), (value) => decryptSecret(JOB_SOURCE_KEY, value)),
       }).filter(([, value]) => value),
     );
 
@@ -491,7 +496,7 @@ export async function buildExport(
       agentCandidates,
       startups,
       startupBlocks,
-      packageProfiles: packageProfiles.map((entry) => ({ ...entry, items: bundleSchema.parse(entry.items) })), supportingDocuments, preparations, artifacts, browserRuns, generationTraces: generationTraces.map((trace) => generationTrace.parse({ ...trace, createdAt: trace.createdAt.toISOString() })),
+      packageProfiles: packageProfiles.map((entry) => ({ ...entry, items: bundleSchema.parse(entry.items) })), supportingDocuments, preparations, artifacts, browserRuns, recruiterFollowups, generationTraces: generationTraces.map((trace) => generationTrace.parse({ ...trace, createdAt: trace.createdAt.toISOString() })),
     };
   });
 }

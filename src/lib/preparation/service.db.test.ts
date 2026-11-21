@@ -65,6 +65,8 @@ beforeAll(async () => {
   vi.stubEnv("DOSSIER_SECRET", "test-secret-test-secret-test-secret");
   process.env.DOSSIER_WORKER_TOKEN = "test".repeat(12);
   await command("git", ["init", repo]);
+  await command("git", ["-C", repo, "config", "user.name", "Test"]);
+  await command("git", ["-C", repo, "config", "user.email", "test@example.org"]);
   await writeFile(path.join(repo, "cv.tex"), tex);
   await writeFile(path.join(repo, "letter.tex"), tex);
   await command("git", ["-C", repo, "add", "."]);
@@ -431,4 +433,41 @@ it("retains a multi-page base CV for job applications and generates only the let
     await command("git", ["-C", repo, "add", "cv.tex"]);
     await command("git", ["-C", repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-m", "Restore base CV"]);
   }
+}, 50000);
+
+it("preserves a two-page PhD letter within its configured limit", async () => {
+  const { application } = await createApplication();
+  const original = tex.replace("\\end{document}", "\\newpage Preserved second page\\end{document}");
+  await writeFile(path.join(repo, "letter.tex"), original);
+  await command("git", ["-C", repo, "add", "letter.tex"]);
+  await command("git", ["-C", repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-m", "Two-page PhD letter"]);
+  try {
+    await saveSettings({ phdLetterPageLimit: 2, latexLetterPrompt: "PHD_CUSTOM: preserve my letter", jobLatexLetterPrompt: "JOB_CUSTOM: engineering examples" });
+    const run = await finished(await queuePreparation(application.id));
+    expect(run.status, run.error ?? "").toBe("READY");
+    expect(run.snapshot).toMatchObject({ pageLimits: { cv: 1, letter: 2 }, prompts: { latexLetterPrompt: "PHD_CUSTOM: preserve my letter" } });
+    expect((await db.applicationArtifact.findFirstOrThrow({ where: { applicationId: application.id, role: "letter" } })).pages).toBe(2);
+    expect((run.steps as { name: string }[]).some((step) => step.name.startsWith("Shorten:"))).toBe(false);
+  } finally {
+    await writeFile(path.join(repo, "letter.tex"), tex);
+    await command("git", ["-C", repo, "add", "letter.tex"]);
+    await command("git", ["-C", repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-m", "Restore base letter"]);
+  }
+}, 50000);
+
+it("uses a snapshotted uncommitted template and header, preserves originals and records the template diff", async () => {
+  const { application } = await createApplication();
+  const template = "\\documentclass{article}\n\\input{phd-header.tex}\n\\begin{document}\\myheader Original letter.\\end{document}\n";
+  await writeFile(path.join(repo, "eeg.tex"), template);
+  await writeFile(path.join(repo, "phd-header.tex"), "\\newcommand{\\myheader}{Preserved template header}\n");
+  const setting = await db.setting.findUniqueOrThrow({ where: { key: "latexProject" } });
+  await db.setting.update({ where: { key: "latexProject" }, data: { value: JSON.stringify({ ...JSON.parse(setting.value), phdContextPaths: ["eeg.tex", "phd-header.tex"] }) } });
+  const run = await finished(await queuePreparation(application.id));
+  expect(run.status, run.error ?? "").toBe("READY");
+  expect(run.snapshot).toMatchObject({ sourceContext: { "eeg.tex": template } });
+  const comparison = await db.applicationArtifact.findFirstOrThrow({ where: { applicationId: application.id, role: "template-diff" } });
+  expect(comparison.manifest).toMatchObject({ templatePath: "eeg.tex" });
+  expect((await verifiedBytes(comparison)).toString()).toContain("+\\begin{document}\\myheader Position-specific alignment.");
+  expect(await readFile(path.join(repo, "eeg.tex"), "utf8")).toBe(template);
+  expect(await command("git", ["-C", repo, "show", "master:letter.tex"])).toBe(tex.trim());
 }, 50000);

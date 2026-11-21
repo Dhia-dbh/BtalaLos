@@ -7,6 +7,7 @@ import {
   readdir,
   rm,
   mkdtemp,
+  mkdir,
 } from "node:fs/promises";
 import path from "node:path";
 import { homedir } from "node:os";
@@ -253,6 +254,16 @@ async function executeOperation(config, input, signal, operationId, temporary) {
       ],
       { signal },
     );
+    const contextPaths = input.contextPaths ?? [...(input.phdContextPaths ?? []), ...(input.jobContextPaths ?? [])];
+    requireValue(Array.isArray(contextPaths) && contextPaths.length <= 60, "Select at most 30 read-only context files per workflow.");
+    const readOnlyFiles = {};
+    for (const relative of [...new Set(contextPaths)]) {
+      requireValue(typeof relative === "string" && /\.(tex|md|txt)$/i.test(relative), "Read-only context must be .tex, .md or .txt files.");
+      const file = await inside(repository, relative);
+      requireValue((await lstat(file)).isFile() && (await lstat(file)).size <= 1024 * 1024, "Context must be a regular source file under 1 MiB.");
+      const content = await readFile(file, "utf8");
+      readOnlyFiles[relative] = content;
+    }
     const files = {};
     for (const relative of input.editablePaths) {
       await inside(repository, relative);
@@ -296,13 +307,14 @@ async function executeOperation(config, input, signal, operationId, temporary) {
           ],
           { signal },
         ),
+        readOnlyFiles,
         files: await filesAt(
           await workspace(config, input.applicationId),
           input.editablePaths,
         ),
       };
     }
-    return { commit, files };
+    return { commit, files, readOnlyFiles };
   }
   if (input.kind === "base-resume") {
     const repository = await repositoryRoot(config, input.repository, signal);
@@ -375,7 +387,26 @@ async function executeOperation(config, input, signal, operationId, temporary) {
         { signal },
       );
     }
+    const contextFiles = Object.entries(input.contextFiles ?? {});
+    requireValue(contextFiles.length <= 30, "Select at most 30 read-only context files.");
+    for (const [relative, content] of contextFiles) {
+      requireValue(relative.endsWith(".tex") && typeof content === "string" && Buffer.byteLength(content) <= 1024 * 1024, "Invalid LaTeX context source.");
+      requireValue(!(input.editablePaths ?? []).includes(relative), "Read-only context cannot replace an editable source.");
+      const destination = await inside(location, relative, false);
+      await mkdir(path.dirname(destination), { recursive: true });
+      await atomic(destination, content);
+    }
     return { branch };
+  }
+  if (input.kind === "compare-template") {
+    requireValue(typeof input.before === "string" && typeof input.after === "string" && Buffer.byteLength(input.before) <= 1024 * 1024 && Buffer.byteLength(input.after) <= 1024 * 1024, "Invalid template comparison.");
+    const directory = await mkdtemp(path.join(await privateDirectory(config.data), "template-diff-"));
+    try {
+      const before = path.join(directory, "template.tex"), after = path.join(directory, "application.tex");
+      await writeFile(before, input.before); await writeFile(after, input.after);
+      const diff = await command("sh", ["-c", 'git diff --no-index --no-ext-diff -- "$1" "$2"; result=$?; if [ "$result" -eq 1 ]; then exit 0; fi; exit "$result"', "compare-template", before, after], { signal });
+      return { diff: diff.replaceAll(directory + "/", "") };
+    } finally { await rm(directory, { recursive: true, force: true }); }
   }
   if (input.kind === "apply") {
     const root = await workspace(config, input.applicationId);

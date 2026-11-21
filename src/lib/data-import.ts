@@ -78,12 +78,13 @@ const jsonList = (value: unknown) => (Array.isArray(value) ? value : []) as Pris
  * install's own settings (the usage ping's) stay as they are.
  */
 export async function importExport(db: PrismaClient, data: BtalalosExport): Promise<void> {
-  const { profile, themes, settings, applications, postings, searches, agentCandidates, startups, startupBlocks, apiKey, jobSourceKeys, packageProfiles, supportingDocuments, preparations, artifacts, browserRuns, generationTraces } = data;
+  const { profile, themes, settings, applications, postings, searches, agentCandidates, startups, startupBlocks, apiKey, jobSourceKeys, packageProfiles, supportingDocuments, preparations, artifacts, browserRuns, generationTraces, recruiterFollowups } = data;
   const fromFile: Record<string, string | null> = {
     apiKeyEnc: apiKey ? encryptApiKey(apiKey) : null,
     jsearchKeyEnc: jobSourceKeys?.jsearch ? encryptSecret(JOB_SOURCE_KEY, jobSourceKeys.jsearch) : null,
     adzunaKeyEnc: jobSourceKeys?.adzuna ? encryptSecret(JOB_SOURCE_KEY, jobSourceKeys.adzuna) : null,
     freehireKeyEnc: jobSourceKeys?.freehire ? encryptSecret(JOB_SOURCE_KEY, jobSourceKeys.freehire) : null,
+    braveSearchKeyEnc: jobSourceKeys?.brave ? encryptSecret(JOB_SOURCE_KEY, jobSourceKeys.brave) : null,
   };
   const keptKeys = [...SECRET_SETTINGS.filter((key) => !fromFile[key]), ...INSTALL_SETTINGS];
   await db.$transaction(
@@ -160,6 +161,7 @@ export async function importExport(db: PrismaClient, data: BtalalosExport): Prom
         const { events, ...record } = entry;
         await tx.browserRun.create({ data: { ...record, snapshot: record.snapshot as Prisma.InputJsonValue, status: ["SUBMITTED", "CANCELLED"].includes(record.status) ? record.status : "CANCELLED", activeKey: null, approvedHash: null, jobId: null, error: "Restored history cannot resume host browser operations.", events: { create: events.map((event) => ({ ...event, data: event.data as Prisma.InputJsonValue })) } } });
       }
+      await tx.recruiterFollowup.createMany({ data: recruiterFollowups.map((entry) => ({ ...entry, candidates: entry.candidates as Prisma.InputJsonValue, evidence: entry.evidence as Prisma.InputJsonValue })) });
       await tx.statusEvent.createMany({
         data: applications.flatMap((application) => application.events.map((event) => ({ ...event, applicationId: application.id }))),
       });
@@ -205,7 +207,7 @@ export async function importExport(db: PrismaClient, data: BtalalosExport): Prom
         data: postings.map((posting) => ({ ...posting, applicationId: posting.applicationId && applicationIds.has(posting.applicationId) ? posting.applicationId : null })),
       });
       await tx.postingSearch.createMany({
-        data: searches.map((search) => ({ ...search, query: (search.query ?? {}) as Prisma.InputJsonValue, postings: (search.postings ?? []) as Prisma.InputJsonValue })),
+        data: searches.map((search) => ({ ...search, query: (search.query ?? {}) as Prisma.InputJsonValue, coverage: json(search.coverage), postings: (search.postings ?? []) as Prisma.InputJsonValue })),
       });
       // The job agent's candidates (E16), so what it saw stays seen; a draft that isn't in the file leaves it unlinked.
       await tx.agentCandidate.createMany({

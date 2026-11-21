@@ -97,3 +97,17 @@ export const startScoringPosting = action(z.object({ posting: foundPostingSchema
   const [unfinished] = await findUnfinishedJobs(key);
   return { jobId: unfinished?.id ?? (await startJob(scorePostingJob, { posting }, { key })) };
 });
+
+export const saveSearchInterests = action(z.object({ text: z.string().trim().max(6000) }), async ({ text }) => {
+  await prisma.$transaction(async (tx) => {
+    await saveSettings({ searchInterests: text }, tx);
+    await tx.postingScore.deleteMany();
+  });
+  return null;
+});
+
+export const discoverWebPostings = action(z.object({ query: z.string().trim().min(1).max(200), scope: z.enum(["research", "careers", "web"]) }), async ({ query, scope }) => {
+  const { searchWeb } = await import("@/lib/web-search");
+  const restriction = { research: "site:euraxess.ec.europa.eu/jobs", careers: "(site:boards.greenhouse.io OR site:job-boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com)", web: "" }[scope];
+  return searchWeb([query, restriction].filter(Boolean).join(" "));
+});

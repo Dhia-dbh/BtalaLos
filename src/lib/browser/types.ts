@@ -18,6 +18,7 @@ export type BrowserAi = z.infer<typeof browserAiSchema>;
 export const fieldSchema = z.object({
   id: z.string(), label: z.string(), type: z.string(), required: z.boolean(),
   value: z.string(), options: z.array(z.string()), pageUrl: z.string(),
+  fingerprint: z.string().optional(), group: z.string().optional(),
   valid: z.boolean().optional(), context: z.string().optional(),
   choices: z.array(z.object({ id: z.string(), label: z.string() })).optional(),
 });
@@ -25,7 +26,7 @@ export type BrowserField = z.infer<typeof fieldSchema>;
 export const observationSchema = z.object({
   url: z.string(), title: z.string(), text: z.string(),
   fields: z.array(fieldSchema),
-  controls: z.array(z.object({ id: z.string(), label: z.string(), final: z.boolean() })),
+  controls: z.array(z.object({ id: z.string(), label: z.string(), final: z.boolean(), fingerprint: z.string().optional() })),
   links: z.array(z.object({ label: z.string(), url: z.string() })),
   diagnostics: z.object({ frameCount: z.number(), shadowRootCount: z.number() }).optional(),
 });
@@ -58,3 +59,7 @@ export type RunSnapshot = {
   mail?: { to: string; subject: string; body: string; threadUrl?: string; emailId?: string; from: string; transport?: "api" | "browser" };
 };
 export const RUN_TERMINAL = ["SUBMITTED", "CANCELLED", "FAILED", "UNCERTAIN"];
+
+export function incompleteFields(fields: BrowserField[]): boolean {
+  return fields.some((field) => field.valid === false || field.required && (field.type === "checkbox" ? field.value !== "true" : field.type === "radio" ? field.value !== "true" && !fields.some((other) => other.type === "radio" && other.pageUrl === field.pageUrl && other.group && other.group === field.group && other.value === "true") : !field.value.trim()));
+}

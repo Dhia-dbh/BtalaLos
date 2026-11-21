@@ -527,3 +527,31 @@ test("new applications use master and revisions commit on the same branch", asyn
   assert.equal(await command("git", ["-C", repo, "branch", "--show-current"]), "other");
   await assert.rejects(operation({ kind: "apply", applicationId: "revision", expected: { "cv.tex": digest(previous) }, files: [{ path: "cv-company.tex", content: tex }] }), /Unauthorized replacement path.*cv-company.tex/);
 });
+
+test("snapshots uncommitted read-only templates without authorizing changes", async (t) => {
+  const { repo, operation } = await fixture(t);
+  const project = { repository: repo, baseRef: "master", cvPath: "cv.tex", letterPath: "letter.tex", editablePaths: ["cv.tex", "letter.tex"], contextPaths: ["eeg.tex", "education.md"] };
+  await writeFile(path.join(repo, "eeg.tex"), "Preserve my finished EEG letter.");
+  await writeFile(path.join(repo, "education.md"), "Supported course facts.");
+  const inspected = await operation({ kind: "inspect", ...project });
+  assert.deepEqual(inspected.readOnlyFiles, { "eeg.tex": "Preserve my finished EEG letter.", "education.md": "Supported course facts." });
+  assert.equal(inspected.files["eeg.tex"], undefined);
+  await writeFile(path.join(repo, "eeg.tex"), "Updated later.");
+  assert.equal(inspected.readOnlyFiles["eeg.tex"], "Preserve my finished EEG letter.");
+  await symlink(path.join(repo, "education.md"), path.join(repo, "unsafe.md"));
+  await assert.rejects(operation({ kind: "inspect", ...project, contextPaths: ["unsafe.md"] }), /Symbolic links/);
+  await assert.rejects(operation({ kind: "inspect", ...project, contextPaths: ["../outside.md"] }), /relative path/);
+});
+
+test("copies exact template dependencies into the application branch and records a unified diff", async (t) => {
+  const { repo, config, operation } = await fixture(t);
+  const project = { repository: repo, baseRef: "master", cvPath: "cv.tex", letterPath: "letter.tex", editablePaths: ["cv.tex", "letter.tex"] };
+  const inspected = await operation({ kind: "inspect", ...project });
+  const header = "\\newcommand{\\myheader}{Preserved header}\n";
+  await operation({ kind: "worktree", ...project, applicationId: "template-deps", commit: inspected.commit, contextFiles: { "headers/phd.tex": header } });
+  assert.equal(await readFile(path.join(config.data, "worktrees/template-deps/headers/phd.tex"), "utf8"), header);
+  await assert.rejects(readFile(path.join(repo, "headers/phd.tex")), /ENOENT/);
+  await assert.rejects(operation({ kind: "worktree", ...project, applicationId: "template-deps", commit: inspected.commit, contextFiles: { "cv.tex": "forbidden" } }), /cannot replace an editable/);
+  const compared = await operation({ kind: "compare-template", before: "Original paragraph\n", after: "Tailored paragraph\n" });
+  assert.match(compared.diff, /-Original paragraph\n\+Tailored paragraph/);
+});

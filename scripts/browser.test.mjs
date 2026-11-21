@@ -238,3 +238,42 @@ test("custom dropdowns expose associated choices and select values without typin
   assert.deepEqual(await browserOperation({}, { command: 'fill', sessionId: 'fixture-dropdown', fieldId: country.id, value: 'Tunisia' }, signal), { actualValue: 'Tunisia' });
   assert.equal(await page.locator('select').inputValue(), 'TN');
 });
+
+test("rejects a field whose semantic identity changed after observation", async (t) => {
+  const browser = await browserType.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent('<label>Full name<input name="full_name"></label>');
+  attachBrowserSession("fixture-identity", "portals", page);
+  const signal = new AbortController().signal;
+  const observed = await browserOperation({}, { command: "observe", sessionId: "fixture-identity" }, signal);
+  await page.locator("input").evaluate((input) => { input.name = "salary_expectation"; input.setAttribute("aria-label", "Salary expectation"); });
+  await assert.rejects(browserOperation({}, { command: "fill", sessionId: "fixture-identity", fieldId: observed.fields[0].id, value: "Jane Doe" }, signal), /field or control changed/);
+  assert.equal(await page.locator("input").inputValue(), "");
+});
+
+test("submission approval is invalidated when the form destination changes", async (t) => {
+  const browser = await browserType.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent('<form action="https://careers.example.org/apply"><label>Name<input value="Jane Doe" required></label><button type="submit">Submit application</button></form>');
+  attachBrowserSession("fixture-destination", "portals", page);
+  const signal = new AbortController().signal;
+  const observed = await browserOperation({}, { command: "observe", sessionId: "fixture-destination" }, signal);
+  await page.locator("form").evaluate((form) => { form.action = "https://other.example.org/apply"; });
+  const result = await browserOperation({}, { command: "submit", sessionId: "fixture-destination", controlId: observed.controls[0].id, authorizationHash: pageHash(observed) }, signal);
+  assert.equal(result.attempted, false);
+});
+
+test("required custom radio groups and empty ARIA fields block submission", async (t) => {
+  const browser = await browserType.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent('<div role="radiogroup" aria-label="Work authorization" aria-required="true"><div role="radio" tabindex="0" aria-checked="false">Yes</div><div role="radio" tabindex="0" aria-checked="false">No</div></div><button type="button">Submit application</button>');
+  attachBrowserSession("fixture-required-radio", "portals", page);
+  const signal = new AbortController().signal;
+  const observed = await browserOperation({}, { command: "observe", sessionId: "fixture-required-radio" }, signal);
+  assert.equal(observed.fields.every((field) => field.required), true);
+  const result = await browserOperation({}, { command: "submit", sessionId: "fixture-required-radio", controlId: observed.controls[0].id, authorizationHash: pageHash(observed) }, signal);
+  assert.equal(result.attempted, false);
+});

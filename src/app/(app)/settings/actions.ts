@@ -44,6 +44,11 @@ export const saveGenerationPrompt = action(
   },
 );
 
+export const savePhdPageLimits = action(z.object({ phdCvPageLimit: z.number().int().min(1).max(10), phdLetterPageLimit: z.number().int().min(1).max(10) }), async (limits) => {
+  await saveSettings(limits);
+  return null;
+});
+
 // Settings → AI provider (E6-3). Every field saves on its own, so a test
 // or a model list always reflects what's saved.
 
@@ -329,5 +334,19 @@ export const disconnectClaude = action(z.object({}), async (_input, { toast }) =
   if (!(await loadSettings()).connectorEnabledAt) throw new ActionError("The Claude connector is off already.");
   await saveSettings({ connectorEnabledAt: new Date().toISOString() });
   toast("Claude is disconnected. Connect it again from Claude to use Btalalos there.");
+  return null;
+});
+
+export const saveBraveSearchKey = action(z.object({ change: z.discriminatedUnion("action", [z.object({ action: z.literal("set"), value: z.string().trim().min(1).max(4000) }), z.object({ action: z.literal("clear") })]) }), async ({ change }) => {
+  const current = await loadSettings();
+  const braveSearchKeyEnc = applySecretChange(JOB_SOURCE_KEY, current.braveSearchKeyEnc, change);
+  await saveSettings({ braveSearchKeyEnc });
+  return { configured: Boolean(braveSearchKeyEnc) };
+});
+
+export const testBraveSearch = action(z.object({}), async (_, { toast }) => {
+  const { searchWeb } = await import("@/lib/web-search");
+  await searchWeb("site:linkedin.com/in/ recruiter");
+  toast("Brave Search connected.");
   return null;
 });

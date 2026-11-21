@@ -27,12 +27,14 @@ export function SearchFields({
   countries,
   errors = {},
   onBlur,
+  allowAllCountries = false,
 }: {
   value: SearchQuery;
   onChange: (patch: Partial<SearchQuery>) => void;
   source: JobSource | null;
   countries: readonly Country[];
   errors?: SearchFieldErrors;
+  allowAllCountries?: boolean;
   /** For text fields that save once typing is done. */
   onBlur?: () => void;
 }) {
@@ -50,7 +52,7 @@ export function SearchFields({
       />
       <Input label="Where" value={value.place} placeholder={source === "FREEHIRE" ? "City" : "City or region"} onChange={(event) => onChange({ place: event.target.value })} onBlur={onBlur} />
       <Select label="Country" value={value.country} error={errors.country ?? uncovered} onChange={(event) => onChange({ country: event.target.value })}>
-        <option value="">Choose a country</option>
+        <option value="">{allowAllCountries ? "All countries (Freehire)" : "Choose a country"}</option>
         {countries.map((country) => (
           <option key={country.code} value={country.code}>
             {country.name}

@@ -14,7 +14,7 @@ import { defineJob, startJob, type JobContext } from "@/lib/jobs/runner";
 import { browserGenerate } from "./ai";
 import { factSources, unverifiedFacts } from "@/lib/ai/fact-guard";
 import { pageHash, reviewHash } from "./audit";
-import { browserActionSchema, observationSchema, type FieldRecord, type Observation, type RunSnapshot } from "./types";
+import { browserActionSchema, incompleteFields, observationSchema, type FieldRecord, type Observation, type RunSnapshot } from "./types";
 
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 export const hostBrowser = <T>(command: string, input: Record<string, unknown> = {}, signal?: AbortSignal) => workerOperation<T>(`browser-${randomUUID()}`, { kind: "browser", command, ...input }, signal);
@@ -306,7 +306,7 @@ export const browserJob = defineJob({
         if (next.action === "complete") { await save(runId, snapshot, "WAITING_FOR_INPUT", `The browser agent stopped: ${next.evidence}. Verify whether the portal requires further steps.`); break; }
         if (next.action === "review") {
           if (!page.controls.some((control) => control.id === next.controlId && control.final)) throw new ActionError("The agent did not identify an observed final submission control.");
-          if (page.fields.some((field) => field.valid === false || field.required && (!field.value || field.type === "checkbox" && field.value !== "true"))) throw new ActionError("Required portal fields are incomplete or invalid.");
+          if (incompleteFields(page.fields)) throw new ActionError("Required portal fields are incomplete or invalid.");
           snapshot.finalControlId = next.controlId;
           await save(runId, snapshot);
           await browserEvent(runId, "ready_for_review", { summary: next.summary, hash: reviewHash(snapshot) });

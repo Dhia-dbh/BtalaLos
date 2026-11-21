@@ -2,7 +2,7 @@ import { EmailDraftingSection } from "./email-drafting-section";
 import { BrowserSettings } from "@/components/browser/settings";
 import type { Metadata } from "next";
 import { CREATIVITY, languageRule, NO_EM_DASHES, truthfulness, UNTRUSTED_POSTING } from "@/lib/ai/tasks/prompt-parts";
-import { LATEX_DOCUMENT_RULES, LATEX_EMAIL_RULES } from "@/lib/generation-prompts";
+import { generationPrompts, LATEX_DOCUMENT_RULES, LATEX_EMAIL_RULES } from "@/lib/generation-prompts";
 import { PromptsSection } from "./prompts-section";
 import { headers } from "next/headers";
 
@@ -34,6 +34,7 @@ import { DataSection } from "./data-section";
 import { DocumentsSection } from "./documents-section";
 import { GoogleSection } from "./google-section";
 import { GoogleNotice } from "./google-notice";
+import { WebSearchSettings } from "./web-search-settings";
 import { JobSearchSection } from "./job-search-section";
 import { AboutSection, type AboutFacts, type UsagePingView } from "./about-section";
 import { ConnectorSection } from "./connector-section";
@@ -57,7 +58,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <EmailDraftingSection initial={settings.emailDraftMode} />
       ) : section === "prompts" ? (
         <PromptsSection
-          initial={{ cvPrompt: settings.cvPrompt, letterPrompt: settings.letterPrompt, emailPrompt: settings.emailPrompt, latexCvPrompt: settings.latexCvPrompt, latexLetterPrompt: settings.latexLetterPrompt, latexEmailPrompt: settings.latexEmailPrompt, routingPrompt: settings.routingPrompt, browserPrompt: settings.browserPrompt, classificationPrompt: settings.classificationPrompt, replyPrompt: settings.replyPrompt, outreachPrompt: settings.outreachPrompt }}
+          initial={generationPrompts(settings)}
+          phdCvPageLimit={settings.phdCvPageLimit}
+          phdLetterPageLimit={settings.phdLetterPageLimit}
           initialMode={await loadDocumentMode()}
           nativeRules={[truthfulness(settings.strict), CREATIVITY[settings.creativity], languageRule(settings.docLanguage), UNTRUSTED_POSTING, NO_EM_DASHES, "Document tone and CV page limit follow your settings and application choices. Candidate facts are used selectively, in context."].join("\n\n")}
           latexRules={[LATEX_DOCUMENT_RULES, LATEX_EMAIL_RULES].join("\n\n")}
@@ -72,7 +75,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           <AiBehaviour initial={{ creativity: settings.creativity, strict: settings.strict, showDiff: settings.showDiff }} />
         </>
       ) : section === "jobs" ? (
-        <JobSearchSection initial={jobSearchView(await loadJobSearchConfig())} />
+        <><JobSearchSection initial={jobSearchView(await loadJobSearchConfig())} /><WebSearchSettings configured={Boolean(settings.braveSearchKeyEnc)} /></>
       ) : section === "agent" ? (
         <AgentSection
           initial={{
@@ -120,7 +123,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <ConnectorSection initial={{ on: settings.connectorEnabledAt !== null }} address={mcpUrl(env.DOSSIER_PUBLIC_URL ?? (await requestOrigin()))} />
       ) : section === "data" ? (
         <DataSection
-          hasApiKey={[settings.apiKeyEnc, settings.jsearchKeyEnc, settings.adzunaKeyEnc, settings.freehireKeyEnc].some((key) => key !== null)}
+          hasApiKey={[settings.apiKeyEnc, settings.jsearchKeyEnc, settings.adzunaKeyEnc, settings.freehireKeyEnc, settings.braveSearchKeyEnc].some((key) => key !== null)}
           exportName={exportFileName()}
           backups={{
             on: settings.nightlyBackup,

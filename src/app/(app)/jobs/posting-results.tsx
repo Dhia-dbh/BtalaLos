@@ -49,6 +49,7 @@ export function PostingResults(props: PostingResultsProps) {
   const { mode } = props;
   const [postings, setPostings] = useState(mode === "search" ? props.search.postings : props.postings);
   const [next, setNext] = useState(mode === "search" ? props.search.next : null);
+  const [coverage, setCoverage] = useState(mode === "search" ? props.search.coverage ?? [] : []);
   const [loadingMore, setLoadingMore] = useState(false);
   const [showDismissed, setShowDismissed] = useState(false);
   const inView = ({ state }: ShownPosting) => (mode === "saved" ? state.saved : mode === "dismissed" ? state.dismissed : showDismissed || !state.dismissed);
@@ -154,6 +155,7 @@ export function PostingResults(props: PostingResultsProps) {
     const seen = new Set(postings.map(postingKey));
     setPostings([...postings, ...result.data.postings.filter((posting) => !seen.has(postingKey(posting)))]);
     setNext(result.data.next);
+    if (result.data.coverage) setCoverage(result.data.coverage);
   };
 
   const searched = props.mode === "search" ? props.search.query : null;
@@ -175,7 +177,7 @@ export function PostingResults(props: PostingResultsProps) {
         <p className={cn("flex flex-wrap items-baseline gap-x-3 gap-y-1 text-meta text-muted", mode !== "search" && visible.length === 0 && "hidden")}>
           <span>
             {props.mode === "search"
-              ? `${plural(postings.length, "posting", "postings")} from ${SOURCE_INFO[props.search.source].name}${next ? ", more to come" : ""} · searched ${props.search.ranAt}`
+              ? `${plural(postings.length, "posting", "postings")} from ${(props.search.query.sources ?? [props.search.source]).map((source) => SOURCE_INFO[source].name).join(", ")}${next ? ", more to come" : ""} · searched ${props.search.ranAt}`
               : mode === "saved"
                 ? plural(visible.length, "saved posting", "saved postings")
                 : `${plural(visible.length, "dismissed posting", "dismissed postings")}, kept out of your searches`}
@@ -202,6 +204,7 @@ export function PostingResults(props: PostingResultsProps) {
           )}
         </p>
 
+        {coverage.length > 0 && <details className="rounded-control border border-line p-3 text-sm" open={coverage.some((entry) => entry.error)}><summary className="cursor-pointer">Search coverage and source totals</summary><p className="my-2 text-muted">Loaded counts are before cross-source deduplication. Source totals can overlap and may precede local country filtering. They are not counts of verified suitable vacancies.</p><ul className="flex flex-col gap-2">{coverage.map((entry) => <li key={`${entry.source}:${entry.keywords}`}>{SOURCE_INFO[entry.source].name} · {entry.keywords || "All postings"}: {entry.loaded} loaded{entry.total !== undefined ? ` / ${entry.total.toLocaleString()} reported by source` : " · total not supplied"}{entry.error && <p role="alert" className="text-error">{entry.error}</p>}</li>)}</ul></details>}
         {visible.length === 0 ? (
           <div className="rounded-panel border border-line-card bg-card px-5 py-9 text-center text-sm text-muted">{empty}</div>
         ) : (

@@ -17,6 +17,8 @@ export const projectSchema = z.object({
       (files) => new Set(files).size === files.length,
       "Editable paths must be unique.",
     ),
+  phdContextPaths: z.array(z.string().min(1).max(500).regex(/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\\\x00-\x1f]+\.(tex|md|txt)$/i)).max(30).optional(),
+  jobContextPaths: z.array(z.string().min(1).max(500).regex(/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\\\x00-\x1f]+\.(tex|md|txt)$/i)).max(30).optional(),
   engine: z.enum(["pdflatex", "xelatex", "lualatex"]),
   provider: z.enum(["codex", "claude"]),
   model: z.string().min(1),

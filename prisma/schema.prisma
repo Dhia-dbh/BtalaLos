@@ -462,6 +462,7 @@ model Application {
   preparations        PreparationRun[]
   artifacts           ApplicationArtifact[]
   browserRuns         BrowserRun[]
+  recruiterFollowup   RecruiterFollowup?
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
 
@@ -536,6 +537,20 @@ model ApplicationArtifact {
   createdAt     DateTime       @default(now())
 
   @@unique([applicationId, role, version])
+}
+
+model RecruiterFollowup {
+  id            String      @id @default(cuid())
+  applicationId String      @unique
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  candidates    Json
+  selectedUrl   String      @default("")
+  message       String      @default("")
+  query         String
+  evidence      Json
+  revision      Int         @default(1)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 }
 
 model BrowserRun {
@@ -817,6 +832,7 @@ model PostingSearch {
   query     Json
   /// The postings found, in order (foundPostingSchema[]); "Show more" adds to them.
   postings  Json
+  coverage  Json?
   /// How many postings it holds, for the Past searches list.
   found     Int           @default(0)
   /// What to ask the source for the next page; null on the last one.

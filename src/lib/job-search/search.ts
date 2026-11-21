@@ -38,6 +38,9 @@ const POSTED_VALUES = POSTED_WITHIN.map((option) => option.value) as [PostedWith
 /** One search, as every source gets it. */
 export const searchQuerySchema = z.object({
   keywords: z.string().trim().max(200),
+  alternatives: z.array(z.string().trim().min(1).max(200)).max(2).optional(),
+  sources: z.array(z.enum(JOB_SOURCES)).min(1).max(4).optional(),
+  requireAllTerms: z.boolean().optional(),
   /** A city or region; empty searches the whole country. */
   place: z.string().trim().max(200),
   /** ISO 3166-1 alpha-2 in lower case, e.g. "de"; empty until one is chosen. */
@@ -89,7 +92,9 @@ export const foundPostingSchema = z.object({
 export type FoundPosting = z.output<typeof foundPostingSchema>;
 
 /** A page of results, and what to ask for the next page (null on the last one). */
-export type SearchPage = { postings: FoundPosting[]; next: string | null };
+export const searchCoverageSchema = z.array(z.object({ source: z.enum(JOB_SOURCES), keywords: z.string(), loaded: z.number(), total: z.number().optional(), error: z.string().optional() }));
+export type SearchCoverage = z.infer<typeof searchCoverageSchema>;
+export type SearchPage = { postings: FoundPosting[]; next: string | null; total?: number; coverage?: SearchCoverage };
 
 /** Where a posting stands for the user (E14-5). */
 export type PostingState = {
@@ -119,6 +124,7 @@ export type StoredSearch = {
   query: SearchQuery;
   /** "today at 14:32", "yesterday at 09:05", "on Thu 1 Oct at 18:20", in the user's time zone. */
   ranAt: string;
+  coverage?: SearchCoverage;
   postings: ShownPosting[];
   next: string | null;
 };
@@ -179,7 +185,7 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 /** The search in the URL, or null when there's none (no keywords). */
 export function queryFromParams(params: Record<string, string | string[] | undefined>): SearchQuery | null {
   const keywords = one(params.q).trim();
-  if (!keywords) return null;
+  if (!keywords && one(params.browse) !== "1") return null;
   const radius = Number(one(params.radius));
   const posted = POSTED_VALUES.find((value) => value === one(params.posted));
   const country = one(params.country).trim().toLowerCase();
@@ -190,6 +196,9 @@ export function queryFromParams(params: Record<string, string | string[] | undef
     radiusKm: RADII_KM.find((km) => km === radius) ?? DEFAULT_RADIUS_KM,
     remoteOnly: one(params.remote) === "1",
     postedWithin: posted ?? "any",
+    ...(one(params.alternatives) ? { alternatives: one(params.alternatives).split("\n").map((text) => text.trim()).filter(Boolean).slice(0, 2) } : {}),
+    ...(one(params.sources) ? { sources: one(params.sources).split(",").filter((source): source is JobSource => JOB_SOURCES.includes(source as JobSource)) } : {}),
+    ...(one(params.all) === "1" ? { requireAllTerms: true } : {}),
   };
 }
 
@@ -209,6 +218,10 @@ export const searchRunHref = (id: string) => `/jobs?search=${encodeURIComponent(
 /** The Find jobs URL for a search. */
 export function searchHref(query: SearchQuery): string {
   const params = new URLSearchParams({ q: query.keywords });
+  if (!query.keywords) params.set("browse", "1");
+  if (query.alternatives?.length) params.set("alternatives", query.alternatives.join("\n"));
+  if (query.sources?.length) params.set("sources", query.sources.join(","));
+  if (query.requireAllTerms) params.set("all", "1");
   if (query.place) params.set("where", query.place);
   if (query.country) params.set("country", query.country);
   if (query.radiusKm !== DEFAULT_RADIUS_KM) params.set("radius", String(query.radiusKm));

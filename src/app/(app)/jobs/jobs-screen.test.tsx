@@ -100,7 +100,7 @@ describe("the search form", () => {
 
   it("starts from the search it's given, and says which source it searches", () => {
     renderScreen();
-    expect(screen.getByText("Search JSearch for postings near you, then start an application from the one you like.")).toBeInTheDocument();
+    expect(screen.getByText("Search selected sources and topics, inspect the evidence, then start an application.")).toBeInTheDocument();
     const form = screen.getByRole("search", { name: "Search postings" });
     expect(within(form).getByLabelText("What")).toHaveValue("product designer");
     expect(within(form).getByLabelText("Where")).toHaveValue("Hamburg");
@@ -114,7 +114,7 @@ describe("the search form", () => {
     await userEvent.selectOptions(screen.getByLabelText("Within"), "50");
     await userEvent.click(screen.getByLabelText("Remote only"));
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
-    expect(runJobSearch).toHaveBeenCalledWith({ query: { ...query, radiusKm: 50, remoteOnly: true } });
+    expect(runJobSearch).toHaveBeenCalledWith({ query: { ...query, alternatives: [], requireAllTerms: false, radiusKm: 50, remoteOnly: true } });
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/jobs?search=run-2", { scroll: false }));
   });
 
@@ -146,7 +146,7 @@ describe("the search form", () => {
   it("asks for keywords and a country first", async () => {
     renderScreen({ query: EMPTY_QUERY });
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
-    expect(screen.getByText("Type what you're looking for.")).toBeInTheDocument();
+    expect(screen.getByText("JSearch needs keywords; enter a topic or deselect JSearch.")).toBeInTheDocument();
     expect(screen.getByText("Choose a country.")).toBeInTheDocument();
     expect(runJobSearch).not.toHaveBeenCalled();
     // Without a place, the radius has nothing to go by.
@@ -507,4 +507,10 @@ describe("clearing job scores and search cache", () => {
     await userEvent.click(screen.getByRole("button", { name: "Clear scores and search cache" }));
     expect(router.refresh).not.toHaveBeenCalled();
   });
+});
+
+it("lets Freehire browse without keyword, place or country filters", async () => {
+  renderScreen({ source: "FREEHIRE", query: EMPTY_QUERY });
+  await userEvent.click(screen.getByRole("button", { name: "Search" }));
+  expect(runJobSearch).toHaveBeenCalledWith({ query: { ...EMPTY_QUERY, alternatives: [], requireAllTerms: false } });
 });

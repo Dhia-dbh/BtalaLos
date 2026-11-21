@@ -119,6 +119,15 @@ export const settingsSchema = z.object({
   gmailBrowserLastSync: z.string().nullable().catch(null),
   gmailBrowserProblem: z.string().nullable().catch(null),
   gmailLastSkipped: json(z.array(z.object({ rules: z.array(z.string()), count: z.number() }))).catch([]),
+  phdCvPageLimit: z.coerce.number().int().min(1).max(10).catch(1),
+  phdLetterPageLimit: z.coerce.number().int().min(1).max(10).catch(2),
+  jobCvPrompt: z.string().catch(DEFAULT_GENERATION_PROMPTS.jobCvPrompt),
+  jobLetterPrompt: z.string().catch(DEFAULT_GENERATION_PROMPTS.jobLetterPrompt),
+  jobEmailPrompt: z.string().catch(DEFAULT_GENERATION_PROMPTS.jobEmailPrompt),
+  jobLatexCvPrompt: z.string().catch(DEFAULT_GENERATION_PROMPTS.jobLatexCvPrompt),
+  jobLatexLetterPrompt: z.string().catch(DEFAULT_GENERATION_PROMPTS.jobLatexLetterPrompt),
+  jobLatexEmailPrompt: z.string().catch(DEFAULT_GENERATION_PROMPTS.jobLatexEmailPrompt),
+  linkedinFollowupPrompt: z.string().catch(DEFAULT_GENERATION_PROMPTS.linkedinFollowupPrompt),
   routingPrompt: z.string().catch(DEFAULT_GENERATION_PROMPTS.routingPrompt),
   browserPrompt: z.string().catch(DEFAULT_GENERATION_PROMPTS.browserPrompt),
   classificationPrompt: z.string().catch(DEFAULT_GENERATION_PROMPTS.classificationPrompt),
@@ -179,6 +188,8 @@ export const settingsSchema = z.object({
   // Job search (E14-4). Null means "not set in the app": DOSSIER_JOBS_SOURCE
   // decides. "OFF" is a choice. Each source keeps its own key, encrypted
   // like the AI key, so switching back and forth loses nothing.
+  searchInterests: z.string().catch(""),
+  braveSearchKeyEnc: z.string().nullable().catch(null),
   jobSource: z.enum([...JOB_SOURCES, "OFF"]).nullable().catch(null),
   jsearchKeyEnc: z.string().nullable().catch(null),
   /** Where the JSearch key is from: OpenWeb Ninja, or the RapidAPI marketplace. */

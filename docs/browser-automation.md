@@ -79,6 +79,8 @@ The default suggests 80–120 words, a specific subject, the role/reference, and
 
 **Settings → Prompts** contains the routing, browser filling, classification, reply, and outreach instructions alongside the existing document prompts. Output schemas, source-integrity requirements, and submission controls are enforced separately from editable prose.
 
+For job applications, Overview also offers **Find recruiter and draft follow-up** for LinkedIn. This uses an optional Brave Search key from Settings → Job search. It searches indexed profile links, saves possible contacts and an editable message, and lets you copy the draft and open the selected profile. It does not use the portals/Gmail browser or send LinkedIn messages. Profile matches do not establish responsibility for the vacancy. PhD applications keep their document workflow without this action.
+
 ## Traceability and uncertain outcomes
 
 Each run keeps settings, prompts, proposed actions, observed pages, fields and their sources, optional blanks, document versions/checksums, timestamps, approvals, and outcome evidence. Download the Markdown report from the run card. Credentials, browser cookies, and authentication codes are not collected as applicant fields.

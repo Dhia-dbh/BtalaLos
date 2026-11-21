@@ -2,6 +2,7 @@ import "server-only";
 
 import { credentialsFor, loadJobSearchConfig, requestContext } from "./config";
 import { JobSearchError } from "./errors";
+import { searchAcross } from "./multi";
 import { postingDetails, searchPostings } from "./index";
 import type { FoundPosting, JobSource, SearchPage, SearchProblem, SearchQuery } from "./search";
 
@@ -18,11 +19,14 @@ export async function askSource(
   { source, next = null }: { source?: JobSource; next?: string | null } = {},
 ): Promise<({ ok: true; source: JobSource } & SearchPage) | SearchProblem> {
   const config = await loadJobSearchConfig();
-  const from = source ?? config.source;
+  const from = source ?? query.sources?.[0] ?? config.source;
   if (!from) return { ok: false, problem: "off", message: "Choose where to search in Settings → Job search first." };
-  if (!query.country) return { ok: false, problem: "no-country", message: "Choose a country to search in." };
+  if (!query.country && (query.sources ?? [from]).some((source) => source !== "FREEHIRE")) return { ok: false, problem: "no-country", message: "Choose a country to search in. Only Freehire supports all-country browsing." };
   try {
-    const page = await searchPostings(from, credentialsFor(config, from), query, next, requestContext(from));
+    const page = await searchAcross(query, from, next, (selected, selectedQuery, cursor) => {
+      if (!selectedQuery.keywords && selected === "JSEARCH") throw new JobSearchError("changed", "JSearch needs keywords. Enter a topic or select a source supporting broad searches.");
+      return searchPostings(selected, credentialsFor(config, selected), selectedQuery, cursor, requestContext(selected));
+    });
     return { ok: true, source: from, ...page };
   } catch (error) {
     if (error instanceof JobSearchError) return { ok: false, problem: error.problem, message: error.message };

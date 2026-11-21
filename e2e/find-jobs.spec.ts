@@ -11,9 +11,10 @@ test.beforeAll(resetData);
 test("searches, keeps postings, and starts an application from one", async ({ page }) => {
   await page.goto("/jobs");
   const form = page.getByRole("search", { name: "Search postings" });
-  // The first search starts from the current role and the profile's city and country.
+  // The role and country are visible defaults; a city is applied only when entered.
   await expect(form.getByLabel("What")).toHaveValue("Senior Product Designer");
-  await expect(form.getByLabel("Where")).toHaveValue("Rotterdam");
+  await expect(form.getByLabel("Where")).toHaveValue("");
+  await form.getByLabel("Where").fill("Rotterdam");
   await expect(form.getByLabel("Country")).toHaveValue("nl");
   await form.getByRole("button", { name: "Search" }).click();
 
@@ -84,7 +85,7 @@ test("says when nothing was found", async ({ page }) => {
 test("tests the connection in Settings → Job search", async ({ page }) => {
   await page.goto("/settings?section=jobs");
   await expect(page.getByRole("radio", { name: "JSearch" })).toBeChecked();
-  await expect(page.getByLabel("API key")).toHaveAttribute("placeholder", "Using DOSSIER_JSEARCH_KEY · type one to save it here");
+  await expect(page.getByLabel("API key", { exact: true })).toHaveAttribute("placeholder", "Using DOSSIER_JSEARCH_KEY · type one to save it here");
   await page.getByRole("button", { name: "Test connection" }).click();
   await expect(page.getByText(/^Connected · JSearch answered in/)).toBeVisible();
 });
@@ -110,4 +111,29 @@ test("scores a posting against the profile, and keeps the score (#208)", async (
   await expect(page.getByText("Excellent fit · 91 of 100")).toBeVisible();
   await expect(page.getByRole("button", { name: "Score again" })).toBeVisible();
   await sql(`DELETE FROM "PostingScore"`);
+});
+
+test("keeps independent topic queries and exposes their source coverage", async ({ page }, testInfo) => {
+  await resetData();
+  await page.goto("/jobs");
+  const form = page.getByRole("search", { name: "Search postings" });
+  await form.getByLabel("What", { exact: true }).fill("EEG");
+  await form.getByLabel("Alternative searches").fill("neural decoding\nbrain computer interface");
+  await form.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL(/\/jobs\?search=c/);
+  await expect(form.getByLabel("Alternative searches")).toHaveValue("neural decoding\nbrain computer interface");
+  await page.getByText("Search coverage and source totals", { exact: true }).click();
+  await expect(page.getByText(/JSearch · EEG:.*loaded/)).toBeVisible();
+  await expect(page.getByText(/JSearch · neural decoding:.*loaded/)).toBeVisible();
+  await expect(page.getByText(/JSearch · brain computer interface:.*loaded/)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("search-coverage.png"), fullPage: true });
+});
+
+test("explains missing web-search configuration without substituting unrelated results", async ({ page }) => {
+  await page.goto("/jobs");
+  await page.getByText("Discover academic and company vacancies on the web", { exact: true }).click();
+  await page.getByLabel("Web vacancy query").fill("PhD EEG Germany");
+  await page.getByRole("button", { name: "Search vacancy pages", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Add a Brave Search API key" })).toContainText("Add a Brave Search API key");
+  await expect(page.getByRole("link", { name: "Configure web search" })).toHaveAttribute("href", "/settings?section=jobs");
 });

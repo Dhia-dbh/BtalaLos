@@ -50,7 +50,7 @@ describe("runSearch", () => {
     expect(result).toEqual({ ok: true, id: expect.any(String) });
     expect(requests[0].headers.get("x-api-key")).toBe("ak_test");
     const kept = await prisma().postingSearch.findUniqueOrThrow({ where: { id: result.ok ? result.id : "" } });
-    expect(kept).toMatchObject({ source: "JSEARCH", query, found: 2, next: "cursor:CURSOR-PAGE-2" });
+    expect(kept).toMatchObject({ source: "JSEARCH", query, found: 2, next: expect.stringContaining("multi:") });
   });
 
   it("keeps nothing when the source says no", async () => {
@@ -80,7 +80,7 @@ describe("loadSearch", () => {
     const now = new Date();
     const search = await loadSearch(run.ok ? run.id : "", { now });
     expect(requests).toHaveLength(0);
-    expect(search).toMatchObject({ source: "JSEARCH", query, next: "cursor:CURSOR-PAGE-2", ranAt: expect.stringMatching(/^today at \d\d:\d\d$/) });
+    expect(search).toMatchObject({ source: "JSEARCH", query, next: expect.stringContaining("multi:"), ranAt: expect.stringMatching(/^today at \d\d:\d\d$/) });
     expect(search!.postings.map((posting) => [posting.title, posting.state.saved])).toEqual([
       ["Senior Product Designer, Payments", false],
       ["UX Researcher", false],
@@ -147,7 +147,7 @@ describe("showMoreFor", () => {
     const more = await showMoreFor(id);
     expect(requests[0].url.searchParams.get("cursor")).toBe("CURSOR-PAGE-2");
     // UX Researcher was on the first page already.
-    expect(more).toEqual({ ok: true, postings: [], next: null });
+    expect(more).toMatchObject({ ok: true, postings: [], next: null });
     expect(await prisma().postingSearch.findUniqueOrThrow({ where: { id } })).toMatchObject({ found: 2, next: null });
 
     // The last page: nothing more to ask.
@@ -163,7 +163,7 @@ describe("showMoreFor", () => {
     await prisma().postingSearch.update({ where: { id }, data: { next: "cursor:MORE" } });
     stubFetch(() => json(jsearchV2Page));
     const more = await showMoreFor(id);
-    expect(more).toMatchObject({ ok: true, next: "cursor:CURSOR-PAGE-2", postings: [expect.objectContaining({ title: "Senior Product Designer, Payments", state: expect.objectContaining({ saved: false }) })] });
+    expect(more).toMatchObject({ ok: true, next: expect.stringContaining("multi:"), postings: [expect.objectContaining({ title: "Senior Product Designer, Payments", state: expect.objectContaining({ saved: false }) })] });
     expect((await prisma().postingSearch.findUniqueOrThrow({ where: { id } })).found).toBe(2);
   });
 
@@ -219,4 +219,12 @@ describe("fullText", () => {
   it("gives up quietly without the source's key", async () => {
     expect(await fullText({ ...EMPTY_POSTING, source: "JSEARCH", complete: false })).toBeNull();
   });
+});
+
+it("supports a Freehire browse search with no keyword or country filter", async () => {
+  await saveSettings({ jobSource: "FREEHIRE" });
+  const requests = stubFetch(() => json({ data: [], meta: { total: 0 } }));
+  const result = await runSearch({ ...query, keywords: "", country: "", place: "" });
+  expect(result.ok).toBe(true);
+  expect(requests[0].url.searchParams.has("countries")).toBe(false);
 });

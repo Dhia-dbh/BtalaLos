@@ -14,7 +14,7 @@ const job = {
   countries: ["DE"], work_mode: "remote", posted_at: "2026-11-01T00:00:00Z",
   enrichment: { salary_min: 60000, salary_max: 80000, salary_currency: "EUR", salary_period: "year" },
 };
-const page = { data: [job], meta: { total: 41, limit: 20, offset: 0 } };
+const page = { data: [job], meta: { total: 121, limit: 50, offset: 0 } };
 
 afterEach(() => { vi.unstubAllGlobals(); clearJobSearchCache(); });
 
@@ -24,16 +24,25 @@ describe("Freehire", () => {
     await freehire.search({ ...query, remoteOnly: true, postedWithin: "3days" }, { key: null }, null);
     expect(requests[0].url.origin + requests[0].url.pathname).toBe("https://freehire.me/api/v1/agent/jobs/search");
     expect(Object.fromEntries(requests[0].url.searchParams)).toEqual({
-      q: "engineer", description_format: "text", limit: "20", offset: "0", countries: "DE", work_mode: "remote", posted_within_days: "3",
+      q: "engineer", description_format: "text", limit: "50", offset: "0", countries: "DE", work_mode: "remote", posted_within_days: "3",
     });
     expect(requests[0].headers.has("authorization")).toBe(false);
+  });
+
+  it("keeps every keyword required when requested, and supports empty browse queries", async () => {
+    const requests = stubFetch(() => json(page));
+    await freehire.search({ ...query, keywords: "PhD EEG", requireAllTerms: true }, { key: null }, null);
+    expect(requests[0].url.searchParams.get("q")).toBe('"PhD EEG"');
+    const result = await freehire.search({ ...query, keywords: "" }, { key: null }, null);
+    expect(requests[1].url.searchParams.get("q")).toBe("");
+    expect(result.total).toBe(121);
   });
 
   it("maps complete postings through the provider registry and uses the description without fetching again", async () => {
     const requests = stubFetch(() => json(page));
     const result = await searchPostings("FREEHIRE", { key: "fh_key" }, query);
     expect(requests[0].headers.get("authorization")).toBe("Bearer fh_key");
-    expect(result).toEqual({ next: "offset:20", postings: [{
+    expect(result).toEqual({ next: "offset:50", total: 121, postings: [{
       source: "FREEHIRE", externalId: job.public_slug, title: "Engineer & Researcher", company: "Acme", place: "Berlin",
       description: "Full description", url: job.url, via: "greenhouse", remote: true, salary: "EUR 60,000–80,000 per year",
       postedAt: "2026-11-01T00:00:00.000Z", complete: true,
@@ -52,11 +61,11 @@ describe("Freehire", () => {
 
   it("paginates even when country filtering empties a page and stops at the total or deep-page bound", async () => {
     const requests = stubFetch(() => json({ ...page, data: [{ ...job, countries: ["US"] }] }));
-    expect(await freehire.search({ ...query, place: "Berlin" }, { key: null }, "offset:20")).toEqual({ postings: [], next: "offset:40" });
-    expect(requests[0].url.searchParams.get("offset")).toBe("20");
-    expect((await freehire.search(query, { key: null }, "offset:40")).next).toBeNull();
+    expect(await freehire.search({ ...query, place: "Berlin" }, { key: null }, "offset:50")).toEqual({ postings: [], next: "offset:100", total: 121 });
+    expect(requests[0].url.searchParams.get("offset")).toBe("50");
+    expect((await freehire.search(query, { key: null }, "offset:100")).next).toBeNull();
     stubFetch(() => json({ ...page, meta: { total: 10001 } }));
-    expect((await freehire.search(query, { key: null }, "offset:9980")).next).toBeNull();
+    expect((await freehire.search(query, { key: null }, "offset:9950")).next).toBeNull();
     await expect(freehire.search(query, { key: null }, "offset:10000")).rejects.toMatchObject({ problem: "changed" });
   });
 

@@ -1,3 +1,4 @@
+import { applicationTypeSchema } from "@/lib/application-type";
 import "server-only";
 
 import { z } from "zod";
@@ -47,7 +48,7 @@ export const regenerateUnitJob = defineJob({
     const unit = units?.find((entry) => entry.id === unitId);
     if (!application || !units || !unit || unit.text !== from) return { outcome: "changed" as const };
 
-    const [provider, options, profile, facts] = await Promise.all([getAiProvider(), loadTaskOptions(), loadProfile(), loadFactTexts(applicationId)]);
+    const [provider, options, profile, facts] = await Promise.all([getAiProvider(), loadTaskOptions(applicationTypeSchema.parse(application.applicationType)), loadProfile(), loadFactTexts(applicationId)]);
     const { data } = await regenerateUnit(
       provider,
       {

@@ -10,6 +10,7 @@ import type { AIProvider } from "../provider";
 
 /** How every task is run. */
 export type TaskOptions = {
+  searchInterests?: string;
   /** SET-3: prompt wording for every provider, and a temperature where the model takes one. */
   creativity: "FAITHFUL" | "BALANCED" | "EXPRESSIVE";
   /** SET-4 "Never invent experience", on by default. */

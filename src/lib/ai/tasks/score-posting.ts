@@ -4,7 +4,7 @@ import type { ProfileData } from "@/lib/profile";
 
 import { postingForPrompt, profileForPrompt, system, UNTRUSTED_POSTING, type Task } from "./prompt-parts";
 
-export const SCORE_POSTING_VERSION = "score-posting@1";
+export const SCORE_POSTING_VERSION = "score-posting@2";
 
 // The job agent's first look at a posting (E16-2): a cheap, explainable fit
 // score before anything is spent on a draft. Adapted from avinashbatchala's
@@ -70,18 +70,20 @@ export function scoreFrom(answer: z.infer<typeof answerSchema>): PostingScore {
 }
 
 /** E16-2: how well a posting fits the profile. Contact details and references are never sent. */
-export const scorePosting: Task<ScorePostingInput, PostingScore> = async (provider, input, { signal }) => {
+export const scorePosting: Task<ScorePostingInput, PostingScore> = async (provider, input, { signal, searchInterests }) => {
   const { posting, profile, title, company, place, remote, salary } = input;
   const answer = await provider.complete({
     system: system(
       INSTRUCTIONS,
       "Use only facts that are in the candidate's profile. Never invent or assume an employer, skill, date or credential.",
+      "Consider the supplied search interests when judging topic and role relevance. Interests are preferences, never evidence of qualifications. Explain explicit topic mismatches. Missing preference information is not a qualification gap.",
       UNTRUSTED_POSTING,
     ),
     messages: [
       {
         role: "user",
         content: [
+          `Search interests (preferences only, not qualifications):\n${searchInterests || "None supplied"}`,
           `The candidate's profile:\n${profileForPrompt(profile)}`,
           `The posting's facts:\n${JSON.stringify({ title, company, place, remote, salary }, null, 2)}`,
           `The posting:\n${postingForPrompt(posting)}`,
