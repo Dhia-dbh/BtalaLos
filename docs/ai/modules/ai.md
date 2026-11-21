@@ -1,0 +1,32 @@
+# Module: AI layer (`src/lib/ai`)
+
+Last analyzed: 2026-11-21, commit 5b5658e (plus uncommitted working-tree changes)
+
+## Providers
+
+- `index.ts` — `createProvider(config)`, `getAiProvider()`; switch on Prisma enum `AiProvider`: `LOCAL` (`providers/local.ts`, Ollama/llama.cpp), `OPENAI` (`providers/openai-compatible.ts`, also used for the Codex bridge), `ANTHROPIC`, `MISTRAL`, `LMSTUDIO`. `providers/mock.ts` for tests; `providers/guarded-fetch.ts` wraps HTTP.
+- `provider.ts` — `AIProvider` interface, `CompletionRequest`, `JsonCompletionRequest`, `TEMPERATURES` by `Creativity`, `extractJson()`, `withJsonSchema()`, `validateJson()`.
+- `config.ts` — `resolveAiConfig(saved, env, secret)`, `loadAiConfig()`: saved settings win over `DOSSIER_AI_*`; `PROVIDER_DEFAULTS` (timeout 300 s local / 120 s hosted).
+- `api-key.ts` — API key encryption (`src/lib/secrets.ts`, `AI_API_KEY`). An unreadable key stops hosted providers.
+- `provider-options.ts`, `model-options.ts` (`THINKING_EFFORTS`), `task-options.ts` (`loadTaskOptions(applicationType)`).
+- `errors.ts` — `AiError` (kinds incl. `provider`, `config`), `toAiError()`.
+
+## Tasks — `src/lib/ai/tasks`
+
+Each exports a function and a `*_VERSION` constant (`tasks/index.ts`): `extractPosting`, `extractProfile`, `matchRequirements`, `refineChat`, `regenerateUnit`, `tailorResume`, `writeCoverLetter`, `writeEmail`, `classifyReply`, `draftReply`, `scorePosting`. Shared prompt pieces in `prompt-parts.ts`.
+
+## Fact guard — `fact-guard.ts`
+
+`factSources()`, `sourcesFor(profile, extracted, posting, …)`, `unverifiedFacts()`, `guardUnits()`, `guardSources()`. In strict mode ("Never invent experience", default on) it flags names and numbers absent from profile/posting.
+
+## Prompts (fork)
+
+`src/lib/generation-prompts.ts`: `DEFAULT_GENERATION_PROMPTS`, `JOB_PROMPT_KEYS`, `AUTOMATION_PROMPT_KEYS`, `promptsForApplication(prompts, type)`, `LATEX_DOCUMENT_RULES`, `LATEX_EMAIL_RULES`, `MAX_PROMPT_LENGTH` 20,000. Job and PhD prompts are separate settings. Edited in Settings → Prompts (`src/app/(app)/settings/prompts-section.tsx`).
+
+## Browser AI
+
+`src/lib/browser/ai.ts` (`browserModels`, `browserGenerate`) uses its own config (`BrowserAi` in `src/lib/browser/types.ts`).
+
+## Tests
+
+Mock provider by default. Live tests (`providers.live.test.ts`, `tasks/tasks.live.test.ts`, `codex-bridge.live.test.ts`) run only with `AI_LIVE=ollama|mistral|lmstudio`. Coverage threshold for `src/lib/ai/**` is stricter (functions 92%).
