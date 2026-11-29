@@ -1,6 +1,6 @@
 # Module: Claude connector — MCP server (`src/lib/connector`)
 
-Last analyzed: 2026-11-21, commit 5b5658e (plus uncommitted working-tree changes)
+Last analyzed: 2026-11-21, commit bc783f4 (plus portal-tracking changes)
 
 Inherited from Dossier (#221). Not the same as the fork's Claude Code preparation adapter.
 

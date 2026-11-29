@@ -129,7 +129,7 @@ describe("AgentScreen (E16-6)", () => {
 
   it("dismisses a scored posting at once, with Undo", async () => {
     const user = userEvent.setup();
-    const undo = { id: "s2", place: "Rotterdam", remote: false, salary: "", postedAt: null, url: "https://jobs.example/s2", via: "", description: "Text", complete: true, reasons: ["Reason for s2"], redFlags: [] };
+    const undo = { id: "s2", place: "Rotterdam", workMode: null, employmentType: null, deadline: null, salary: "", postedAt: null, url: "https://jobs.example/s2", via: "", description: "Text", complete: true, reasons: ["Reason for s2"], redFlags: [] };
     vi.mocked(dismissAgentCandidate).mockResolvedValueOnce({ ok: true, data: { undo } });
     open();
     const scored = screen.getByRole("region", { name: "Scored postings" });

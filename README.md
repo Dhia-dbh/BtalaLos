@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Dhia-dbh/BtalaLos">Source</a> · <a href="LICENSE">GNU AGPLv3 only</a> · <a href="NOTICE.md">Attribution</a> · <a href="docs/application-preparation.md">Application preparation</a> · <a href="docs/codex-cli.md">Codex bridge</a>
+  <a href="https://github.com/Dhia-dbh/BtalaLos">Source</a> · <a href="LICENSE">GNU AGPLv3 only</a> · <a href="NOTICE.md">Attribution</a> · <a href="docs/application-preparation.md">Application preparation</a> · <a href="docs/codex-cli.md">Codex bridge</a> · <a href="docs/claude-cli.md">Claude bridge</a>
 </p>
 
 ## Origin and acknowledgments
@@ -105,6 +105,7 @@ For the additional host features, follow:
 
 - [Containerized preparation worker](docs/container-worker.md), recommended: the worker image bundles Git, compilation runtimes, Poppler, and Python/PyMuPDF; the host companion uses Node.js and the selected authenticated CLI.
 - [Codex HTTP bridge setup](docs/codex-cli.md): Node.js 22 or later and an authenticated host Codex CLI.
+- [Claude Code HTTP bridge setup](docs/claude-cli.md): Node.js 22 or later and Claude Code signed in with a subscription (`claude-personal` by default).
 - [All-host worker alternative](docs/application-preparation.md): Node.js 22 or later, Git, `latexmk`, the project's TeX engine and fonts, Poppler, Python with the pinned PyMuPDF dependency, and the selected authenticated CLI. Desktop folder opening additionally uses `gdbus` on Linux.
 
 The service-specific guides describe **Docker Desktop on Linux**, through `host.docker.internal`. For native Docker Engine on Linux or inside WSL2, use the explicit loopback networking setup in the [installation guide](docs/installation.md#4-connect-containers-to-loopback-host-services). Neither host service should be exposed publicly. Native Windows execution of the host services is not supported by these instructions.
@@ -146,3 +147,5 @@ Copyright in the original Dossier work remains with its authors and contributors
 You may use, modify, and redistribute this software under the AGPLv3 conditions. If you run a modified version for users over a network, prominently offer those users free access to the corresponding source for that version, as required by section 13. The software comes without warranty, to the extent permitted by law. See the license for the complete terms.
 
 Browser portal applications and the optional Gmail browser backend: [setup and operation](docs/browser-automation.md).
+
+Applications submitted outside Btalalos, by you or a coding agent, in Playwright Chromium or Firefox: [application tracker extension](docs/application-tracker.md).

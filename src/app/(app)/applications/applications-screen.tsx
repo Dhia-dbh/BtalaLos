@@ -31,6 +31,8 @@ export type ApplicationsScreenProps = {
   empty: boolean;
   /** Archived applications, hidden unless shown (E9-5). */
   archivedCount: number;
+  /** Drafts never sent are deleted after this many unchanged days; 0 keeps them. */
+  draftRetentionDays?: number;
 };
 
 const HINTS: Record<View, string> = {
@@ -46,7 +48,7 @@ const SEARCH_DELAY_MS = 250;
  * and filters. Every change goes into the URL and the server answers with
  * the matching applications.
  */
-export function ApplicationsScreen({ params, rows, counts, summary, empty, archivedCount, timeZone }: ApplicationsScreenProps) {
+export function ApplicationsScreen({ params, rows, counts, summary, empty, archivedCount, timeZone, draftRetentionDays = 0 }: ApplicationsScreenProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState(params.q);
@@ -111,6 +113,9 @@ export function ApplicationsScreen({ params, rows, counts, summary, empty, archi
               value={params.view}
               onValueChange={(view) => go({ view })}
             />
+            <Link href="/track" className={buttonClassName("secondary", "md")}>
+              Track application
+            </Link>
             <Link href="/new?fresh=1" className={buttonClassName("primary", "md", "hover:text-on-primary")}>
               + New application
             </Link>
@@ -168,6 +173,14 @@ export function ApplicationsScreen({ params, rows, counts, summary, empty, archi
           </div>
 
           {params.groupByDay && <p className="px-10 pb-3 text-meta text-muted">Newest creation day first. Sorting applies within each day.</p>}
+          {draftRetentionDays > 0 && rows.some((row) => row.status === "DRAFT") && (
+            <p className="px-10 pb-3 text-meta text-muted">
+              Drafts never sent are deleted after {draftRetentionDays} days without changes.{" "}
+              <Link href="/settings?section=data" className="underline underline-offset-2 hover:text-ink">
+                Change in Settings
+              </Link>
+            </p>
+          )}
           <SearchFilters filters={params.fields ?? []} onChange={(fields) => go({ fields })} />
           <div className={cn("flex min-h-0 flex-1 flex-col motion-safe:transition-opacity", pending && "opacity-60")} aria-busy={pending || undefined}>
             {rows.length === 0 ? (

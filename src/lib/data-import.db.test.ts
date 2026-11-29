@@ -148,6 +148,30 @@ describe("importExport (E10-6)", () => {
     expect(await prisma().posting.findFirstOrThrow({ where: { externalId: "job-1" } })).toMatchObject({ applicationId: null });
   });
 
+  it("keeps a posting's work mode, contract, deadline and opened date, and reads a version 12 file's remote flag ", async () => {
+    await prisma().posting.create({ data: { source: "JSEARCH", externalId: "job-1", workMode: "HYBRID", employmentType: "CONTRACT", deadline: new Date("2026-12-15T00:00:00Z"), openedAt: now, savedAt: now } });
+    const file = await asFile();
+    await prisma().posting.deleteMany();
+    await importExport(prisma(), file);
+    expect(await prisma().posting.findFirstOrThrow({ select: { workMode: true, employmentType: true, deadline: true, openedAt: true } })).toEqual({ workMode: "HYBRID", employmentType: "CONTRACT", deadline: new Date("2026-12-15T00:00:00Z"), openedAt: now });
+
+    const exported = JSON.parse(JSON.stringify(await buildExport(prisma(), { now })));
+    const old = {
+      ...exported,
+      schemaVersion: 12,
+      postings: exported.postings.map((posting: Record<string, unknown>) => ({ ...Object.fromEntries(Object.entries(posting).filter(([key]) => !["workMode", "employmentType", "deadline", "openedAt"].includes(key))), remote: true })),
+      searches: [{ id: "s1", source: "JSEARCH", query: {}, postings: [{ externalId: "a", remote: true }, { externalId: "b", remote: false }], found: 2, next: null, createdAt: now.toISOString(), updatedAt: now.toISOString() }],
+    };
+    const parsed = parseExport(JSON.stringify(old));
+    if (!parsed.ok) throw new Error(parsed.error);
+    await importExport(prisma(), parsed.data);
+    expect(await prisma().posting.findFirstOrThrow({ select: { workMode: true, employmentType: true, deadline: true, openedAt: true } })).toEqual({ workMode: "REMOTE", employmentType: null, deadline: null, openedAt: null });
+    expect((await prisma().postingSearch.findFirstOrThrow()).postings).toEqual([
+      { externalId: "a", workMode: "REMOTE", employmentType: null, deadline: null },
+      { externalId: "b", workMode: null, employmentType: null, deadline: null },
+    ]);
+  });
+
   it("restores past searches with what they found (E14-10)", async () => {
     await prisma().postingSearch.create({
       data: { source: "JSEARCH", query: { keywords: "designer" }, postings: [{ externalId: "job-1" }], found: 1, next: "cursor:2", createdAt: now },

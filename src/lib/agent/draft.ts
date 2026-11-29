@@ -9,7 +9,7 @@ import { AiError } from "@/lib/ai/errors";
 import { createApplicationFromDocuments, type ApplicationDetails } from "@/lib/application-create";
 import type { Extracted } from "@/lib/application-data";
 import { fullText } from "@/lib/job-search/find";
-import { postingText, type FoundPosting } from "@/lib/job-search/search";
+import { deadlineText, postingText, type FoundPosting } from "@/lib/job-search/search";
 import { readPostingJob } from "@/lib/jobs/read-posting";
 import { cancelJob, defineJob, findUnfinishedJobs, type JobContext } from "@/lib/jobs/runner";
 import { writeDocumentsJob } from "@/lib/jobs/write-documents";
@@ -35,7 +35,9 @@ export function foundFromCandidate(candidate: AgentCandidate): FoundPosting {
     title: candidate.title,
     company: candidate.company,
     place: candidate.place,
-    remote: candidate.remote,
+    workMode: candidate.workMode,
+    employmentType: candidate.employmentType,
+    deadline: deadlineText(candidate.deadline),
     salary: candidate.salary,
     postedAt: candidate.postedAt?.toISOString() ?? null,
     url: candidate.url,
@@ -147,7 +149,7 @@ export async function approveCandidate(candidateId: string): Promise<string> {
 /** What a dismissed candidate had, for Undo on the toast. */
 export type DismissedCandidate = Pick<
   AgentCandidate,
-  "id" | "place" | "remote" | "salary" | "postedAt" | "url" | "via" | "description" | "complete" | "reasons" | "redFlags"
+  "id" | "place" | "workMode" | "employmentType" | "deadline" | "salary" | "postedAt" | "url" | "via" | "description" | "complete" | "reasons" | "redFlags"
 >;
 
 /**
@@ -172,8 +174,8 @@ export async function dismissCandidate(candidateId: string): Promise<{ undo: Dis
     if (current.applicationId) await tx.application.deleteMany({ where: { id: current.applicationId } });
     await tx.agentCandidate.update({ where: { id: candidateId }, data: { status: AgentCandidateStatus.DISMISSED, ...DISMISSED_TRIM } });
   });
-  const { id, place, remote, salary, postedAt, url, via, description, complete, reasons, redFlags } = candidate;
-  return { undo: hadDraft ? null : { id, place, remote, salary, postedAt, url, via, description, complete, reasons, redFlags } };
+  const { id, place, workMode, employmentType, deadline, salary, postedAt, url, via, description, complete, reasons, redFlags } = candidate;
+  return { undo: hadDraft ? null : { id, place, workMode, employmentType, deadline, salary, postedAt, url, via, description, complete, reasons, redFlags } };
 }
 
 /** Undo on a dismissed posting's toast: back in the queue as it was, and out of Find jobs' Dismissed. */

@@ -19,9 +19,10 @@ PLAYWRIGHT_BROWSERS_PATH=/absolute/path/to/browser-cache
 
 Playwright requires its patched Firefox build; `/usr/bin/firefox` is not compatible. This installation leaves the everyday Firefox browser and profile separate. Firefox opens a visible persistent context; **Connect** authorizes its use after manual sign-in. Firefox traffic uses the same checked proxy, including loopback destinations, with WebRTC disabled. Profile directories have a `-firefox` suffix to keep them separate from Chrome profiles.
 
-For Chrome, add the browser executable to the environment file:
+For Chrome, install Google Chrome (the `google-chrome-stable` package from Google, not Chromium) and add the executable to the environment file:
 
 ```dotenv
+DOSSIER_BROWSER_ENGINE=chrome
 DOSSIER_BROWSER_BIN=/usr/bin/google-chrome-stable
 # Only if the desktop display is not already available to the service:
 # DOSSIER_BROWSER_DISPLAY=:1
@@ -29,7 +30,11 @@ DOSSIER_BROWSER_BIN=/usr/bin/google-chrome-stable
 
 Use the actual executable path from your installation. Restart the host companion after changing its environment or code. For the all-host preparation worker, set `DOSSIER_BROWSER_BIN` in that worker's environment instead. Keep the existing worker/host URLs and private tokens. No new public port is required.
 
-The runtime creates separate `gmail` and `portals` profiles under `<host data directory>/browser`. Do not point automation at your everyday Chrome profile. For Chrome, the companion starts normal, visible Chrome without Playwright's automated launch flags, then attaches through a loopback CDP connection after you press **Connect**. Browser traffic uses a local forward proxy that rejects private/reserved destinations and pins checked DNS results when opening connections. Chrome's debugging port remains local.
+With Chrome, portal runs use the **shared Chrome**: one persistent profile in `~/.local/share/btalalos/chrome-apply` for your own browsing, coding agents and portal runs (see [the tracker doc](application-tracker.md) for its one-time setup: tracker extension, Consent-O-Matic, password import). Logins, cookies, local storage and IndexedDB made by hand are there when a run opens the site. **Open browser** starts it as the systemd user unit `btalalos-chrome` with CDP on `127.0.0.1:9333`, or reuses the running one; a restart of the companion or worker leaves it open. Up to three portal runs can use it at once, each in its own tab and on a different site. Gmail keeps its own profile under `<host data directory>/browser/gmail`. Do not point automation at your everyday Chrome profile.
+
+Chrome starts as a normal, visible browser without Playwright's automated launch flags, with `--password-store=gnome-libsecret`, and is attached through a loopback CDP connection after you press **Connect**. Browser traffic uses a local forward proxy that rejects private/reserved destinations and pins checked DNS results when opening connections; the only loopback request it lets through is the tracker extension's report to Btalalos. The debugging port remains local, but anything on this computer can reach it, including the app container when it uses host networking (`compose.host-local.yml`).
+
+**Open in Chrome** in Find jobs and on an application opens postings as tabs in the shared Chrome, reusing a tab that already shows the page.
 
 In **Settings → Browser and email automation**:
 
@@ -55,7 +60,7 @@ Preparation starts portal automation when enabled and a portal route is detected
 
 If pasted text lost a “click here” destination, automation opens the saved original posting URL and follows observed links. It keeps the pasted posting separately from retrieved page evidence. Without a posting or portal URL, it pauses for one in BtalaLos. If the destination does not show the expected company and role, it asks you to confirm that exact page before entering applicant information.
 
-The browser handles multiple pages, common input controls, frames, and file inputs. It chooses the merged package, individual CV/letter PDFs, or supporting PDFs according to the instructions and upload fields. Documents remain tied to their saved artifact versions and checksums. Unknown required facts, ambiguous controls, invalid fields, login, and verification pause automation. Optional fields without supported values stay empty and remain visible in the audit record.
+The browser handles multiple pages, common input controls, frames, and file inputs. It chooses the merged package, individual CV/letter PDFs, or supporting PDFs according to the instructions and upload fields. Documents remain tied to their saved artifact versions and checksums. Unknown required facts, ambiguous controls, invalid fields, login, and verification pause automation. On a sign-in form that Chrome filled from its password manager (import your passwords CSV there once), the run clicks Sign in itself, at most twice; Btalalos never sees or stores the password, and the fields of a login form are not sent to the AI. Optional fields without supported values stay empty and remain visible in the audit record.
 
 **Review** mode fills the portal and advances through intermediate pages. It then shows the accumulated fields and documents in **Automation** and the application's preparation screen. **Approve and submit** authorizes the final action. Portals can save intermediate steps before that approval. **Automatic** mode performs the final action after the required fields are ready.
 

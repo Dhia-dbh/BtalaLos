@@ -4,9 +4,11 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { archiveApplication, DeleteApplicationDialog } from "@/components/application-lifecycle";
+import { toastResult } from "@/components/toast";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { openApplicationInChrome } from "@/lib/application-actions";
 
-/** The application's "⋯" menu (E9-5): Archive or Unarchive, and Delete. */
+/** The application's "⋯" menu (E9-5): Open in Chrome, Archive or Unarchive, and Delete. */
 export function ApplicationMenu({ id, archived }: { id: string; archived: boolean }) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
@@ -24,6 +26,7 @@ export function ApplicationMenu({ id, archived }: { id: string; archived: boolea
           </span>
         </DropdownMenuTrigger>
         <DropdownMenuContent className="min-w-[180px]">
+          <DropdownMenuItem onSelect={() => void openApplicationInChrome({ id }).then(toastResult)}>Open in Chrome</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => void archiveApplication(id, !archived)}>{archived ? "Unarchive" : "Archive"}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDeleting(true)} className="text-danger data-highlighted:text-error-strong">
             Delete…

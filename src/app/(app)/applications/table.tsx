@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { STATUSES } from "@/lib/status";
 
 import { RowMenu } from "./row-menu";
+import { ContactLinks } from "@/components/contact-links";
 
 const COLUMNS: { key: SortKey; label: string; className: string }[] = [
   { key: "role", label: "Role", className: "w-[34%]" },
@@ -105,6 +106,7 @@ export function Table({
                   {row.company}
                   {row.archived && <span className="ml-2 rounded-[6px] bg-track px-1.5 text-xs">Archived</span>}
                 </span>
+                <ContactLinks data={row.contacts ?? null} className="-mb-1 -ml-1.5" />
               </td>
               <td className="py-3.5 pr-4">
                 <span className="flex items-center gap-2">

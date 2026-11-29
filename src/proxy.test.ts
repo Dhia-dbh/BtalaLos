@@ -109,6 +109,11 @@ describe("proxy", () => {
     expect((await proxy(request("/api/mcpx"))).status).toBe(401);
   });
 
+  it("lets the tracker extension's endpoint through without a session", async () => {
+    expect((await proxy(request("/api/tracker/submissions"))).headers.get("x-middleware-next")).toBe("1");
+    expect((await proxy(request("/api/trackerx"))).status).toBe(401);
+  });
+
   it("answers API requests with 401 JSON instead of a redirect", async () => {
     const response = await proxy(request("/api/pdf/1"));
     expect(response.status).toBe(401);

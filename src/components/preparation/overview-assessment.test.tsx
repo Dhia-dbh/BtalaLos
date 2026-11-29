@@ -3,10 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { Overview } from "./overview";
 import { preparationRequest } from "./client";
+
+// Company contacts load their own data; these tests are about the rest of the overview.
+vi.mock("./company-contacts", () => ({ CompanyContacts: () => null }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("./client", () => ({ preparationRequest: vi.fn() }));
 it("reloads the assessment after saving changed requirements", async () => {
-  const record = { documentMode: "LATEX", preparations: [], extracted: { requirements: ["Python"] }, match: { items: [{ requirement: "Python", result: "covered", skill: "Python", experienceIds: [], note: "Profile evidence" }] } as unknown };
+  const record = { documentMode: "LATEX", preparations: [], submission: null, _count: { documents: 0 }, formAnswers: [], answerLibrary: [], writingDocuments: null, extracted: { requirements: ["Python"] }, match: { items: [{ requirement: "Python", result: "covered", skill: "Python", experienceIds: [], note: "Profile evidence" }] } as unknown };
   vi.stubGlobal("fetch", vi.fn(async () => Response.json(record)));
   vi.mocked(preparationRequest).mockImplementation(async () => {
     record.extracted.requirements = ["Rust"];

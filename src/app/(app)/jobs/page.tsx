@@ -36,6 +36,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
     isAiUsable().then(handsOffToClaude),
   ]);
   const now = new Date();
+  const settings = await loadSettings();
 
   const search = view === "search" && !typed ? await loadSearch(searchId, { timeZone, now }) : null;
   const [kept, history] = await Promise.all([
@@ -46,7 +47,8 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
   return (
     <JobsScreen
       source={config.source}
-      interests={(await loadSettings()).searchInterests}
+      interests={settings.searchInterests}
+      discoveryBoards={settings.discoveryBoards.map((board) => board.name)}
       availableSources={JOB_SOURCES.filter((source) => { try { credentialsFor(config, source); return true; } catch { return false; } })}
       arbeitsagenturNote={config.source === "ARBEITSAGENTUR" && !config.arbeitsagentur.acceptedAt}
       scoreInClaude={scoreInClaude}

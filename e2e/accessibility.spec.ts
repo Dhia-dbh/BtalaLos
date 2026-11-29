@@ -251,3 +251,50 @@ test("keyboard: a dialog starts on Cancel and gives focus back", async ({ page }
   await expect(page.getByRole("alertdialog")).toBeHidden();
   await expect(page.getByRole("button", { name: "More actions" })).toBeFocused();
 });
+
+test("axe: an application's company contacts and follow-up, and their icons on Applications", async ({ page }) => {
+  const id = application.split("/").at(-1);
+  await sql(`DELETE FROM "CompanyResearch" WHERE "applicationId" = $1`, [id]);
+  await sql(
+    `INSERT INTO "CompanyResearch" (id, "applicationId", status, website, domain, brief, "researchedAt", "linkedinNote", "followupEmail", "updatedAt")
+     VALUES ('a11y-research', $1, 'READY', 'https://ledgerly.example', 'ledgerly.example', $2, now(), $3, $4, now())`,
+    [
+      id,
+      JSON.stringify({ summary: "Ledgerly builds payment tools for small businesses.", products: ["Invoices"], teams: ["Payments"], stack: ["Figma"], values: [], sources: ["https://ledgerly.example/about"] }),
+      "Hi Maya, I applied for the Senior Product Designer role at Ledgerly. Your invoicing work for small teams is close to the payment flows I designed.",
+      JSON.stringify({ subject: "Senior Product Designer application", body: "Dear Maya,\n\nI applied last week.\n\nWarm regards,\nJane Doe" }),
+    ],
+  );
+  const contacts = [
+    ["a11y-email", "Maya Chen", "Talent partner", "RECRUITER", "EMAIL", "maya.chen@ledgerly.example", "VERIFIED", ""],
+    ["a11y-linkedin", "Maya Chen", "Talent partner", "RECRUITER", "LINKEDIN", "https://www.linkedin.com/in/mayachen/", "CITED", ""],
+    ["a11y-guess", "Tom Reyes", "Design lead", "LEAD_DEVELOPER", "EMAIL", "tom.reyes@ledgerly.example", "GUESSED", "maya.chen@ledgerly.example"],
+    ["a11y-github", "Tom Reyes", "Design lead", "LEAD_DEVELOPER", "GITHUB", "https://github.com/tomreyes", "VERIFIED", ""],
+  ];
+  for (const [contactId, name, title, role, channel, value, check, patternFrom] of contacts)
+    await sql(
+      `INSERT INTO "CompanyContact" (id, "researchId", name, title, role, channel, value, "check", sources, "patternFrom") VALUES ($1, 'a11y-research', $2, $3, $4::"ContactRole", $5::"ContactChannel", $6, $7::"ContactCheck", '["https://ledgerly.example/team"]', $8)`,
+      [contactId, name, title, role, channel, value, check, patternFrom],
+    );
+
+  await page.goto(`${application}?tab=overview`);
+  const panel = page.getByRole("region", { name: "Follow up" });
+  await expect(panel.getByRole("textbox", { name: "Note" })).toBeVisible();
+  await expect(panel.getByRole("textbox", { name: "Subject" })).toHaveValue("Senior Product Designer application");
+  await expectAccessible(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectAccessible(page);
+
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/applications");
+  await expect(page.getByRole("link", { name: /^Email: Maya Chen/ }).first()).toBeVisible();
+  await expectAccessible(page);
+  await page.goto("/applications?view=table");
+  await expectAccessible(page);
+});
+
+test("axe: the follow-up letters settings", async ({ page }) => {
+  await page.goto("/settings?section=latex");
+  await expect(page.getByRole("heading", { name: "Follow-up letters" })).toBeVisible();
+  await expectAccessible(page);
+});

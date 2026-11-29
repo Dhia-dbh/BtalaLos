@@ -6,6 +6,7 @@ import { isAiConfigured, isAiUsable } from "@/lib/ai/config";
 import { handsOffToClaude } from "@/lib/connector/handoff";
 import { DEMO_POSTING } from "@/lib/demo-profile";
 import { safeLink, postingText } from "@/lib/job-search/search";
+import { foundFromPosting } from "@/lib/postings";
 import { prisma } from "@/lib/prisma";
 import { loadSettings } from "@/lib/settings-data";
 import { getStartup, startupPostingText } from "@/lib/startups/store";
@@ -64,7 +65,7 @@ export default async function NewApplicationPage({
         fromFindJobs
           ? {
               id: fromFindJobs.id,
-              text: postingText(fromFindJobs),
+              text: postingText(foundFromPosting(fromFindJobs)),
               url: fromFindJobs.url,
               complete: fromFindJobs.complete,
             }

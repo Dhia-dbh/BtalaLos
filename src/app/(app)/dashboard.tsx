@@ -57,9 +57,14 @@ export function Dashboard({
               : "Nothing sent yet. Your first application is only a paste away."
         }
         actions={
-          <Link href="/new?fresh=1" className={buttonClassName("primary", "md", "hover:text-on-primary")}>
-            + New application
-          </Link>
+          <>
+            <Link href="/track" className={buttonClassName("secondary", "md")}>
+              Track application
+            </Link>
+            <Link href="/new?fresh=1" className={buttonClassName("primary", "md", "hover:text-on-primary")}>
+              + New application
+            </Link>
+          </>
         }
       />
 

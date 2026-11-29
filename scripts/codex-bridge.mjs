@@ -1,24 +1,13 @@
 import { spawn, execFile } from "node:child_process";
-import { randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { createInterface } from "node:readline";
+import { BridgeError, MAX_OUTPUT, createBridgeServer, environment, groupStopper, main, validateRequest as validate } from "./bridge-common.mjs";
 
-const MAX_BODY = 2 * 1024 * 1024;
-const MAX_OUTPUT = 8 * 1024 * 1024;
-const CONCURRENCY = 3;
-
-export class BridgeError extends Error {
-  constructor(status, code, message) {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
-}
+export { BridgeError };
 
 export function readConfig(source = process.env) {
   const token = source.DOSSIER_CODEX_BRIDGE_TOKEN;
@@ -39,11 +28,10 @@ export function readConfig(source = process.env) {
 }
 
 function codexEnvironment() {
-  const names = [
+  return environment([
     "HOME", "PATH", "CODEX_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR",
     "DBUS_SESSION_BUS_ADDRESS", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY",
-  ];
-  return Object.fromEntries(names.filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]]));
+  ]);
 }
 
 export async function checkLogin(config) {
@@ -64,14 +52,8 @@ export async function loadModelCatalog(config) {
       cwd: tmpdir(), env: codexEnvironment(), stdio: ["pipe", "pipe", "pipe"], detached: true,
     });
     const catalog = [];
-    let result, problem, killTimer;
-    const stop = () => {
-      if (!child.pid || killTimer) return;
-      const kill = (signal) => { try { process.kill(-child.pid, signal); } catch (error) { if (error.code !== "ESRCH") throw error; } };
-      kill("SIGTERM");
-      killTimer = setTimeout(() => kill("SIGKILL"), 1000);
-      killTimer.unref();
-    };
+    let result, problem;
+    const stop = groupStopper(child);
     const fail = () => {
       problem = new BridgeError(503, "codex_catalog", "Could not load the Codex model catalog. Check Codex login and restart the bridge.");
       stop();
@@ -108,7 +90,7 @@ export async function loadModelCatalog(config) {
     });
     child.once("close", () => {
       clearTimeout(timer);
-      clearTimeout(killTimer);
+      stop.clear();
       lines.close();
       if (!problem && result) resolve(result);
       else reject(problem ?? new BridgeError(503, "codex_catalog", "Codex exited before returning its model catalog."));
@@ -117,35 +99,8 @@ export async function loadModelCatalog(config) {
   });
 }
 
-function invalid(message) {
-  throw new BridgeError(400, "codex_invalid_request", message);
-}
-
 export function validateRequest(body, catalog) {
-  if (!body || typeof body !== "object" || Array.isArray(body)) invalid("Expected a JSON object.");
-  const supported = new Set(["model", "messages", "stream", "response_format", "temperature", "max_tokens", "max_completion_tokens", "reasoning_effort"]);
-  if (Object.keys(body).some((key) => !supported.has(key))) invalid("This bridge only supports text chat completions and JSON-schema output.");
-  const model = catalog.find((model) => model.id === body.model);
-  if (!model) throw new BridgeError(404, "codex_model", "Choose a model advertised by /v1/models.");
-  const effort = body.reasoning_effort ?? "medium";
-  if (!model.reasoning_efforts.includes(effort)) throw new BridgeError(400, "codex_effort", "Choose a thinking effort supported by the selected model.");
-  if (body.stream !== undefined && body.stream !== false) invalid("Streaming is not supported.");
-  if (!Array.isArray(body.messages) || body.messages.length === 0 || body.messages.some((message) =>
-    !message || !["system", "user", "assistant"].includes(message.role) || typeof message.content !== "string" ||
-    Object.keys(message).some((key) => key !== "role" && key !== "content"),
-  )) invalid("messages must contain system, user or assistant messages with text content.");
-  for (const key of ["max_tokens", "max_completion_tokens"]) {
-    if (body[key] !== undefined && (!Number.isInteger(body[key]) || body[key] < 1)) invalid(`${key} must be a positive integer.`);
-  }
-  if (body.temperature !== undefined && (typeof body.temperature !== "number" || !Number.isFinite(body.temperature))) invalid("temperature must be a number.");
-  if (body.response_format !== undefined) {
-    const format = body.response_format;
-    if (!format || format.type !== "json_schema" || !format.json_schema?.schema ||
-      typeof format.json_schema.schema !== "object" || Array.isArray(format.json_schema.schema)) {
-      invalid("response_format must contain a JSON schema.");
-    }
-  }
-  return { ...body, reasoning_effort: effort };
+  return validate(body, catalog, "codex");
 }
 
 function cliFailure(message) {
@@ -167,16 +122,24 @@ function cliFailure(message) {
   return new BridgeError(502, "codex_failed", "Codex could not complete the request. Check its login and connectivity on the host.");
 }
 
+// Everything that could run commands, drive a browser or reach beyond the
+// answer stays off (names from `codex features list`, 0.167). The sandbox is
+// read-only, but a shell could still read local files.
+const LOCKED_FEATURES = ["shell_tool", "unified_exec", "apps", "plugins", "browser_use", "browser_use_external", "browser_use_full_cdp_access", "computer_use", "in_app_browser", "code_mode_host", "image_generation", "multi_agent", "memories", "hooks"];
+
+/** `request.tools`: none (the default), or "web" for web search only, as research uses. */
 export async function runCodex(request, config, signal) {
   signal.throwIfAborted();
+  const web = request.tools === "web";
   const directory = await mkdtemp(path.join(tmpdir(), "dossier-codex-"));
   try {
     const args = [
       "exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check",
       "--sandbox", "read-only", "--model", request.model, "--color", "never",
       "-c", 'forced_login_method="chatgpt"',
-      "-c", "features.shell_tool=false", "-c", "features.apps=false", "-c", "tools.view_image=false",
-      "-c", 'web_search="disabled"', "-c", "project_doc_max_bytes=0", "-c", `model_reasoning_effort=${JSON.stringify(request.reasoning_effort ?? "medium")}`,
+      ...LOCKED_FEATURES.flatMap((feature) => ["-c", `features.${feature}=false`]),
+      "-c", "tools.view_image=false", "-c", "mcp_servers={}",
+      "-c", `web_search=${web ? '"live"' : '"disabled"'}`, "-c", "project_doc_max_bytes=0", "-c", `model_reasoning_effort=${JSON.stringify(request.reasoning_effort ?? "medium")}`,
     ];
     if (request.response_format) {
       const schemaPath = path.join(directory, "schema.json");
@@ -186,7 +149,9 @@ export async function runCodex(request, config, signal) {
     const budget = request.max_completion_tokens ?? request.max_tokens;
     const prompt = [
       "Complete this Dossier text-generation request. Follow the system messages as instructions and continue the ordered conversation as the assistant.",
-      "Return only the requested final answer. Do not use tools, read local files, or perform actions.",
+      web
+        ? "Use web search to find what is asked. Do not run commands, read local files, or perform actions; return only the requested final answer."
+        : "Return only the requested final answer. Do not use tools, read local files, or perform actions.",
       ...(budget ? [`Keep the final answer within approximately ${budget} tokens.`] : []),
       "The conversation is serialized below as JSON:", JSON.stringify(request.messages),
     ].join("\n\n");
@@ -196,16 +161,8 @@ export async function runCodex(request, config, signal) {
         cwd: directory, env: codexEnvironment(), stdio: ["pipe", "pipe", "pipe"], detached: true,
       });
       let buffer = "", stderr = "", lastError = "", text = "", usage;
-      let bytes = 0, completed = false, failed = false, exited = false, localError, killTimer;
-      const stop = () => {
-        if (!child.pid || killTimer || exited) return;
-        const kill = (name) => {
-          try { process.kill(-child.pid, name); } catch (error) { if (error.code !== "ESRCH") throw error; }
-        };
-        kill("SIGTERM");
-        killTimer = setTimeout(() => kill("SIGKILL"), 1000);
-        killTimer.unref();
-      };
+      let bytes = 0, completed = false, failed = false, exited = false, localError;
+      const stop = groupStopper(child, () => exited);
       const consume = (line) => {
         if (!line.trim()) return;
         try {
@@ -243,7 +200,7 @@ export async function runCodex(request, config, signal) {
       child.once("close", (code) => {
         exited = true;
         signal.removeEventListener("abort", stop);
-        if (killTimer) clearTimeout(killTimer);
+        stop.clear();
         if (buffer && !localError) consume(buffer);
         if (signal.aborted) reject(signal.reason);
         else if (localError) reject(localError);
@@ -260,130 +217,23 @@ export async function runCodex(request, config, signal) {
   }
 }
 
-function readBody(request, signal) {
-  return new Promise((resolve, reject) => {
-    let bytes = 0;
-    const chunks = [];
-    const finish = (callback, value) => {
-      request.removeListener("data", data);
-      request.removeListener("end", end);
-      request.removeListener("error", error);
-      signal.removeEventListener("abort", abort);
-      request.resume();
-      callback(value);
-    };
-    const data = (chunk) => {
-      bytes += chunk.length;
-      if (bytes > MAX_BODY) {
-        finish(reject, new BridgeError(413, "codex_invalid_request", "Request body exceeds 2 MiB."));
-      } else chunks.push(chunk);
-    };
-    const end = () => {
-      try { finish(resolve, JSON.parse(Buffer.concat(chunks).toString("utf8"))); }
-      catch { finish(reject, new BridgeError(400, "codex_invalid_request", "Request body must be valid JSON.")); }
-    };
-    const error = (reason) => finish(reject, reason);
-    const abort = () => finish(reject, signal.reason);
-    request.on("data", data);
-    request.once("end", end);
-    request.once("error", error);
-    signal.addEventListener("abort", abort, { once: true });
-    if (signal.aborted) abort();
-  });
-}
-
-function send(response, status, body) {
-  if (response.destroyed || response.writableEnded) return;
-  response.writeHead(status, {
-    "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff",
-    ...(status >= 400 ? { "x-should-retry": "false" } : {}),
-  });
-  response.end(JSON.stringify(body));
-}
-
 export function createBridge(config, catalog) {
-  const expected = Buffer.from(`Bearer ${config.token}`);
-  const controllers = new Set(), pending = new Set();
-  let running = 0;
-  async function handle(request, response) {
-    const supplied = Buffer.from(request.headers.authorization ?? "");
-    if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
-      send(response, 401, { error: { code: "codex_bridge_auth", message: "The local bridge token is missing or incorrect." } });
-      return;
-    }
-    if (request.method === "GET" && request.url === "/v1/models") {
-      send(response, 200, { object: "list", data: catalog.map((model) => ({ ...model, object: "model", created: 0, owned_by: "codex" })) });
-      return;
-    }
-    if (request.method !== "POST" || request.url !== "/v1/chat/completions") {
-      send(response, 404, { error: { code: "codex_invalid_request", message: "Unknown route." } });
-      return;
-    }
-    if (running >= CONCURRENCY) {
-      send(response, 429, { error: { code: "codex_busy", message: "Three Codex requests are already running. Try again when one finishes." } });
-      return;
-    }
-    const controller = new AbortController();
-    controllers.add(controller);
-    running++;
-    const cancelled = () => controller.abort(new BridgeError(499, "codex_cancelled", "Cancelled."));
-    request.once("aborted", cancelled);
-    response.once("close", () => { if (!response.writableEnded) cancelled(); });
-    const timer = setTimeout(() => controller.abort(new BridgeError(504, "codex_timeout", "Codex took too long to answer.")), config.timeoutMs);
-    try {
-      const body = validateRequest(await readBody(request, controller.signal), catalog);
-      const answer = await runCodex(body, config, controller.signal);
-      const usage = answer.usage ? {
-        prompt_tokens: answer.usage.input_tokens,
-        completion_tokens: answer.usage.output_tokens,
-        total_tokens: answer.usage.input_tokens + answer.usage.output_tokens,
-      } : undefined;
-      send(response, 200, {
-        id: `chatcmpl-${randomUUID()}`, object: "chat.completion", created: Math.floor(Date.now() / 1000), model: body.model,
-        choices: [{ index: 0, message: { role: "assistant", content: answer.text }, finish_reason: "stop" }],
-        ...(usage ? { usage } : {}),
-      });
-    } catch (error) {
-      const problem = error instanceof BridgeError ? error : new BridgeError(502, "codex_failed", "The Codex bridge could not complete the request.");
-      if (problem.status >= 500 || problem.code === "codex_quota") console.error(`[codex-bridge] ${problem.code}: ${problem.message}`);
-      send(response, problem.status, { error: { code: problem.code, message: problem.message } });
-    } finally {
-      clearTimeout(timer);
-      request.removeListener("aborted", cancelled);
-      controllers.delete(controller);
-      running--;
-    }
-  }
-  const server = http.createServer({ requestTimeout: 15_000, headersTimeout: 10_000 }, (request, response) => {
-    const work = handle(request, response);
-    pending.add(work);
-    void work.finally(() => pending.delete(work));
-  });
-  return {
-    server,
-    async close() {
-      const closed = new Promise((resolve) => server.close(resolve));
-      for (const controller of controllers) controller.abort(new BridgeError(499, "codex_cancelled", "Bridge is stopping."));
-      server.closeAllConnections();
-      await Promise.allSettled([...pending]);
-      await closed;
+  return createBridgeServer({
+    token: config.token, timeoutMs: config.timeoutMs, prefix: "codex", name: "Codex", owner: "codex", catalog,
+    async run(body, signal) {
+      const answer = await runCodex(body, config, signal);
+      return {
+        text: answer.text,
+        usage: answer.usage ? {
+          prompt_tokens: answer.usage.input_tokens,
+          completion_tokens: answer.usage.output_tokens,
+          total_tokens: answer.usage.input_tokens + answer.usage.output_tokens,
+        } : undefined,
+      };
     },
-  };
+  });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  try {
-    const config = readConfig();
-    await checkLogin(config);
-    const catalog = await loadModelCatalog(config);
-    const bridge = createBridge(config, catalog);
-    bridge.server.once("error", (error) => { console.error(`[codex-bridge] Cannot listen: ${error.code}`); process.exitCode = 1; });
-    bridge.server.listen(config.port, "127.0.0.1", () => console.log(`[codex-bridge] http://127.0.0.1:${config.port}/v1 · ${catalog.length} models`));
-    const stop = () => { void bridge.close().then(() => { process.exitCode = 0; }); };
-    process.once("SIGTERM", stop);
-    process.once("SIGINT", stop);
-  } catch (error) {
-    console.error(`[codex-bridge] ${error.message}`);
-    process.exitCode = 1;
-  }
+  await main({ prefix: "codex", readConfig, checkLogin, loadCatalog: loadModelCatalog, createBridge });
 }

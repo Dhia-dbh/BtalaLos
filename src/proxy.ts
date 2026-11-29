@@ -7,6 +7,8 @@ import { PRINT_TOKEN_HEADER, verifyPrintToken } from "@/lib/pdf/print-token";
 
 /** The Claude connector's endpoint, its sign-in and the metadata that points to them. */
 const CONNECTOR_PATHS = /^\/(?:api\/(?:mcp|oauth)(?:\/|$)|\.well-known\/oauth-(?:authorization-server|protected-resource)(?:\/|$))/;
+/** The tracker browser extension's endpoint, signed with DOSSIER_TRACKER_TOKEN. */
+const TRACKER_PATHS = /^\/api\/tracker(?:\/|$)/;
 
 /**
  * Sends signed-out visitors to /login before a page renders (PRD AUTH-1),
@@ -20,7 +22,7 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/login") return pass(request);
   // The Claude connector (#221) brings its own credentials, an OAuth token,
   // which its routes check; they answer 404 while it's off.
-  if (CONNECTOR_PATHS.test(pathname)) return NextResponse.next();
+  if (CONNECTOR_PATHS.test(pathname) || TRACKER_PATHS.test(pathname)) return NextResponse.next();
 
   const session = await decodeSession(
     request.cookies.get(SESSION_COOKIE)?.value,

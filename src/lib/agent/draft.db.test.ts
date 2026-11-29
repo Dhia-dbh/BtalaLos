@@ -75,7 +75,7 @@ const posting: FoundPosting = {
   title: "Senior Product Designer, Payments",
   company: "Ledgerly",
   place: "Amsterdam",
-  remote: false,
+  workMode: null, employmentType: null, deadline: null,
   salary: "",
   postedAt: "2026-10-19T00:00:00.000Z",
   url: "https://jobs.example/ledgerly-1",

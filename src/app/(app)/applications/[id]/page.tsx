@@ -150,7 +150,8 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
       includeReferences={includeReferences}
       letterDate={letterDate}
       score={match && match.items.length > 0 ? matchScore(match) : null}
-      initialTab={tabFrom(tab)}
+      // A tracked application without documents opens on its overview.
+      initialTab={tab === undefined && !resume && !letter ? "posting" : tabFrom(tab)}
       aiReady={aiReady}
       rewriting={rewriting}
       messages={messages}

@@ -37,7 +37,7 @@ describe("handing work to Claude chat (#221)", () => {
       title: "Product Designer",
       company: "Acme",
       place: "Berlin",
-      remote: null,
+      workMode: null, employmentType: null, deadline: null,
       salary: "",
       postedAt: null,
       url: "",

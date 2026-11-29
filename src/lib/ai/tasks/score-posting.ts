@@ -1,10 +1,11 @@
 import { z } from "zod";
 
+import type { EmploymentType, WorkMode } from "@/generated/prisma/enums";
 import type { ProfileData } from "@/lib/profile";
 
 import { postingForPrompt, profileForPrompt, system, UNTRUSTED_POSTING, type Task } from "./prompt-parts";
 
-export const SCORE_POSTING_VERSION = "score-posting@2";
+export const SCORE_POSTING_VERSION = "score-posting@3";
 
 // The job agent's first look at a posting (E16-2): a cheap, explainable fit
 // score before anything is spent on a draft. Adapted from avinashbatchala's
@@ -45,7 +46,8 @@ export type ScorePostingInput = {
   title: string;
   company: string;
   place: string;
-  remote: boolean | null;
+  workMode: WorkMode | null;
+  employmentType: EmploymentType | null;
   salary: string;
   profile: ProfileData;
 };
@@ -71,7 +73,7 @@ export function scoreFrom(answer: z.infer<typeof answerSchema>): PostingScore {
 
 /** E16-2: how well a posting fits the profile. Contact details and references are never sent. */
 export const scorePosting: Task<ScorePostingInput, PostingScore> = async (provider, input, { signal, searchInterests }) => {
-  const { posting, profile, title, company, place, remote, salary } = input;
+  const { posting, profile, title, company, place, workMode, employmentType, salary } = input;
   const answer = await provider.complete({
     system: system(
       INSTRUCTIONS,
@@ -85,7 +87,7 @@ export const scorePosting: Task<ScorePostingInput, PostingScore> = async (provid
         content: [
           `Search interests (preferences only, not qualifications):\n${searchInterests || "None supplied"}`,
           `The candidate's profile:\n${profileForPrompt(profile)}`,
-          `The posting's facts:\n${JSON.stringify({ title, company, place, remote, salary }, null, 2)}`,
+          `The posting's facts:\n${JSON.stringify({ title, company, place, workMode, employmentType, salary }, null, 2)}`,
           `The posting:\n${postingForPrompt(posting)}`,
         ].join("\n\n"),
       },

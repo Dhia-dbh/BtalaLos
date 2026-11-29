@@ -5,9 +5,12 @@ import { z } from "zod";
 import { DEFAULT_GENERATION_PROMPTS } from "@/lib/generation-prompts";
 
 import { AiProvider, Creativity, DateFormat, PaperSize, Tone } from "@/generated/prisma/enums";
-import { EMPTY_QUERY, JOB_SOURCES, JSEARCH_HOSTS, searchQuerySchema } from "@/lib/job-search/search";
+import { companyBoardSchema, EMPTY_QUERY, JOB_SOURCES, JSEARCH_HOSTS, MAX_BOARDS, searchQuerySchema } from "@/lib/job-search/search";
+import { DEFAULT_DISCOVERY_BOARDS, DEFAULT_RESEARCH_AI, DEFAULT_TITLE_RULES, discoveryBoardSchema, researchAiSchema, titleRulesSchema } from "@/lib/research/types";
 import { startupsRefreshSchema } from "@/lib/startups/types";
 import { THINKING_EFFORTS } from "@/lib/ai/model-options";
+import { answerLibrarySchema } from "@/lib/application-tracking";
+import { DEFAULT_FOLLOWUP_TEMPLATES, followupTemplatesSchema } from "@/lib/preparation/followup-template";
 
 /** Date styles for documents (SET-6), labelled with an example as in the prototype. */
 export const DATE_FORMATS: readonly { value: DateFormat; label: string }[] = [
@@ -43,6 +46,15 @@ export const JOB_RETENTION_OPTIONS: readonly { hours: number; label: string }[] 
   { hours: 24 * 30, label: "30 days" },
 ];
 export const DEFAULT_JOB_RETENTION_HOURS = 24;
+
+/** How long found contacts, Startups' people's addresses and unsent drafts are kept; 0 is never deleted. */
+export const RETENTION_DAY_OPTIONS: readonly { days: number; label: string }[] = [
+  { days: 0, label: "Never delete" },
+  { days: 14, label: "14 days" },
+  { days: 30, label: "30 days" },
+  { days: 90, label: "90 days" },
+];
+export const isRetentionDays = (days: number) => RETENTION_DAY_OPTIONS.some((option) => option.days === days);
 export const isJobRetention = (hours: number) => JOB_RETENTION_OPTIONS.some((option) => option.hours === hours);
 /** "24 hours" */
 export const jobRetentionLabel = (hours: number) =>
@@ -107,6 +119,8 @@ export const AGENT_RUNS_KEPT = 10;
 export const settingsSchema = z.object({
   emailDraftMode: emailDraftModeSchema.catch("AUTO"),
   browserEnabled: flag(false),
+  /** Research the company and its people once an application is sent (company contacts). */
+  researchAfterApplying: flag(true),
   browserAi: json(browserAiSchema).catch({ source: "cli", provider: "codex", baseUrl: "", model: "", effort: "medium" }),
   browserAiKeyEnc: z.string().nullable().catch(null),
   applicationSubmissionMode: submissionModeSchema.catch("review"),
@@ -169,6 +183,12 @@ export const settingsSchema = z.object({
   nightlyBackup: flag(true),
   /** Finished background jobs are deleted after this many hours (JOB_RETENTION_OPTIONS). */
   jobRetentionHours: z.coerce.number().refine(isJobRetention).catch(DEFAULT_JOB_RETENTION_HOURS),
+  /** Found contacts (company research) are deleted this many days after they were found; 0 keeps them. */
+  contactRetentionDays: z.coerce.number().refine(isRetentionDays).catch(0),
+  /** Startups' people's addresses are deleted this many days after they were looked up; 0 keeps them. */
+  startupPeopleRetentionDays: z.coerce.number().refine(isRetentionDays).catch(0),
+  /** Drafts never sent are deleted this many days after their last change; 0 keeps them. */
+  draftRetentionDays: z.coerce.number().refine(isRetentionDays).catch(14),
   /** A theme's id. loadSettings() reads a deleted one as Editorial. */
   baseThemeId: z.string().catch(DEFAULT_BASE_THEME),
   /** The Applications screen as last left (LST-7): view, filter and sort, e.g. "-match". */
@@ -189,8 +209,20 @@ export const settingsSchema = z.object({
   // decides. "OFF" is a choice. Each source keeps its own key, encrypted
   // like the AI key, so switching back and forth loses nothing.
   searchInterests: z.string().catch(""),
+  /** Standard answers for application forms (Settings → Application answers). */
+  answerLibrary: json(answerLibrarySchema).catch([]),
   braveSearchKeyEnc: z.string().nullable().catch(null),
   jobSource: z.enum([...JOB_SOURCES, "OFF"]).nullable().catch(null),
+  /** Company boards' watchlist (Settings → Job search). */
+  companyBoards: json(z.array(companyBoardSchema).max(MAX_BOARDS)).catch([]),
+  /** The host CLI that researches the web: job discovery and company contacts. */
+  researchAi: json(researchAiSchema).catch(DEFAULT_RESEARCH_AI),
+  /** Job boards the research agent searches (Find jobs → Ask the agent). */
+  discoveryBoards: json(z.array(discoveryBoardSchema).max(30)).catch(DEFAULT_DISCOVERY_BOARDS),
+  /** Titles the agent's postings must and must not have. */
+  discoveryTitleRules: json(titleRulesSchema).catch(DEFAULT_TITLE_RULES),
+  /** The LaTeX branch and letter each kind of application's follow-up letter starts from (Settings → LaTeX project). */
+  followupTemplates: json(followupTemplatesSchema).catch(DEFAULT_FOLLOWUP_TEMPLATES),
   jsearchKeyEnc: z.string().nullable().catch(null),
   /** Where the JSearch key is from: OpenWeb Ninja, or the RapidAPI marketplace. */
   jsearchHost: z.enum(JSEARCH_HOSTS).catch("openwebninja"),

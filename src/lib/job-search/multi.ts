@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { JobSearchError } from "./errors";
-import { JOB_SOURCES, linkKey, postingKey, type FoundPosting, type JobSource, type SearchCoverage, type SearchPage, type SearchQuery } from "./search";
+import { JOB_SOURCES, linkKey, postingKey, type FoundPosting, type JobSource, type SearchCoverage, type SearchPage, type SearchQuery, type SearchSource } from "./search";
 
-const cursorSchema = z.object({ version: z.literal(1), entries: z.array(z.object({ source: z.enum(JOB_SOURCES), keywords: z.string().max(200), next: z.string().max(20000) })).max(12) });
+/** Requests one search may make: sources × (keywords + alternatives). */
+export const MAX_REQUESTS = 24;
+const cursorSchema = z.object({ version: z.literal(1), entries: z.array(z.object({ source: z.enum(JOB_SOURCES), keywords: z.string().max(200), next: z.string().max(20000) })).max(MAX_REQUESTS) });
 type Search = (source: JobSource, query: SearchQuery, next: string | null) => Promise<SearchPage>;
 
 export function uniquePostings(postings: FoundPosting[]): FoundPosting[] {
@@ -24,7 +26,7 @@ export function mergeCoverage(before: SearchCoverage = [], after: SearchCoverage
   return [...merged.values()];
 }
 
-export async function searchAcross(query: SearchQuery, primary: JobSource, next: string | null, search: Search): Promise<SearchPage> {
+export async function searchAcross(query: SearchQuery, primary: SearchSource, next: string | null, search: Search): Promise<SearchPage> {
   const sources = [...new Set(query.sources ?? [primary])];
   const terms = [...new Set([query.keywords, ...(query.alternatives ?? [])].filter(Boolean))];
   if (!terms.length) terms.push("");
@@ -32,7 +34,7 @@ export async function searchAcross(query: SearchQuery, primary: JobSource, next:
     ? cursorSchema.parse(JSON.parse(next.slice(6))).entries
     : next ? [{ source: primary, keywords: query.keywords, next }]
       : sources.flatMap((source) => terms.map((keywords) => ({ source, keywords, next: null })));
-  if (plan.length > 12 || plan.some((entry) => !sources.includes(entry.source) || !terms.includes(entry.keywords))) throw new JobSearchError("changed", "This search continuation no longer matches its sources or queries. Search again.");
+  if (plan.length > MAX_REQUESTS || plan.some((entry) => !sources.includes(entry.source) || !terms.includes(entry.keywords))) throw new JobSearchError("changed", "This search continuation no longer matches its sources or queries. Search again.");
   const results = await Promise.allSettled(plan.map((entry) => search(entry.source, { ...query, keywords: entry.keywords }, entry.next)));
   const postings: FoundPosting[] = [], coverage: SearchCoverage = [], entries: z.infer<typeof cursorSchema>["entries"] = [];
   let firstError: unknown;

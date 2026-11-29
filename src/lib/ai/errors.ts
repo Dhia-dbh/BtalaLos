@@ -120,6 +120,28 @@ export function toAiError(
       return AiError.of("invalid-output", "codex_output");
     case "codex_failed":
       return new AiError("provider", "The Codex bridge could not complete the request. Check its host service logs.");
+    case "claude_effort":
+      return AiError.config("Choose a thinking effort supported by the selected Claude model in Settings → AI provider.");
+    case "claude_bridge_auth":
+      return new AiError("auth", "The Claude bridge rejected its local access token. Check it in Settings → AI provider.");
+    case "claude_auth_required":
+      return AiError.config("Sign in with your Claude subscription using claude-personal auth login on the host running the Claude bridge.");
+    case "claude_unavailable":
+      return AiError.config("Claude Code was not found on the host. Check DOSSIER_CLAUDE_BIN and restart the bridge.");
+    case "claude_quota":
+      return new AiError("rate-limited", "Your Claude subscription has reached its usage limit. Check Claude Code before trying again.");
+    case "claude_busy":
+      return new AiError("busy", "The Claude bridge is handling three requests. Wait for one to finish and try again.");
+    case "claude_timeout":
+      return AiError.of("timeout", "claude_timeout");
+    case "claude_model":
+      return AiError.unknownModel(model, "claude_model");
+    case "claude_context":
+      return AiError.of("too-long", "claude_context");
+    case "claude_output":
+      return AiError.of("invalid-output", "claude_output");
+    case "claude_failed":
+      return new AiError("provider", "The Claude bridge could not complete the request. Check its host service logs.");
   }
 
   if (name === "TimeoutError" || name === "APIConnectionTimeoutError") return AiError.of("timeout", detail);

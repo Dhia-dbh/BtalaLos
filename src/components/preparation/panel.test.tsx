@@ -5,6 +5,9 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { PreparationPanel } from "./panel";
 import { preparationRequest } from "./client";
 import { emailUnits } from "@/lib/application-email";
+
+// Company contacts load their own data; these tests are about the rest of the overview.
+vi.mock("./company-contacts", () => ({ CompanyContacts: () => null }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/components/browser/runs", () => ({ BrowserRuns: () => null }));
 vi.mock("./client", () => ({ preparationRequest: vi.fn(async (action: string) => action === "export-options"
@@ -14,6 +17,9 @@ vi.mock("@/components/toast", () => ({ toast: vi.fn() }));
 vi.mock("@/lib/google/actions", () => ({ sendWithGmail: vi.fn() }));
 const view = {
   id: "app1",
+  submission: null,
+  _count: { documents: 0 }, formAnswers: [], answerLibrary: [],
+  writingDocuments: null,
   cli: { provider: "codex", model: "fixture", effort: "medium" },
   documentMode: "LATEX",
   company: "Example",

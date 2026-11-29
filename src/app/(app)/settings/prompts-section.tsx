@@ -65,7 +65,7 @@ export function PromptsSection({ initial, initialMode, nativeRules, latexRules, 
         );
       })}
       <p className="text-sm font-medium">Shared automation instructions (LinkedIn follow-up is job-only)</p>
-      {AUTOMATION_PROMPT_KEYS.map((key) => <PromptEditor key={key} promptKey={key} label={({ routingPrompt: "Application routing prompt", browserPrompt: "Browser exploration and filling prompt", classificationPrompt: "Email classification prompt", replyPrompt: "Reply generation prompt", outreachPrompt: "Recruiter outreach prompt", linkedinFollowupPrompt: "LinkedIn follow-up prompt" })[key]} value={prompts[key] ?? DEFAULT_GENERATION_PROMPTS[key]} onChange={(text) => setPrompts((current) => ({ ...current, [key]: text }))} />)}
+      {AUTOMATION_PROMPT_KEYS.map((key) => <PromptEditor key={key} promptKey={key} label={({ routingPrompt: "Application routing prompt", browserPrompt: "Browser exploration and filling prompt", classificationPrompt: "Email classification prompt", replyPrompt: "Reply generation prompt", outreachPrompt: "Recruiter outreach prompt", linkedinFollowupPrompt: "LinkedIn connection note prompt" })[key]} value={prompts[key] ?? DEFAULT_GENERATION_PROMPTS[key]} onChange={(text) => setPrompts((current) => ({ ...current, [key]: text }))} />)}
       <details className="rounded-panel border border-line bg-card p-5 text-sm">
         <summary className="cursor-pointer font-medium">Rules added automatically</summary>
         <p className="mt-3 text-muted">These rules and the required output format are added separately to the editable instructions.</p>

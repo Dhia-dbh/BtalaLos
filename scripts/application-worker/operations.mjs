@@ -12,7 +12,7 @@ import {
 import path from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { capabilities, generate, revealExport } from "./host-actions.mjs";
+import { capabilities, generate, research, revealExport } from "./host-actions.mjs";
 import { hostOperation } from "./host-client.mjs";
 import {
   atomic,
@@ -29,15 +29,19 @@ import {
 } from "./tools.mjs";
 
 
-async function workspace(config, applicationId) {
+// A follow-up letter (company contacts) has its own branch, dossier-<id>-followup,
+// in a worktree that lasts one run.
+const worktreeName = (applicationId, followup) => `${id(applicationId)}${followup === true ? "-followup" : ""}`;
+async function workspace(config, applicationId, followup) {
+  const name = worktreeName(applicationId, followup);
   const root = await inside(
     await privateDirectory(path.join(config.data, "worktrees")),
-    id(applicationId),
+    name,
   );
   requireValue(
     (await command("git", ["-C", root, "branch", "--show-current"], {
       timeout: 20_000,
-    })) === `dossier-${applicationId}`,
+    })) === `dossier-${name}`,
     "Worktree branch changed. Review it before preparing again.",
   );
   return root;
@@ -182,11 +186,11 @@ export async function execute(config, input, signal, operationId) {
 
 async function executeOperation(config, input, signal, operationId, temporary) {
   if (input.kind === "export-files") return exportFiles(config, input, signal, operationId);
-  if (["capabilities", "generate"].includes(input.kind)) {
+  if (["capabilities", "generate", "research"].includes(input.kind)) {
     if (config.hostUrl) return hostOperation(config, input, signal, operationId);
     return input.kind === "capabilities"
       ? capabilities(config, input.provider, signal)
-      : generate(config, input, signal);
+      : input.kind === "research" ? research(config, input, signal) : generate(config, input, signal);
   }
   if (input.kind === "directories") {
     const requested = input.directory ?? config.repository ?? config.repositoryRoot ?? homedir();
@@ -347,6 +351,55 @@ async function executeOperation(config, input, signal, operationId, temporary) {
         });
     }
   }
+  if (input.kind === "worktree" && input.followup === true) {
+    const repository = await repositoryRoot(config, input.repository, signal);
+    const root = await privateDirectory(path.join(config.data, "worktrees"));
+    const name = worktreeName(input.applicationId, true);
+    const location = await inside(root, name, false);
+    const branch = `dossier-${name}`;
+    // Left by a run that stopped (a restart): its unfinished edits were never committed.
+    if (await lstat(location).catch((error) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    })) {
+      await checkOrigin(location, repository, signal);
+      requireValue(
+        (await command("git", ["-C", location, "branch", "--show-current"], { signal })) === branch,
+        "Existing worktree has a different branch.",
+      );
+      await command("git", ["-C", repository, "worktree", "remove", "--force", location], { signal });
+    }
+    const existing = await command("git", ["-C", repository, "branch", "--list", branch], { signal });
+    if (existing) {
+      await command("git", ["-C", repository, "worktree", "add", location, branch], { signal });
+    } else {
+      const commit = await sourceCommit(repository, input.baseRef, signal);
+      await command("git", ["-C", repository, "worktree", "add", "-b", branch, location, commit], { signal });
+    }
+    return {
+      branch,
+      created: !existing,
+      commit: await command("git", ["-C", location, "rev-parse", "HEAD"], { signal }),
+      files: await filesAt(location, [input.letterPath]),
+    };
+  }
+  if (input.kind === "remove-worktree") {
+    requireValue(input.followup === true, "Only a follow-up letter's worktree is removed.");
+    const repository = await repositoryRoot(config, input.repository, signal);
+    const location = await inside(
+      await privateDirectory(path.join(config.data, "worktrees")),
+      worktreeName(input.applicationId, true),
+      false,
+    );
+    if (await lstat(location).catch((error) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    })) {
+      await checkOrigin(location, repository, signal);
+      await command("git", ["-C", repository, "worktree", "remove", "--force", location], { signal });
+    }
+    return { removed: true };
+  }
   if (input.kind === "worktree") {
     const repository = await repositoryRoot(config, input.repository, signal);
     requireValue(
@@ -409,7 +462,7 @@ async function executeOperation(config, input, signal, operationId, temporary) {
     } finally { await rm(directory, { recursive: true, force: true }); }
   }
   if (input.kind === "apply") {
-    const root = await workspace(config, input.applicationId);
+    const root = await workspace(config, input.applicationId, input.followup);
     const allowed = Object.keys(input.expected);
     requireValue(
       Array.isArray(input.files) &&
@@ -445,7 +498,11 @@ async function executeOperation(config, input, signal, operationId, temporary) {
     };
   }
   if (input.kind === "commit") {
-    const root = await workspace(config, input.applicationId);
+    const root = await workspace(config, input.applicationId, input.followup);
+    requireValue(
+      input.followup !== true || /^Follow-up letter v[1-9]\d{0,3}$/.test(input.message),
+      "Name the follow-up letter's version.",
+    );
     const paths = Object.keys(input.expected);
     requireValue(paths.length > 0, "Commit needs a source snapshot.");
     for (const relative of paths) {
@@ -455,12 +512,12 @@ async function executeOperation(config, input, signal, operationId, temporary) {
     requireValue(!(await command("git", ["-C", root, "diff", "--cached", "--name-only"], { signal })), "The application branch already has staged changes. Review them before committing.");
     await command("git", ["-C", root, "add", "--", ...paths], { signal });
     if (await command("git", ["-C", root, "diff", "--cached", "--name-only"], { signal })) {
-      await command("git", ["-C", root, "commit", "-m", "Update application CV and cover letter"], { signal });
+      await command("git", ["-C", root, "commit", "-m", input.followup === true ? input.message : "Update application CV and cover letter"], { signal });
     }
     return { commit: await command("git", ["-C", root, "rev-parse", "HEAD"], { signal }) };
   }
   if (input.kind === "compile") {
-    const root = await workspace(config, input.applicationId);
+    const root = await workspace(config, input.applicationId, input.followup);
     requireValue(
       input.expected && typeof input.expected === "object",
       "Compilation needs a source snapshot.",

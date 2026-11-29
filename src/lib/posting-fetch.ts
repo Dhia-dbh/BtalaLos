@@ -280,20 +280,63 @@ function jobPostingIn(data: unknown): JobPosting | null {
 const str = (value: unknown): string => (typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "");
 const nameOf = (value: unknown): string => str(value) || (value && typeof value === "object" ? str((value as Record<string, unknown>).name) : "");
 
-/** A posting as a person would paste it: title and company, the facts, then the description. */
-function jobPostingText(posting: JobPosting, baseUrl?: string): string {
-  const title = str(posting.title);
-  const company = nameOf(posting.hiringOrganization);
+/** "Berlin, Berlin, DE / Hamburg": a JobPosting's places. */
+function placesOf(posting: JobPosting): string {
   const locations = [posting.jobLocation].flat().flatMap((place) => {
     const address = place && typeof place === "object" ? (place as Record<string, unknown>).address : null;
     if (!address || typeof address !== "object") return [];
     const parts = address as Record<string, unknown>;
     return [[str(parts.addressLocality), str(parts.addressRegion), nameOf(parts.addressCountry)].filter(Boolean).join(", ")];
   });
+  return [...new Set(locations.filter(Boolean))].join(" / ");
+}
+
+/** What a page's JobPosting data says, field by field; null when the page has none. */
+export type JobPostingFacts = {
+  title: string;
+  company: string;
+  place: string;
+  /** schema.org only says TELECOMMUTE, so only remote is known. */
+  remote: boolean;
+  /** As written, e.g. "FULL_TIME" or "FULL_TIME, CONTRACTOR". */
+  employmentType: string;
+  /** YYYY-MM-DD, or null. */
+  deadline: string | null;
+  /** As written; null when absent. */
+  datePosted: string | null;
+  salary: string;
+  description: string;
+};
+
+export function jobPostingFromHtml(html: string, baseUrl?: string): JobPostingFacts | null {
+  const root = parse(html, { blockTextElements: { script: true, style: false, noscript: false, pre: true } });
+  for (const script of root.querySelectorAll('script[type="application/ld+json"]')) {
+    const posting = jobPostingIn(parseJson(script.rawText));
+    if (!posting) continue;
+    const deadline = str(posting.validThrough).slice(0, 10);
+    return {
+      title: str(posting.title),
+      company: nameOf(posting.hiringOrganization),
+      place: placesOf(posting),
+      remote: str(posting.jobLocationType) === "TELECOMMUTE",
+      employmentType: [posting.employmentType].flat().map(str).filter(Boolean).join(", "),
+      deadline: /^\d{4}-\d{2}-\d{2}$/.test(deadline) ? deadline : null,
+      datePosted: str(posting.datePosted) || null,
+      salary: salaryOf(posting.baseSalary),
+      description: htmlText(str(posting.description), baseUrl),
+    };
+  }
+  return null;
+}
+
+/** A posting as a person would paste it: title and company, the facts, then the description. */
+function jobPostingText(posting: JobPosting, baseUrl?: string): string {
+  const title = str(posting.title);
+  const company = nameOf(posting.hiringOrganization);
   const remote = str(posting.jobLocationType) === "TELECOMMUTE" ? "Remote" : "";
   const deadline = str(posting.validThrough).slice(0, 10);
   const facts = [
-    [...new Set(locations.filter(Boolean))].join(" / "),
+    placesOf(posting),
     remote,
     [posting.employmentType].flat().map(str).filter(Boolean).join(", ").toLowerCase().replaceAll("_", " "),
     salaryOf(posting.baseSalary),

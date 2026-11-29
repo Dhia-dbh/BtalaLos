@@ -21,7 +21,7 @@ vi.mock("@/lib/job-search/config", () => ({
 const prisma = () => db.client!;
 const now = new Date("2026-10-20T10:00:00Z");
 const candidate = (externalId: string, score: number, data: Record<string, unknown> = {}) =>
-  prisma().agentCandidate.create({ data: { source: "JSEARCH", externalId, dedupeKey: externalId, title: `Posting ${externalId}`, company: "Ledgerly", place: "Berlin", remote: true, score, via: "LinkedIn", postedAt: new Date("2026-10-18T00:00:00Z"), ...data } });
+  prisma().agentCandidate.create({ data: { source: "JSEARCH", externalId, dedupeKey: externalId, title: `Posting ${externalId}`, company: "Ledgerly", place: "Berlin", workMode: "REMOTE", employmentType: null, deadline: null, score, via: "LinkedIn", postedAt: new Date("2026-10-18T00:00:00Z"), ...data } });
 
 beforeEach(async () => {
   await resetDatabase(prisma());

@@ -1,6 +1,6 @@
 # Module: background jobs (`src/lib/jobs`)
 
-Last analyzed: 2026-11-21, commit 5b5658e (plus uncommitted working-tree changes)
+Last analyzed: 2026-11-21, commit bc783f4 (plus portal-tracking changes)
 
 "Job" means a background task (`Job` table). A job advert is a "posting".
 
@@ -14,11 +14,11 @@ Last analyzed: 2026-11-21, commit 5b5658e (plus uncommitted working-tree changes
 
 ## Registry — `src/lib/jobs/definitions.ts`
 
-Imports every module that calls `defineJob()` so jobs resume after restart. Registered: `read-posting`, `write-documents`, `regenerate-unit`, `refine`, `write-email`, `zip-pdfs`, `import-profile`, `draft-reply`, `score-posting`, agent (`src/lib/agent/jobs.ts`, `src/lib/agent/draft.ts`), startups refresh, connector draft, `prepare-application` (`src/lib/preparation/service.ts`), `browser` (`src/lib/browser/service.ts`).
+Imports every module that calls `defineJob()` so jobs resume after restart. Registered: `read-posting`, `write-documents`, `add-documents`, `regenerate-unit`, `refine`, `write-email`, `zip-pdfs`, `import-profile`, `draft-reply`, `score-posting`, agent (`src/lib/agent/jobs.ts`, `src/lib/agent/draft.ts`), startups refresh, connector draft, `prepare-application` (`src/lib/preparation/service.ts`), `followup-letter` (`src/lib/preparation/followup.ts`, a LaTeX application's follow-up letter), `browser` (`src/lib/browser/service.ts`).
 
 ## Job files
 
-`read-posting.ts`, `write-documents.ts` (step names in `application-steps.ts`), `regenerate-unit.ts`, `refine.ts`, `write-email.ts` (`emailJobKey()`), `draft-reply.ts`, `score-posting.ts`, `import-profile.ts`, `zip-pdfs.ts`, `actions.ts` (Server Actions for retry/cancel), `retention.ts` (`startJobSweep()` deletes finished jobs older than setting "Keep task data for"; default `DEFAULT_JOB_RETENTION_HOURS` = 24 in `src/lib/settings.ts`).
+`read-posting.ts`, `write-documents.ts` (step names in `application-steps.ts`), `add-documents.ts` (`addDocumentsJob`, key `documentsJobKey(id)`: writes CV and letter for an application tracked without documents; reuses `readPostingJob.run` and `writeDocumentsJob.run`, rows from `documentRows()` in `src/lib/application-create.ts`), `regenerate-unit.ts`, `refine.ts`, `write-email.ts` (`emailJobKey()`), `draft-reply.ts`, `score-posting.ts`, `import-profile.ts`, `zip-pdfs.ts`, `actions.ts` (Server Actions for retry/cancel), `retention.ts` (`startJobSweep()` deletes finished jobs older than setting "Keep task data for"; default `DEFAULT_JOB_RETENTION_HOURS` = 24 in `src/lib/settings.ts`).
 
 ## Rules
 

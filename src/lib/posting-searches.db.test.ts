@@ -125,7 +125,7 @@ const EMPTY_POSTING = {
   title: "Kept",
   company: "",
   place: "",
-  remote: null,
+  workMode: null, employmentType: null, deadline: null,
   salary: "",
   postedAt: null,
   url: "",

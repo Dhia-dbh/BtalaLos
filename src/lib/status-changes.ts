@@ -3,6 +3,7 @@ import "server-only";
 import type { PrismaClient, StatusEvent } from "@/generated/prisma/client";
 import type { ApplicationStatus } from "@/generated/prisma/enums";
 
+import { logServerError } from "./log";
 import { advance, undoChange } from "./status";
 
 // Database side of the status model: every status change is written here, in
@@ -20,7 +21,7 @@ export async function applyStatusChange(
   to: ApplicationStatus,
   now = new Date(),
 ): Promise<StatusChangeResult> {
-  return db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx): Promise<StatusChangeResult & { firstSent?: boolean }> => {
     // Lock the row so two changes to the same application can't interleave.
     await tx.$queryRaw`SELECT 1 FROM "Application" WHERE id = ${applicationId} FOR UPDATE`;
     const application = await tx.application.findUnique({
@@ -34,8 +35,19 @@ export async function applyStatusChange(
 
     await tx.application.update({ where: { id: applicationId }, data: change.update });
     const event = await tx.statusEvent.create({ data: { applicationId, ...change.event } });
-    return { outcome: "changed", event };
+    return { outcome: "changed", event, firstSent: application.sentAt === null && Boolean(change.update.sentAt) };
   });
+  // Sent for the first time: research the company and its people (company
+  // contacts). The change is committed whatever happens here.
+  if (result.outcome === "changed" && result.firstSent) {
+    try {
+      const { queueCompanyResearch } = await import("@/lib/company-research/job");
+      await queueCompanyResearch(applicationId);
+    } catch (error) {
+      logServerError("company research", error);
+    }
+  }
+  return result;
 }
 
 export type UndoResult =

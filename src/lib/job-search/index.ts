@@ -6,9 +6,16 @@ import type { JobSourceAdapter, RequestContext, SourceCredentials } from "./adap
 import { cached, remember } from "./cache";
 import { JobSearchError, jobSearchError } from "./errors";
 import { adzuna } from "./adzuna";
+import { agentSource } from "./agent-source";
+import { arbeitnow } from "./arbeitnow";
 import { arbeitsagentur } from "./arbeitsagentur";
+import { companyBoards } from "./company-boards";
 import { freehire } from "./freehire";
+import { jobicy } from "./jobicy";
 import { jsearch } from "./jsearch";
+import { remoteok } from "./remoteok";
+import { remotive } from "./remotive";
+import { weworkremotely } from "./wwr";
 import { postingKey, type FoundPosting, type JobSource, type SearchPage, type SearchQuery } from "./search";
 import { sourceCovers } from "./sources";
 
@@ -25,6 +32,13 @@ const ADAPTERS: { [S in JobSource]: JobSourceAdapter<S> } = {
   ADZUNA: adzuna,
   FREEHIRE: freehire,
   ARBEITSAGENTUR: arbeitsagentur,
+  ARBEITNOW: arbeitnow,
+  REMOTIVE: remotive,
+  JOBICY: jobicy,
+  REMOTEOK: remoteok,
+  WEWORKREMOTELY: weworkremotely,
+  COMPANY_BOARDS: companyBoards,
+  AGENT: agentSource,
 };
 
 const adapterFor = <S extends JobSource>(source: S) => ADAPTERS[source] as JobSourceAdapter<S>;

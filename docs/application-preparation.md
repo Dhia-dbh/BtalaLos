@@ -118,6 +118,10 @@ For job applications, open Overview to save application form questions and answe
 
 In **Settings → Prompts**, choose **PhD** or **Job**, then the document mode. Existing customized instructions belong to PhD. Job CV, letter and email instructions have separate settings. Job CVs remain unchanged. Shared routing/browser/email automation instructions are labelled separately. Fresh preparation uses current prompts; retry keeps the original snapshot.
 
-Job applications also show **LinkedIn recruiter follow-up** in Overview. Configure an optional Brave Search key in **Settings → Job search**, then choose **Find recruiter and draft follow-up**. Check the possible contacts, select a profile, and review or regenerate the message. Save edits before leaving. Messages are never sent to LinkedIn by the app. This action is separate from email outreach and is not shown for PhD applications.
+Once an application is sent, Overview shows **Company contacts**: what the research agent found about the employer and its people. Under **Follow up**:
+
+- **LinkedIn note**: a connection note of at most 200 characters to copy. The app never posts on LinkedIn.
+- **Letter for this employer**: for a LaTeX application, written in your LaTeX project from the base letter for its kind of job (**Settings → LaTeX project → Follow-up letters**: PhD, job in Tunisia, remote job, on-site or hybrid job in the EU/EEA). Where no rule fits, pick the branch. Each version is a commit on the branch `dossier-<id>-followup`; **Refine letter** adds the next one. For a native application, the letter takes the cover letter's design. The letter you sent is never changed.
+- **Follow-up email**: written to the address you choose, with the CV and the latest letter attached. **Send for review** puts it in Automation, where nothing is sent before you approve it.
 
 See the [search and automation research](research/application-workflows-and-search.md) for the source comparison, retrieval measurements and implementation tickets.

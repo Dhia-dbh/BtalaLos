@@ -6,7 +6,7 @@ import type { JobSourceAdapter, RequestContext, SourceCredentials } from "./adap
 import { jobSearchError } from "./errors";
 import { requestJson } from "./http";
 import { EMPTY_QUERY, POSTED_WITHIN, safeLink, type FoundPosting, type SearchPage, type SearchQuery } from "./search";
-import { plainText } from "./text";
+import { plainText, workModeOf } from "./text";
 
 const BASE = "https://freehire.me/api/v1";
 const PAGE_SIZE = 50;
@@ -45,7 +45,9 @@ function postingFromResult(result: z.output<typeof resultSchema>): FoundPosting 
     title: plainText(result.title).slice(0, 500),
     company: plainText(result.company).slice(0, 300),
     place: plainText(result.location).slice(0, 300),
-    remote: result.work_mode ? result.work_mode === "remote" : null,
+    workMode: workModeOf(result.work_mode),
+    employmentType: null,
+    deadline: null,
     salary: range ? [salary?.salary_currency, range, salary?.salary_period ? `per ${salary.salary_period}` : ""].filter(Boolean).join(" ").slice(0, 200) : "",
     postedAt: Number.isNaN(posted) ? null : new Date(posted).toISOString(),
     url: safeLink(result.url).slice(0, 2000),

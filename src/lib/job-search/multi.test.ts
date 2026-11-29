@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { EMPTY_QUERY, type FoundPosting, type JobSource } from "./search";
+import { EMPTY_QUERY, type FoundPosting, type JobSource, type SearchSource } from "./search";
 import { JobSearchError } from "./errors";
 import { searchAcross } from "./multi";
-const posting = (source: JobSource, id: string, url: string): FoundPosting => ({ source, externalId: id, title: "Researcher", company: "Example", place: "Berlin", remote: false, salary: "", postedAt: null, url, via: "", description: "Research in EEG", complete: true });
-const query = { ...EMPTY_QUERY, country: "de", keywords: "EEG", alternatives: ["neural decoding"], sources: ["FREEHIRE", "JSEARCH"] as JobSource[] };
+const posting = (source: JobSource, id: string, url: string): FoundPosting => ({ source, externalId: id, title: "Researcher", company: "Example", place: "Berlin", workMode: null, employmentType: null, deadline: null, salary: "", postedAt: null, url, via: "", description: "Research in EEG", complete: true });
+const query = { ...EMPTY_QUERY, country: "de", keywords: "EEG", alternatives: ["neural decoding"], sources: ["FREEHIRE", "JSEARCH"] as SearchSource[] };
 
 describe("multi-source searches", () => {
   it("runs explicit alternatives separately, deduplicates URLs and continues each live stream", async () => {

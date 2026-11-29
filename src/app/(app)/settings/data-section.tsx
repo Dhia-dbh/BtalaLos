@@ -16,7 +16,7 @@ import { useJob } from "@/hooks/use-job";
 import { IMPORT_MAX_BYTES, IMPORT_TOO_BIG } from "@/lib/import-limits";
 import type { JobView } from "@/lib/jobs/runner";
 import { downloadFrom } from "@/lib/save-file";
-import { JOB_RETENTION_OPTIONS } from "@/lib/settings";
+import { JOB_RETENTION_OPTIONS, RETENTION_DAY_OPTIONS } from "@/lib/settings";
 
 import { deleteEverything, startZippingPdfs, updateSettings } from "./actions";
 import { SettingsSectionIntro } from "./settings-screen";
@@ -71,18 +71,22 @@ export function DataSection({
   exportName,
   backups,
   jobRetentionHours,
+  keepDays,
 }: {
   hasApiKey: boolean;
   exportName: string;
   backups: BackupStatus;
   /** How long finished background jobs are kept. */
   jobRetentionHours: number;
+  /** Days before found contacts, Startups' people's addresses and unsent drafts go; 0 keeps them. */
+  keepDays: { contactRetentionDays: number; startupPeopleRetentionDays: number; draftRetentionDays: number };
 }) {
   const [includeKey, setIncludeKey] = useState(false);
   const router = useRouter();
   const track = useTrackSave();
   const [nightly, setNightly] = useState(backups.on);
   const [retention, setRetention] = useState(jobRetentionHours);
+  const [days, setDays] = useState(keepDays);
   const fileInput = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [importing, setImporting] = useState(false);
@@ -127,6 +131,17 @@ export function DataSection({
     void track(updateSettings({ nightlyBackup: on })).then((result) => {
       if (!result.ok) {
         setNightly(!on);
+        toast(result.error);
+      }
+    });
+  };
+
+  const changeDays = (key: keyof typeof keepDays, value: number) => {
+    const before = days;
+    setDays({ ...days, [key]: value });
+    void track(updateSettings({ [key]: value })).then((result) => {
+      if (!result.ok) {
+        setDays(before);
         toast(result.error);
       }
     });
@@ -247,6 +262,26 @@ export function DataSection({
             </Select>
           }
         />
+        {([
+          ["draftRetentionDays", "Delete drafts not sent after", "An application still in Draft and never sent is deleted once nothing about it changed for this long: its documents, notes and preparations go with it. Git branches and exported folders stay."],
+          ["contactRetentionDays", "Delete found contacts after", "The people and addresses the research agent found for an application are deleted this long after they were found. The company summary stays."],
+          ["startupPeopleRetentionDays", "Delete people's addresses in Startups after", "Addresses of people, looked up with “Look for people's addresses”, from startups you didn't write to."],
+        ] as const).map(([key, title, description]) => (
+          <DataRow
+            key={key}
+            title={title}
+            description={description}
+            action={
+              <Select aria-label={title} value={days[key]} onChange={(event) => changeDays(key, Number(event.target.value))}>
+                {RETENTION_DAY_OPTIONS.map((option) => (
+                  <option key={option.days} value={option.days}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            }
+          />
+        ))}
         <div className="flex flex-col gap-2 border-t border-line py-4">
           <Toggle
             label="Nightly backups"

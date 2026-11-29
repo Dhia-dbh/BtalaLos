@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Btalalos tracker</title>
+  <style>
+    body { font: 13px system-ui, sans-serif; width: 320px; margin: 12px; color: #1a1a1a; background: #fff; }
+    @media (prefers-color-scheme: dark) { body { color: #eee; background: #1e1e1e; } a { color: #8ab4f8; } }
+    h1 { font-size: 14px; margin: 0 0 8px; }
+    button { width: 100%; padding: 6px; margin-bottom: 10px; cursor: pointer; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { padding: 6px 0; border-top: 1px solid #8884; }
+    .meta { opacity: 0.7; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Btalalos tracker</h1>
+  <button id="record" type="button">Record this page as submitted</button>
+  <p id="status" class="meta"></p>
+  <ul id="history"></ul>
+  <script src="popup.js"></script>
+</body>
+</html>

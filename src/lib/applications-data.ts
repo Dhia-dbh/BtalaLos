@@ -2,11 +2,22 @@ import { matchesApplication, type FieldFilter } from "./application-search";
 import { userTimeZone } from "./time-zone";
 import "server-only";
 
-import type { ApplicationStatus } from "@/generated/prisma/enums";
+import type { ApplicationStatus, ContactChannel, ContactCheck, ContactRole } from "@/generated/prisma/enums";
 import { matchSchema, matchScore } from "@/lib/application-data";
 import { sortRows, updatedAgo, type Sort } from "@/lib/applications-list";
 import { formatCalendarDate, formatShortDate } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
+import type { ContactLinksData } from "@/components/contact-links";
+import { bestContacts } from "@/lib/company-research/types";
+
+type ResearchRow = { status: string; contacts: { name: string; title: string; role: ContactRole; channel: ContactChannel; value: string; check: ContactCheck; sources: unknown; selected: boolean }[] } | null;
+
+/** A card's contact icons: the best contact per channel, as Find jobs' research left them. */
+function contactLinks(research: ResearchRow, applicationType: string): ContactLinksData | null {
+  if (!research) return null;
+  const contacts = research.contacts.map((contact) => ({ ...contact, sources: Array.isArray(contact.sources) ? contact.sources.filter((source): source is string => typeof source === "string") : [] }));
+  return { status: research.status as ContactLinksData["status"], applicationType: applicationType === "PHD" ? "PHD" : "JOB", best: bestContacts(contacts) };
+}
 
 /** An application as the board and the table show it (E9-2, E9-3). */
 export type ApplicationRow = {
@@ -30,6 +41,8 @@ export type ApplicationRow = {
   /** For the board, which shows the latest update first. */
   updatedAt: number;
   createdDay: string;
+  /** Who to reach at the company and how, once research started (company contacts). */
+  contacts?: ContactLinksData | null;
 };
 
 /** Every application, archived ones only when asked for, sorted for the table; agent drafts once approved (#195). */
@@ -52,6 +65,8 @@ export async function loadApplicationRows({ archived, sort, q = "", fields = [] 
       updatedAt: true,
       preparations: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true } },
       artifacts: { where: { role: "package" }, orderBy: { version: "desc" }, take: 1, select: { id: true } },
+      applicationType: true,
+      companyResearch: { select: { status: true, contacts: { select: { name: true, title: true, role: true, channel: true, value: true, check: true, sources: true, selected: true } } } },
     },
   });
   const timeZone = await userTimeZone();
@@ -77,6 +92,7 @@ export async function loadApplicationRows({ archived, sort, q = "", fields = [] 
       sentAt: application.sentAt,
       deadlineAt: application.deadline,
       updatedAt: application.updatedAt,
+      contacts: contactLinks(application.companyResearch, application.applicationType),
     };
   });
   return sortRows(rows, sort).map(({ sentAt, deadlineAt, updatedAt, ...row }): ApplicationRow => ({

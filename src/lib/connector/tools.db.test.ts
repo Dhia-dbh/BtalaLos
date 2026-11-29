@@ -48,7 +48,7 @@ function found(id: string, title: string, complete = true) {
     title,
     company: "Acme",
     place: "Berlin",
-    remote: null,
+    workMode: null, employmentType: null, deadline: null,
     salary: "",
     postedAt: null,
     url: `https://jobs.example/${id}`,

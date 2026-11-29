@@ -5,6 +5,7 @@ import { postingStates } from "@/lib/postings";
 import { createTestClient, resetDatabase } from "@/test/db";
 
 import { MockProvider } from "../ai/providers/mock";
+import { SCORE_POSTING_VERSION } from "../ai/tasks/score-posting";
 
 import { scoreJobKey, scorePostingJob } from "./score-posting";
 
@@ -38,7 +39,7 @@ const posting: FoundPosting = {
   title: "Product Designer",
   company: "Harbour Freight",
   place: "Rotterdam",
-  remote: false,
+  workMode: null, employmentType: null, deadline: null,
   salary: "",
   postedAt: null,
   url: "https://jobs.example/az-1",
@@ -65,7 +66,7 @@ describe("Score in Find jobs (#208)", () => {
     expect(run.steps).toEqual(["Getting the whole posting", "Scoring it against your profile"]);
     expect(fake.sent[0]).toContain("The whole posting: design our freight tools.");
 
-    expect(await prisma().postingScore.findUniqueOrThrow({ where: { source_externalId: { source: "ADZUNA", externalId: "az-1" } } })).toMatchObject({ score: 78, scoredWith: "score-posting@1" });
+    expect(await prisma().postingScore.findUniqueOrThrow({ where: { source_externalId: { source: "ADZUNA", externalId: "az-1" } } })).toMatchObject({ score: 78, scoredWith: SCORE_POSTING_VERSION });
     expect((await postingStates([posting])).get("ADZUNA:az-1")?.score).toEqual({ score: 78, reasons: ["Built a design system at Northwind."], redFlags: ["Dutch is required."] });
   });
 

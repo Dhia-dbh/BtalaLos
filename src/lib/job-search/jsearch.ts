@@ -7,6 +7,7 @@ import { countryName } from "./countries";
 import { jobSearchError } from "./errors";
 import { requestJson } from "./http";
 import { safeLink, type FoundPosting, type PostedWithin, type SearchPage, type SearchQuery } from "./search";
+import { employmentTypeOf } from "./text";
 
 // JSearch (E14-1): Google for Jobs through OpenWeb Ninja, or the same API on
 // RapidAPI. One search page is one request from the plan (200 a month free).
@@ -47,6 +48,8 @@ const jobSchema = z.object({
   job_google_link: maybeText,
   job_description: maybeText,
   job_is_remote: maybeFlag,
+  job_employment_type: maybeText,
+  job_offer_expiration_datetime_utc: maybeText,
   job_posted_at_datetime_utc: maybeText,
   job_posted_at_timestamp: maybeNumber,
   job_location: maybeText,
@@ -85,6 +88,12 @@ function postedAtOf(job: Job): string | null {
   return job.job_posted_at_timestamp ? new Date(job.job_posted_at_timestamp * 1000).toISOString() : null;
 }
 
+/** The day the offer expires, as JSearch reports it: the last day to apply. */
+function deadlineOf(job: Job): string | null {
+  const parsed = job.job_offer_expiration_datetime_utc ? Date.parse(job.job_offer_expiration_datetime_utc) : NaN;
+  return Number.isNaN(parsed) ? null : new Date(parsed).toISOString().slice(0, 10);
+}
+
 /** The employer's own apply link when there is one, else the publisher's. */
 function linkOf(job: Job): string {
   const options = job.apply_options ?? [];
@@ -111,7 +120,10 @@ export function postingFromJob(job: Job): FoundPosting {
     title: (job.job_title ?? "").trim().slice(0, 500),
     company: (job.employer_name ?? "").trim().slice(0, 300),
     place: placeOf(job).slice(0, 300),
-    remote: job.job_is_remote ?? null,
+    // Not remote can still be hybrid, so only "remote" is known.
+    workMode: job.job_is_remote ? "REMOTE" : null,
+    employmentType: employmentTypeOf(job.job_employment_type),
+    deadline: deadlineOf(job),
     salary: salaryOf(job).slice(0, 200),
     postedAt: postedAtOf(job),
     url: linkOf(job).slice(0, 2000),

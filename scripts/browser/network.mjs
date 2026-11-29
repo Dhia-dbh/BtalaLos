@@ -25,10 +25,25 @@ export async function publicAddress(host, resolve = lookup) {
 }
 
 // Chrome uses this proxy for every destination; DNS is checked and pinned at connection time.
-export async function createEgressProxy() {
+// `allow` lists exact loopback requests to pass, such as the tracker extension's report:
+// { origin: "http://localhost:3000", method: "POST", path: "/api/tracker/submissions" }.
+export async function createEgressProxy({ allow = [] } = {}) {
   const sockets = new Set();
   const server = http.createServer(async (req, res) => {
     try {
+      const target = new URL(req.url);
+      if (allow.some((rule) => rule.origin === target.origin && rule.method === req.method && rule.path === target.pathname && !target.search)) {
+        const headers = { ...req.headers, host: target.host };
+        delete headers["proxy-authorization"];
+        delete headers["proxy-connection"];
+        const upstream = http.request({ hostname: target.hostname.replace(/^\[|\]$/g, ""), port: Number(target.port || 80), method: req.method, path: target.pathname, headers }, (incoming) => {
+          res.writeHead(incoming.statusCode ?? 502, incoming.headers);
+          incoming.pipe(res);
+        });
+        upstream.on("error", () => res.destroy());
+        req.pipe(upstream);
+        return;
+      }
       const url = publicUrl(req.url);
       if (url.protocol !== "http:") throw new Error("Use CONNECT for HTTPS.");
       const address = await publicAddress(url.hostname);

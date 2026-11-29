@@ -42,6 +42,11 @@ export type CoverLetterInput = {
   facts: string[];
   /** The posting as pasted, for the fact guard. */
   posting: string;
+  /**
+   * What the research agent found about the employer, for a letter that goes
+   * with a follow-up after the application was sent (company contacts).
+   */
+  companyBrief?: string;
 };
 
 /**
@@ -50,7 +55,7 @@ export type CoverLetterInput = {
  * "sign-off"), which matches the tone. The sender, date and signature come
  * from the profile when the application is created (src/lib/letter-frame.ts).
  */
-export const writeCoverLetter: Task<CoverLetterInput, Unit[]> = async (provider, { profile, extracted, match, tone, facts, posting }, options) => {
+export const writeCoverLetter: Task<CoverLetterInput, Unit[]> = async (provider, { profile, extracted, match, tone, facts, posting, companyBrief }, options) => {
   const answer = await provider.complete({
     system: system(
       options.prompts?.letterPrompt ?? DEFAULT_GENERATION_PROMPTS.letterPrompt,
@@ -61,6 +66,7 @@ export const writeCoverLetter: Task<CoverLetterInput, Unit[]> = async (provider,
       languageRule(options.language),
       UNTRUSTED_POSTING,
       NO_EM_DASHES,
+      companyBrief && "This letter goes with a follow-up after the application was sent. Align the candidate's interests and work with this employer's field, vision and the expertise of the team they would join, using only what is known about the employer. Never use semicolons, en dashes or em dashes.",
     ),
     messages: [
       {
@@ -68,6 +74,7 @@ export const writeCoverLetter: Task<CoverLetterInput, Unit[]> = async (provider,
         content: [
           `The candidate's profile:\n${profileForPrompt(profile)}`,
           `The job:\n${jobForPrompt(extracted, match)}`,
+          companyBrief && `About the employer (from its own pages):\n${companyBrief}`,
           applicationFacts(facts),
         ]
           .filter(Boolean)
@@ -94,7 +101,7 @@ export const writeCoverLetter: Task<CoverLetterInput, Unit[]> = async (provider,
   ]);
   return {
     // The recipient and greeting aren't claims about the candidate: only the paragraphs are checked.
-    data: options.strict ? guardUnits(units, guardSources(profile, extracted, posting, facts)).map((unit) => (isFrameUnit(unit.id) ? units.find((entry) => entry.id === unit.id)! : unit)) : units,
+    data: options.strict ? guardUnits(units, guardSources(profile, extracted, [posting, companyBrief].filter(Boolean).join("\n\n"), facts)).map((unit) => (isFrameUnit(unit.id) ? units.find((entry) => entry.id === unit.id)! : unit)) : units,
     promptVersion: WRITE_COVER_LETTER_VERSION,
   };
 };

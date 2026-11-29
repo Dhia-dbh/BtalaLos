@@ -1,6 +1,6 @@
 # Module: Startups (`src/lib/startups`)
 
-Last analyzed: 2026-11-21, commit 5b5658e (plus uncommitted working-tree changes)
+Last analyzed: 2026-11-21, commit bc783f4 (plus portal-tracking changes)
 
 Inherited from Dossier (#222). Hiring startups from YC job posts on Hacker News and the monthly "Who is hiring?" thread, ranked against the profile without AI.
 

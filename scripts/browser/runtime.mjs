@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import { createEgressProxy, publicUrl } from "./network.mjs";
+import { APPLY_ENDPOINT, devtools, ensureApplyChrome, openTabs } from "./chrome.mjs";
 import { digest, id, requireValue } from "../application-worker/tools.mjs";
 import { executeGmail } from "./gmail.mjs";
 
@@ -30,14 +31,30 @@ export const pageHash = (page) => digest(JSON.stringify({ url: page.url, fields:
 
 function root(config) { return path.join(config.data, "browser"); }
 function profileName(input) { requireValue(["gmail", "portals"].includes(input.profile), "Choose the Gmail or portals profile."); return input.profile; }
+function engine(config) {
+  const name = config.browserEngine || "chrome";
+  requireValue(["chrome", "firefox"].includes(name), "Choose chrome or firefox for DOSSIER_BROWSER_ENGINE.");
+  return name;
+}
+// Portal runs share the "apply" Chrome (chrome.mjs) with manual browsing and agents.
+const shared = (config, name) => name === "portals" && engine(config) === "chrome";
+const MAX_SESSIONS = { portals: 3, gmail: 1 };
+function forget(name) {
+  states.delete(name);
+  for (const [key, session] of sessions) if (session.profile === name) sessions.delete(key);
+}
 
 async function open(config, input, signal) {
   const name = profileName(input);
   const existing = states.get(name);
+  if (shared(config, name)) {
+    await ensureApplyChrome({ binary: config.browserBinary, display: config.browserDisplay, signal });
+    if (!existing) states.set(name, { shared: true, browser: null, connected: false, account: "" });
+    return { opened: true, connected: Boolean(existing?.connected && existing.browser?.isConnected()) };
+  }
   if (existing?.context) return { opened: true, connected: Boolean(existing.connected) };
   if (existing && existing.process.exitCode === null) return { opened: true, connected: Boolean(existing.browser) };
-  requireValue(["chromium", "firefox"].includes(config.browserEngine ?? "chromium"), "Choose chromium or firefox for DOSSIER_BROWSER_ENGINE.");
-  if (config.browserEngine === "firefox") {
+  if (engine(config) === "firefox") {
     const { firefox } = await import("playwright-core");
     const directory = path.join(root(config), `${name}-firefox`);
     await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -51,7 +68,7 @@ async function open(config, input, signal) {
       });
       const state = { context, browser: context.browser(), connected: false, directory, proxy, account: "" };
       states.set(name, state);
-      context.on("close", () => { proxy.close(); states.delete(name); for (const [key, session] of sessions) if (session.profile === name) sessions.delete(key); });
+      context.on("close", () => { proxy.close(); forget(name); });
       if (name === "gmail") await context.pages()[0].goto("https://mail.google.com/", { waitUntil: "domcontentloaded", timeout: 30_000 });
       return { opened: true, connected: false };
     } catch (error) { await states.get(name)?.context?.close(); proxy.close(); throw error; }
@@ -64,11 +81,11 @@ async function open(config, input, signal) {
   const child = spawn(config.browserBinary, [
     `--user-data-dir=${directory}`, "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1",
     `--proxy-server=${proxy.url}`, "--proxy-bypass-list=<-loopback>", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-    "--no-first-run", "--no-default-browser-check", name === "gmail" ? "https://mail.google.com/" : "about:blank",
+    "--password-store=gnome-libsecret", "--no-first-run", "--no-default-browser-check", name === "gmail" ? "https://mail.google.com/" : "about:blank",
   ], { stdio: "ignore", env: { ...Object.fromEntries(["PATH", "HOME", "LANG", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"].filter((key) => process.env[key]).map((key) => [key, process.env[key]])), ...(config.browserDisplay ? { DISPLAY: config.browserDisplay } : {}) } });
   const state = { process: child, directory, proxy, browser: null, account: "" };
   states.set(name, state);
-  child.on("exit", () => { proxy.close(); states.delete(name); for (const [key, session] of sessions) if (session.profile === name) sessions.delete(key); });
+  child.on("exit", () => { proxy.close(); forget(name); });
   await new Promise((resolve, reject) => { child.once("spawn", resolve); child.once("error", reject); });
   await delay(300, undefined, { signal });
   requireValue(child.exitCode === null, "Chrome exited. Check its installation and the host desktop session.");
@@ -77,6 +94,12 @@ async function open(config, input, signal) {
 async function connect(config, input, signal) {
   const name = profileName(input), state = states.get(name);
   requireValue(state, "Open the dedicated browser first, sign in manually, then connect.");
+  if (state.shared && !state.browser) {
+    const { chromium } = await import("playwright-core");
+    state.browser = await chromium.connectOverCDP(APPLY_ENDPOINT);
+    // Closing the window ends Chrome; the next open starts it again.
+    state.browser.on("disconnected", () => { if (states.get(name) === state) forget(name); });
+  }
   if (!state.browser) {
     let port;
     for (let attempt = 0; attempt < 30; attempt++) {
@@ -113,6 +136,7 @@ export async function observe(page) {
   const fields = [], controls = [], links = [];
   const refs = new Map();
   const texts = [];
+  const logins = [];
   let shadowRootCount = 0;
   const token = randomUUID();
   for (const [frameIndex, frame] of page.frames().entries()) {
@@ -152,6 +176,17 @@ export async function observe(page) {
       const fields = [], controls = [];
       const combos = [];
       let index = 0;
+      // A <form> with a password field is a login or sign-up form: none of its fields
+      // reach the AI. Only Chrome's autofill state is read, never a value.
+      const scopeOf = (element) => element.form || element.closest("form") || element.getRootNode();
+      const autofilled = (element) => { try { return element.matches(":-webkit-autofill"); } catch { return false; } };
+      const passwords = new Map();
+      for (const root of roots) for (const element of root.querySelectorAll('input[type="password"]')) {
+        if (!visible(element) || element.disabled) continue;
+        const scope = scopeOf(element);
+        passwords.set(scope, [...(passwords.get(scope) ?? []), element]);
+      }
+      const submits = [];
       for (const root of roots) for (const element of root.querySelectorAll(selector)) {
         const upload = element.type === "file";
         if ((!visible(element) && !(upload && visible(element.parentElement || root.host))) || element.disabled || element.getAttribute("aria-disabled") === "true" || element.type === "hidden") continue;
@@ -165,7 +200,13 @@ export async function observe(page) {
         const name = label(element).slice(0, 500);
         if (combo) combos.push({ element, widget, id });
         if (type === "password" || /\b(otp|one.?time|verification|security code|authenticator)\b/i.test(name)) continue;
-        if (element.tagName === "A" || element.tagName === "BUTTON" || ["submit", "button", "reset", "option"].includes(type) || element.getAttribute("role") === "button") {
+        const control = element.tagName === "A" || element.tagName === "BUTTON" || ["submit", "button", "reset", "option"].includes(type) || element.getAttribute("role") === "button";
+        const scope = scopeOf(element);
+        if (passwords.has(scope)) {
+          if (!control && scope.tagName === "FORM") continue;
+          if (element.type === "submit") submits.push({ id, scope });
+        }
+        if (control) {
           element.setAttribute("data-btalalos-label", name);
           controls.push({ id, label: name, final: new RegExp(finalPattern, "i").test(name) || (type === "submit" && !new RegExp(navPattern, "i").test(name)) });
         } else {
@@ -183,7 +224,14 @@ export async function observe(page) {
         field.choices = options.map((option) => ({ id: option.getAttribute("data-btalalos-ref"), label: label(option) })).filter((choice) => choice.id);
         field.options = field.choices.map((choice) => choice.label);
       }
-      return { fields, controls, shadowRootCount: roots.length - 1, links: roots.flatMap((root) => [...root.querySelectorAll("a[href]")]).filter(visible).map((link) => ({ label: text(link).slice(0, 300), url: link.href })).filter((link) => /^https?:/.test(link.url)), text: [document.body?.innerText || "", ...roots.slice(1).filter((root) => visible(root.host)).map((root) => [...root.children].filter(visible).map((node) => node.innerText || "").join("\n"))].join("\n").slice(0, 30_000) };
+      // Sign-in only: one form with exactly one password field (sign-up and password changes have two).
+      const [scope, inputs] = passwords.size === 1 ? [...passwords][0] : [null, []];
+      const login = !passwords.size ? null : {
+        autofilled: inputs.length === 1 && autofilled(inputs[0]),
+        passwordId: inputs.length === 1 ? inputs[0].getAttribute("data-btalalos-ref") : null,
+        controlIds: submits.filter((submit) => submit.scope === scope).map((submit) => submit.id),
+      };
+      return { login, fields, controls, shadowRootCount: roots.length - 1, links: roots.flatMap((root) => [...root.querySelectorAll("a[href]")]).filter(visible).map((link) => ({ label: text(link).slice(0, 300), url: link.href })).filter((link) => /^https?:/.test(link.url)), text: [document.body?.innerText || "", ...roots.slice(1).filter((root) => visible(root.host)).map((root) => [...root.children].filter(visible).map((node) => node.innerText || "").join("\n"))].join("\n").slice(0, 30_000) };
 
     }, { token, frameIndex, finalPattern: FINAL.source, navPattern: NAVIGATION.source });
     await Promise.all([...result.fields, ...result.controls].map(async (field) => {
@@ -191,26 +239,42 @@ export async function observe(page) {
       refs.set(field.id, locator);
       field.fingerprint = await locator.evaluate(elementFingerprint);
     }));
+    if (result.login?.passwordId) refs.set(result.login.passwordId, frame.locator(`[data-btalalos-ref="${result.login.passwordId}"]`));
+    if (result.login) logins.push(result.login);
     fields.push(...result.fields); controls.push(...result.controls); links.push(...result.links); texts.push(result.text);
     shadowRootCount += result.shadowRootCount;
   }
-  return { observation: { url: page.url(), title: await page.title(), text: texts.join("\n").slice(0, 30_000), fields, controls, links, diagnostics: { frameCount: page.frames().length, shadowRootCount } }, refs };
+  const login = !logins.length ? undefined : logins.length === 1 ? logins[0] : { autofilled: false, passwordId: null, controlIds: [] };
+  return { observation: { url: page.url(), title: await page.title(), text: texts.join("\n").slice(0, 30_000), fields, controls, links, ...(login ? { login: { autofilled: login.autofilled, controlIds: login.controlIds } } : {}), diagnostics: { frameCount: page.frames().length, shadowRootCount } }, refs, login };
 }
 export async function browserOperation(config, input, signal) {
   if (input.command === "open") return open(config, input, signal);
   if (input.command === "connect") return connect(config, input, signal);
   if (input.command === "status") {
-    const state = states.get(profileName(input));
-    return { opened: Boolean(state), connected: Boolean(state?.connected && state?.browser?.isConnected()), email: state?.account || "" };
+    const name = profileName(input), state = states.get(name);
+    const opened = shared(config, name) ? Boolean(await devtools()) : Boolean(state);
+    return { opened, connected: Boolean(opened && state?.connected && state?.browser?.isConnected()), email: state?.account || "" };
+  }
+  if (input.command === "open-tabs") {
+    requireValue(shared(config, profileName(input)), "Opening postings as tabs needs the portals profile in Chrome (DOSSIER_BROWSER_ENGINE=chrome).");
+    requireValue(Array.isArray(input.urls) && input.urls.length >= 1 && input.urls.length <= 30, "Open between 1 and 30 pages at a time.");
+    const urls = input.urls.map((url) => publicUrl(url).href);
+    await ensureApplyChrome({ binary: config.browserBinary, display: config.browserDisplay, signal });
+    return openTabs(urls);
   }
   if (input.command === "start") {
     id(input.sessionId);
     const profile = profileName(input), state = states.get(profile);
     requireValue(state?.connected && state?.browser?.isConnected(), "Connect the dedicated host browser in Settings first.");
-    requireValue(![...sessions.values()].some((session) => session.profile === profile && session.id !== input.sessionId), "This browser profile already has an active run. Finish or cancel it first.");
+    const url = publicUrl(input.url);
+    for (const [key, session] of sessions) if (session.page.isClosed()) sessions.delete(key);
     if (!sessions.has(input.sessionId)) {
+      const others = [...sessions.values()].filter((session) => session.profile === profile);
+      requireValue(others.length < MAX_SESSIONS[profile], `This browser already has ${others.length} active ${others.length === 1 ? "run" : "runs"}. Finish or cancel one first.`);
+      // Two runs on one site share its login session and can undo each other's steps.
+      requireValue(!others.some((session) => new URL(session.page.url()).origin === url.origin), "Another run is already using this site. Finish or cancel it first.");
       const page = await state.browser.contexts()[0].newPage();
-      await page.goto(publicUrl(input.url).href, { waitUntil: "domcontentloaded", timeout: 30_000 });
+      await page.goto(url.href, { waitUntil: "domcontentloaded", timeout: 30_000 });
       attachBrowserSession(input.sessionId, profile, page);
     }
     return { sessionId: input.sessionId };
@@ -229,6 +293,18 @@ export async function browserOperation(config, input, signal) {
     const result = await observe(session.page);
     Object.assign(session, result);
     return result.observation;
+  }
+  if (input.command === "login") {
+    // Signs in only where Chrome filled the saved login itself; the password never leaves Chrome.
+    const fresh = await observe(session.page);
+    Object.assign(session, fresh);
+    const login = fresh.login;
+    requireValue(login?.autofilled && login.passwordId && login.controlIds.length === 1, "Sign in in the Chrome window, then resume.");
+    // A trusted click in the field makes Chrome release the filled value to the page.
+    await session.refs.get(login.passwordId).click();
+    await session.refs.get(login.controlIds[0]).click();
+    await session.page.waitForLoadState("domcontentloaded");
+    return { url: session.page.url() };
   }
   if (input.command === "stage") {
     const bytes = Buffer.from(input.data, "base64");
@@ -319,7 +395,12 @@ export async function browserOperation(config, input, signal) {
 }
 
 export async function closeBrowsers() {
-  for (const state of [...states.values()]) { if (state.context) await state.context.close(); else state.process.kill("SIGTERM"); state.proxy.close(); }
+  for (const state of [...states.values()]) {
+    // The shared Chrome belongs to the user: only disconnect from it.
+    if (state.shared) { await state.browser?.close(); continue; }
+    if (state.context) await state.context.close(); else state.process.kill("SIGTERM");
+    state.proxy.close();
+  }
   states.clear();
   sessions.clear();
 }

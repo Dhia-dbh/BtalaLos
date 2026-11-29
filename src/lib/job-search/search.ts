@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { PostingSource } from "@/generated/prisma/enums";
+import { EmploymentType, PostingSource, WorkMode } from "@/generated/prisma/enums";
 import { daysBetween, formatShortCalendarDate } from "@/lib/dates";
 import type { PostingFit } from "@/lib/fit";
 
@@ -12,12 +12,51 @@ import { countryCodeFor } from "./countries";
 // job ad is a "posting".
 
 /** The job sources Btalalos can search (E14-1 to E14-3), in the order Settings lists them; one is chosen there. */
-export const JOB_SOURCES = [PostingSource.JSEARCH, PostingSource.ADZUNA, PostingSource.ARBEITSAGENTUR, PostingSource.FREEHIRE] as const;
+export const JOB_SOURCES = [
+  PostingSource.JSEARCH,
+  PostingSource.ADZUNA,
+  PostingSource.ARBEITSAGENTUR,
+  PostingSource.FREEHIRE,
+  PostingSource.ARBEITNOW,
+  PostingSource.REMOTIVE,
+  PostingSource.JOBICY,
+  PostingSource.REMOTEOK,
+  PostingSource.WEWORKREMOTELY,
+  PostingSource.COMPANY_BOARDS,
+] as const;
+export type SearchSource = (typeof JOB_SOURCES)[number];
+export const isSearchSource = (source: PostingSource): source is SearchSource => (JOB_SOURCES as readonly PostingSource[]).includes(source);
+/** Every source a posting can come from: the searchable ones and those that only deliver postings. */
+export const POSTING_SOURCES = Object.values(PostingSource) as [PostingSource, ...PostingSource[]];
 export type JobSource = PostingSource;
+
+export const WORK_MODE_LABELS: Record<WorkMode, string> = { ONSITE: "On-site", HYBRID: "Hybrid", REMOTE: "Remote" };
+export const EMPLOYMENT_LABELS: Record<EmploymentType, string> = {
+  FULL_TIME: "Full-time",
+  PART_TIME: "Part-time",
+  CONTRACT: "Contract",
+  TEMPORARY: "Temporary",
+  INTERNSHIP: "Internship",
+  APPRENTICESHIP: "Apprenticeship",
+  FREELANCE: "Freelance",
+};
 
 /** Where a JSearch key comes from: OpenWeb Ninja directly, or the RapidAPI marketplace. */
 export const JSEARCH_HOSTS = ["openwebninja", "rapidapi"] as const;
 export type JSearchHost = (typeof JSEARCH_HOSTS)[number];
+
+/** The applicant tracking systems whose public boards Company boards reads. */
+export const BOARD_SYSTEMS = ["greenhouse", "lever", "ashby", "recruitee", "workable"] as const;
+export type BoardSystem = (typeof BOARD_SYSTEMS)[number];
+/** One company on the Company boards watchlist (Settings → Job search). */
+export const companyBoardSchema = z.object({
+  ats: z.enum(BOARD_SYSTEMS),
+  /** The company's name on that system, as in its board's address. */
+  slug: z.string().trim().regex(/^[a-z0-9][a-z0-9._-]{0,99}$/i),
+});
+export type CompanyBoard = z.infer<typeof companyBoardSchema>;
+/** The most boards on the watchlist, all read by one search. */
+export const MAX_BOARDS = 40;
 
 /** How far from the place to look, in km (E14-6). */
 export const RADII_KM = [10, 25, 50, 100, 200] as const;
@@ -39,7 +78,7 @@ const POSTED_VALUES = POSTED_WITHIN.map((option) => option.value) as [PostedWith
 export const searchQuerySchema = z.object({
   keywords: z.string().trim().max(200),
   alternatives: z.array(z.string().trim().min(1).max(200)).max(2).optional(),
-  sources: z.array(z.enum(JOB_SOURCES)).min(1).max(4).optional(),
+  sources: z.array(z.enum(JOB_SOURCES)).min(1).max(JOB_SOURCES.length).optional(),
   requireAllTerms: z.boolean().optional(),
   /** A city or region; empty searches the whole country. */
   place: z.string().trim().max(200),
@@ -66,14 +105,17 @@ export const EMPTY_QUERY: SearchQuery = {
 
 /** A posting as a source found it, in one shape for every source. */
 export const foundPostingSchema = z.object({
-  source: z.enum(JOB_SOURCES),
+  source: z.enum(POSTING_SOURCES),
   /** The source's own id for it. */
   externalId: z.string().min(1).max(500),
   title: z.string().max(500),
   company: z.string().max(300),
   place: z.string().max(300),
   /** Null when the source doesn't say. */
-  remote: z.boolean().nullable(),
+  workMode: z.enum(WorkMode).nullable(),
+  employmentType: z.enum(EmploymentType).nullable(),
+  /** The last day to apply, YYYY-MM-DD; null when the source doesn't say. */
+  deadline: z.iso.date().nullable(),
   /** As the source writes it, e.g. "EUR 60,000–75,000 a year"; empty when there's none. */
   salary: z.string().max(200),
   postedAt: z.iso.datetime().nullable(),
@@ -92,7 +134,7 @@ export const foundPostingSchema = z.object({
 export type FoundPosting = z.output<typeof foundPostingSchema>;
 
 /** A page of results, and what to ask for the next page (null on the last one). */
-export const searchCoverageSchema = z.array(z.object({ source: z.enum(JOB_SOURCES), keywords: z.string(), loaded: z.number(), total: z.number().optional(), error: z.string().optional() }));
+export const searchCoverageSchema = z.array(z.object({ source: z.enum(POSTING_SOURCES), keywords: z.string(), loaded: z.number(), total: z.number().optional(), error: z.string().optional() }));
 export type SearchCoverage = z.infer<typeof searchCoverageSchema>;
 export type SearchPage = { postings: FoundPosting[]; next: string | null; total?: number; coverage?: SearchCoverage };
 
@@ -102,8 +144,12 @@ export type PostingState = {
   postingId: string | null;
   saved: boolean;
   dismissed: boolean;
+  /** Opened in the shared Chrome to apply. */
+  opened: boolean;
   /** The application made from it, or from the same link before Find jobs. */
   applicationId: string | null;
+  /** That application was sent; until then it's a draft. */
+  applied: boolean;
   /** How well it fits the profile, once it's scored (#208). */
   score: PostingFit | null;
 };
@@ -197,7 +243,7 @@ export function queryFromParams(params: Record<string, string | string[] | undef
     remoteOnly: one(params.remote) === "1",
     postedWithin: posted ?? "any",
     ...(one(params.alternatives) ? { alternatives: one(params.alternatives).split("\n").map((text) => text.trim()).filter(Boolean).slice(0, 2) } : {}),
-    ...(one(params.sources) ? { sources: one(params.sources).split(",").filter((source): source is JobSource => JOB_SOURCES.includes(source as JobSource)) } : {}),
+    ...(one(params.sources) ? { sources: one(params.sources).split(",").filter((source): source is SearchSource => JOB_SOURCES.includes(source as SearchSource)) } : {}),
     ...(one(params.all) === "1" ? { requireAllTerms: true } : {}),
   };
 }
@@ -272,9 +318,35 @@ export function postedAgo(postedAt: string | null, now: Date): string {
  * facts, then the description, laid out like a fetched posting
  * (src/lib/posting-fetch.ts).
  */
-export function postingText(posting: Pick<FoundPosting, "title" | "company" | "place" | "remote" | "salary" | "description">): string {
-  const facts = [posting.place, posting.remote ? "Remote" : "", posting.salary].filter(Boolean);
+export function postingText(posting: Pick<FoundPosting, "title" | "company" | "place" | "workMode" | "employmentType" | "deadline" | "salary" | "description">): string {
+  const facts = postingFacts(posting);
   return [[posting.company, posting.title].filter(Boolean).join(": "), facts.join(" · "), posting.description.trim()]
     .filter(Boolean)
     .join("\n\n");
+}
+
+/** A posting's deadline as stored (a date column) from its YYYY-MM-DD form, and back. */
+export const deadlineDate = (deadline: string | null): Date | null => (deadline ? new Date(`${deadline}T00:00:00Z`) : null);
+export const deadlineText = (date: Date | null): string | null => date?.toISOString().slice(0, 10) ?? null;
+
+/** A posting's facts as one line's parts: place, work mode, contract, salary, deadline. */
+export function postingFacts(posting: Pick<FoundPosting, "place" | "workMode" | "employmentType" | "deadline" | "salary">): string[] {
+  return [
+    posting.place,
+    posting.workMode ? WORK_MODE_LABELS[posting.workMode] : "",
+    posting.employmentType ? EMPLOYMENT_LABELS[posting.employmentType] : "",
+    posting.salary,
+    posting.deadline ? `Apply by ${formatShortCalendarDate(deadlineDate(posting.deadline)!)}` : "",
+  ].filter(Boolean);
+}
+
+/**
+ * A posting from an export of schema version 12 or older, which had a remote
+ * flag instead of work mode, contract and deadline. Anything else is left for
+ * foundPostingSchema to check.
+ */
+export function upgradeFoundPosting(value: unknown): unknown {
+  if (!value || typeof value !== "object" || !("remote" in value)) return value;
+  const { remote, ...rest } = value as Record<string, unknown>;
+  return { workMode: remote === true ? "REMOTE" : null, employmentType: null, deadline: null, ...rest };
 }

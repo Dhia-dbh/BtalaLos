@@ -11,6 +11,10 @@ describe("generation progress", () => {
     expect(segments.map((segment) => segment.status)).toEqual(["DONE", "DONE", "DONE", "SKIPPED"]);
     expect(progressSegments("LATEX", "bundle", "QUEUED", [])).toHaveLength(2);
   });
+  it("follows a follow-up letter's own steps", () => {
+    const steps = ["Create follow-up worktree", "Tailor follow-up letter: generate", "Tailor follow-up letter: apply", "Compile follow-up letter: round 0", "Validate follow-up letter page limit", "Commit follow-up letter"].map((name) => ({ name, status: "DONE" as const, attempts: [] }));
+    expect(progressSegments("LATEX", "followup-letter", "READY", steps).map((segment) => [segment.label, segment.status])).toEqual([["Create workspace", "DONE"], ["Tailor documents", "DONE"], ["Render PDFs", "DONE"], ["Validate PDFs", "DONE"]]);
+  });
   it("distinguishes cancellation from an active or failed step", () => {
     const steps = [{ name: "Compile cv: round 0", status: "RUNNING" as const, attempts: [] }];
     expect(progressSegments("LATEX", "prepare", "CANCELLED", steps).find((segment) => segment.label === "Render PDFs")?.status).toBe("CANCELLED");

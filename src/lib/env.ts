@@ -142,6 +142,11 @@ const schema = z.object({
   DOSSIER_PUBLIC_URL: optional(
     z.url({ protocol: /^https?$/, error: "DOSSIER_PUBLIC_URL must be an http:// or https:// URL." }).transform((url) => url.replace(/\/+$/, "")),
   ),
+  // Shared with the application-tracker browser extension (scripts/tracker/install.mjs).
+  // Unset, /api/tracker answers 404.
+  DOSSIER_TRACKER_TOKEN: optional(
+    z.string().trim().min(32, { error: "DOSSIER_TRACKER_TOKEN must be at least 32 characters." }).regex(/^\S+$/, { error: "DOSSIER_TRACKER_TOKEN must not contain whitespace." }),
+  ),
   // For the end-to-end tests only: sends every job source's requests to
   // <url>/<source> instead, where a fake source answers (e2e/fake-jobs.mts).
   DOSSIER_JOBS_TEST_BASE_URL: optional(

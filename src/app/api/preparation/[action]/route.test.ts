@@ -10,7 +10,7 @@ import { POST } from "./route";
 vi.mock("@/lib/auth/session", () => ({ getSession: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
-vi.mock("@/lib/jobs/runner", () => ({ startJob: vi.fn(), cancelJob: vi.fn() }));
+vi.mock("@/lib/jobs/runner", () => ({ defineJob: <T>(value: T) => value, startJob: vi.fn(), cancelJob: vi.fn(), findUnfinishedJobs: vi.fn(async () => []) }));
 vi.mock("@/lib/preparation/service", () => ({ prepareApplicationJob: {}, queuePreparation: vi.fn(), latestPackage: vi.fn() }));
 vi.mock("@/lib/preparation/data", () => ({ loadDocumentMode: vi.fn(), loadProject: vi.fn(), preparationLibrary: vi.fn() }));
 vi.mock("@/lib/preparation/worker", async (original) => ({

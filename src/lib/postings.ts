@@ -1,13 +1,13 @@
 import "server-only";
 
 import type { Posting } from "@/generated/prisma/client";
-import { linkKey, postingKey, type FoundPosting, type JobSource, type PostingState, type ShownPosting } from "@/lib/job-search/search";
+import { deadlineDate, deadlineText, linkKey, postingKey, type FoundPosting, type JobSource, type PostingState, type ShownPosting } from "@/lib/job-search/search";
 import { stringsOf } from "@/lib/agent/candidates";
 import { prisma } from "@/lib/prisma";
 
-// Postings kept from Find jobs (E14-5): saved, dismissed, or started an
-// application from. Nothing else from a search is stored, and a posting
-// left with no reason to be kept is removed.
+// Postings kept from Find jobs (E14-5): saved, dismissed, opened in Chrome
+// to apply, or started an application from. Nothing else from a search is
+// stored, and a posting left with no reason to be kept is removed.
 
 export type { PostingState };
 
@@ -20,7 +20,9 @@ function fieldsOf(found: FoundPosting) {
     title: found.title,
     company: found.company,
     place: found.place,
-    remote: found.remote,
+    workMode: found.workMode,
+    employmentType: found.employmentType,
+    deadline: deadlineDate(found.deadline),
     salary: found.salary,
     postedAt: found.postedAt ? new Date(found.postedAt) : null,
     url: found.url,
@@ -38,7 +40,9 @@ export function foundFromPosting(posting: Posting): FoundPosting {
     title: posting.title,
     company: posting.company,
     place: posting.place,
-    remote: posting.remote,
+    workMode: posting.workMode,
+    employmentType: posting.employmentType,
+    deadline: deadlineText(posting.deadline),
     salary: posting.salary,
     postedAt: posting.postedAt?.toISOString() ?? null,
     url: posting.url,
@@ -53,7 +57,7 @@ export function foundFromPosting(posting: Posting): FoundPosting {
  * whole description isn't replaced by a snippet; saved and dismissed dates
  * only change when `marks` says so.
  */
-export async function storePosting(found: FoundPosting, marks: { savedAt?: Date | null; dismissedAt?: Date | null } = {}): Promise<Posting> {
+export async function storePosting(found: FoundPosting, marks: { savedAt?: Date | null; dismissedAt?: Date | null; openedAt?: Date } = {}): Promise<Posting> {
   return prisma.$transaction(async (tx) => {
     const where = whereRef(found);
     const existing = await tx.posting.findUnique({ where, select: { complete: true } });
@@ -66,6 +70,9 @@ export async function storePosting(found: FoundPosting, marks: { savedAt?: Date 
     });
   });
 }
+
+/** "Open in Chrome": kept, so the tracker's submission report finds its way back to it. */
+export const openPosting = (found: FoundPosting) => storePosting(found, { openedAt: new Date() });
 
 /** Save: into the Saved list, and out of Dismissed. */
 export const savePosting = (found: FoundPosting) => storePosting(found, { savedAt: new Date(), dismissedAt: null });
@@ -89,7 +96,7 @@ export async function unmarkPosting(ref: PostingRef, mark: "saved" | "dismissed"
       where,
       data: mark === "saved" ? { savedAt: null } : { dismissedAt: null, ...(saved ? { savedAt: new Date() } : {}) },
     });
-    if (!posting.savedAt && !posting.dismissedAt && !posting.applicationId) await tx.posting.delete({ where });
+    if (!posting.savedAt && !posting.dismissedAt && !posting.openedAt && !posting.applicationId) await tx.posting.delete({ where });
   });
 }
 
@@ -116,9 +123,9 @@ export async function countPostings(): Promise<{ saved: number; dismissed: numbe
 }
 
 /**
- * Where each of a page of results stands, by postingKey(). Applied also
- * counts applications made from the same link before Find jobs, ignoring
- * tracking parameters.
+ * Where each of a page of results stands, by postingKey(). The application
+ * can also be one made from the same link before Find jobs, ignoring
+ * tracking parameters; it's applied for once it was sent.
  */
 export async function postingStates(found: readonly (PostingRef & { url: string })[]): Promise<Map<string, PostingState>> {
   if (found.length === 0) return new Map();
@@ -126,30 +133,33 @@ export async function postingStates(found: readonly (PostingRef & { url: string 
   const [stored, applications, scores] = await Promise.all([
     prisma.posting.findMany({
       where: { OR: found.map(({ source, externalId }) => ({ source, externalId })) },
-      select: { id: true, source: true, externalId: true, savedAt: true, dismissedAt: true, applicationId: true },
+      select: { id: true, source: true, externalId: true, savedAt: true, dismissedAt: true, openedAt: true, applicationId: true, application: { select: { sentAt: true } } },
     }),
     // An agent draft waiting for review isn't applied for yet (#195).
-    prisma.application.findMany({ where: { postingUrl: { not: "" }, awaitingReview: false }, select: { id: true, postingUrl: true }, orderBy: { createdAt: "asc" } }),
+    prisma.application.findMany({ where: { postingUrl: { not: "" }, awaitingReview: false }, select: { id: true, postingUrl: true, sentAt: true }, orderBy: { createdAt: "asc" } }),
     prisma.postingScore.findMany({ where: { OR: refs } }),
   ]);
   const scoreOf = new Map(scores.map((row) => [postingKey(row), { score: row.score, reasons: stringsOf(row.reasons), redFlags: stringsOf(row.redFlags) }]));
   const byKey = new Map(stored.map((posting) => [postingKey(posting), posting]));
-  const byLink = new Map<string, string>();
+  const byLink = new Map<string, { id: string; sentAt: Date | null }>();
   for (const application of applications) {
     const key = linkKey(application.postingUrl);
-    if (key && !byLink.has(key)) byLink.set(key, application.id);
+    if (key && !byLink.has(key)) byLink.set(key, application);
   }
   return new Map(
     found.map((posting) => {
       const row = byKey.get(postingKey(posting));
       const link = linkKey(posting.url);
+      const linked = row?.applicationId ? { id: row.applicationId, sentAt: row.application?.sentAt ?? null } : (link && byLink.get(link)) || null;
       return [
         postingKey(posting),
         {
           postingId: row?.id ?? null,
           saved: Boolean(row?.savedAt),
           dismissed: Boolean(row?.dismissedAt),
-          applicationId: row?.applicationId ?? ((link && byLink.get(link)) || null),
+          opened: Boolean(row?.openedAt),
+          applicationId: linked?.id ?? null,
+          applied: Boolean(linked?.sentAt),
           score: scoreOf.get(postingKey(posting)) ?? null,
         },
       ];

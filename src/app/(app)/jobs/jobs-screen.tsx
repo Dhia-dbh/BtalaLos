@@ -7,6 +7,7 @@ import { useState, useTransition, type FormEvent } from "react";
 import { ArbeitsagenturNote } from "@/components/arbeitsagentur-note";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
+import { AgentDiscovery } from "./agent-discovery";
 import { WebDiscovery } from "./web-discovery";
 import { SearchInterests } from "./search-interests";
 import { PageHeader } from "@/components/page-header";
@@ -18,7 +19,7 @@ import {
   searchHref,
   searchRunHref,
   viewHref,
-  type JobSource,
+  type SearchSource,
   type JobsView,
   type PastSearchDay,
   type SearchProblem as Problem,
@@ -35,9 +36,11 @@ import { RemoteOnlyField, SearchFields, uncoveredCountry } from "./search-fields
 
 export type JobsScreenProps = {
   /** The source chosen in Settings; null while job search is off. */
-  source: JobSource | null;
-  availableSources?: JobSource[];
+  source: SearchSource | null;
+  availableSources?: SearchSource[];
   interests?: string;
+  /** The research agent's boards, by name (Settings → Job search). */
+  discoveryBoards?: string[];
   /** The Bundesagentur für Arbeit is chosen, but its note isn't accepted yet: it isn't searched until then (#223). */
   arbeitsagenturNote?: boolean;
   /** Score opens a Claude chat, which scores through the connector (#221). */
@@ -69,6 +72,7 @@ export function JobsScreen({
   source,
   availableSources,
   interests = "",
+  discoveryBoards = [],
   arbeitsagenturNote = false,
   scoreInClaude = false,
   countries,
@@ -131,6 +135,7 @@ export function JobsScreen({
       <>
         {header}
         <NoSource />
+        <AgentDiscovery boards={discoveryBoards} initialKeywords={query.keywords} initialCountry={query.country} />
         <WebDiscovery />
       </>
     );
@@ -160,6 +165,7 @@ export function JobsScreen({
       {header}
       {arbeitsagenturNote && <ArbeitsagenturNote accepted={false} onAccept={acceptArbeitsagentur} className="mx-10 mb-5 max-w-[760px]" />}
       <SearchInterests initial={interests} />
+      <AgentDiscovery boards={discoveryBoards} initialKeywords={query.keywords} initialCountry={query.country} />
       <WebDiscovery />
       <SearchForm source={source} availableSources={availableSources ?? [source]} countries={countries} query={query} pending={pending} onSearch={run} />
       {/* Announces each new set of results; the list itself is replaced. */}
@@ -199,8 +205,8 @@ function SearchForm({
   pending,
   onSearch,
 }: {
-  source: JobSource;
-  availableSources: JobSource[];
+  source: SearchSource;
+  availableSources: SearchSource[];
   countries: readonly Country[];
   query: SearchQuery;
   pending: boolean;
@@ -248,7 +254,7 @@ function SearchForm({
       <div className="flex flex-col gap-3 sm:col-span-2 lg:col-span-5">
         <Textarea label="Alternative searches" rows={2} value={alternativeText} onChange={(event) => setAlternativeText(event.target.value)} hint="Up to two additional queries, one per line. Each runs separately with the same filters. Short topic queries usually retrieve more useful results than a long mixed keyword list." />
         <fieldset className="flex flex-wrap gap-4"><legend className="mb-2 text-sm font-medium">Search sources</legend>{availableSources.map((selected) => <Checkbox key={selected} label={SOURCE_INFO[selected].name} checked={(form.sources ?? [source]).includes(selected)} onChange={(event) => { const sources = event.target.checked ? [...(form.sources ?? [source]), selected] : (form.sources ?? [source]).filter((entry) => entry !== selected); if (sources.length) set({ sources }); }} />)}</fieldset>
-        <p className="text-sm text-muted">Add source credentials in Settings → Job search. Each search or Show more requests one page per selected source and query: at most 12 requests. Results are merged by URL; source failures stay visible. Freehire supports city searches without a radius.</p>
+        <p className="text-sm text-muted">Add source credentials in Settings → Job search. Each search or Show more requests one page per selected source and query: at most 24 requests. Results are merged by URL; source failures stay visible. Freehire supports city searches without a radius.</p>
         {(form.sources ?? [source]).includes("FREEHIRE") && <Checkbox label="Require every keyword in Freehire" checked={Boolean(form.requireAllTerms)} onChange={(event) => set({ requireAllTerms: event.target.checked })} hint="Freehire otherwise drops trailing words when matches are sparse. Required words may occur anywhere in the posting; this is not exact-phrase matching." />}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-4 sm:col-span-2 lg:col-span-5">

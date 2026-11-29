@@ -10,17 +10,31 @@ import type { JobSource } from "./search";
 export const REQUEST_TIMEOUT_MS = 60_000;
 const MAX_BYTES = 5 * 1024 * 1024;
 
-/** GETs JSON from a source, turning every failure into a JobSearchError. */
-export async function requestJson(
+type RequestOptions = { headers?: Record<string, string>; signal?: AbortSignal; method?: "GET" | "POST"; body?: string };
+
+/** GETs JSON from a source (or POSTs, with `body`), turning every failure into a JobSearchError. */
+export async function requestJson(source: JobSource, url: URL, options: RequestOptions = {}): Promise<unknown> {
+  const text = await requestText(source, url, { ...options, headers: { accept: "application/json", ...options.headers } });
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw jobSearchError("changed", source, { detail: `${url.pathname}: not JSON` });
+  }
+}
+
+/** The answer's text, such as an RSS feed, with the same limits and errors as requestJson. */
+export async function requestText(
   source: JobSource,
   url: URL,
-  { headers = {}, signal }: { headers?: Record<string, string>; signal?: AbortSignal } = {},
-): Promise<unknown> {
+  { headers = {}, signal, method = "GET", body }: RequestOptions = {},
+): Promise<string> {
   const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   let response: Response;
   try {
     response = await fetch(url, {
-      headers: { accept: "application/json", ...headers },
+      method,
+      body,
+      headers,
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       cache: "no-store",
     });
@@ -36,11 +50,7 @@ export async function requestJson(
 
   const text = await readLimited(response, MAX_BYTES);
   if (text === null) throw jobSearchError("changed", source, { detail: `${url.pathname}: answer over ${MAX_BYTES} bytes` });
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    throw jobSearchError("changed", source, { detail: `${url.pathname}: not JSON` });
-  }
+  return text;
 }
 
 /** The body as text, or null when it's bigger than `limit` bytes. */

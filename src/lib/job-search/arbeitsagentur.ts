@@ -79,8 +79,10 @@ export function postingFromOffer(offer: Offer): FoundPosting {
     title: (offer.stellenangebotsTitel ?? "").trim().slice(0, 500),
     company: (offer.firma ?? "").trim().slice(0, 300),
     place: placeOf(offer).slice(0, 300),
-    // Home office "possible" is usually part of the week; only all of it counts as remote.
-    remote: offer.homeofficeprozent != null && offer.homeofficeprozent >= 100 ? true : offer.homeofficemoeglich === false ? false : null,
+    // Home office "possible" is usually part of the week: hybrid. Only all of it counts as remote.
+    workMode: offer.homeofficeprozent != null && offer.homeofficeprozent >= 100 ? "REMOTE" : offer.homeofficemoeglich === true ? "HYBRID" : offer.homeofficemoeglich === false ? "ONSITE" : null,
+    employmentType: null,
+    deadline: null,
     salary: salaryOf(offer),
     postedAt: Number.isNaN(posted) ? null : new Date(posted).toISOString(),
     url: (safeLink(offer.externeURL) || arbeitsagenturPage({ source: "ARBEITSAGENTUR", externalId: offer.referenznummer })!).slice(0, 2000),

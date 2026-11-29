@@ -86,3 +86,8 @@ export function countryCodeFor(text: string): string {
   if (/^[a-z]{2}$/.test(folded) && CODES.includes(folded)) return folded;
   return names().get(folded) ?? "";
 }
+
+/** The EU's 27 members, with Iceland, Liechtenstein and Norway: the European Economic Area. */
+export const EU_EEA: ReadonlySet<string> = new Set(
+  "at be bg cy cz de dk ee es fi fr gr hr hu ie it lt lu lv mt nl pl pt ro se si sk is li no".split(" "),
+);

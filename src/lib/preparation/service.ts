@@ -295,20 +295,15 @@ export const prepareApplicationJob = defineJob({
   },
 });
 
-async function runPreparation(
-  runId: string,
+/**
+ * A preparation run's recorded steps and what they do on the worker: CLI
+ * generation, compiling and stored files. Shared by the application package
+ * and the follow-up letter (src/lib/preparation/followup.ts).
+ */
+export function preparationTools(
+  { runId, applicationId, project, steps }: { runId: string; applicationId: string; project: Pick<Project, "provider" | "model" | "effort">; steps: Step[] },
   context: JobContext,
-): Promise<{ packageId: string }> {
-  const run = await prisma.preparationRun.findUniqueOrThrow({
-    where: { id: runId },
-  });
-  const snapshot = run.snapshot as unknown as Snapshot;
-  const applicationId = run.applicationId;
-  const steps = run.steps as unknown as Step[];
-  await prisma.preparationRun.update({
-    where: { id: runId },
-    data: { status: "RUNNING", error: null, finishedAt: null },
-  });
+) {
   async function step<T>(name: string, work: () => Promise<T>): Promise<T> {
     context.signal.throwIfAborted();
     let entry = steps.find((item) => item.name === name);
@@ -362,9 +357,9 @@ async function runPreparation(
     entry.request ??= {
       prompt,
       schema: z.toJSONSchema(schema),
-      provider: snapshot.project.provider,
-      model: snapshot.project.model,
-      effort: snapshot.project.effort,
+      provider: project.provider,
+      model: project.model,
+      effort: project.effort,
     };
     await prisma.preparationRun.update({
       where: { id: runId },
@@ -426,6 +421,24 @@ async function runPreparation(
       );
       return { id: saved.id, pages: result.pages, text: result.text ?? "" };
     });
+  return { step, operation, generate, artifact, pdfArtifact };
+}
+
+async function runPreparation(
+  runId: string,
+  context: JobContext,
+): Promise<{ packageId: string }> {
+  const run = await prisma.preparationRun.findUniqueOrThrow({
+    where: { id: runId },
+  });
+  const snapshot = run.snapshot as unknown as Snapshot;
+  const applicationId = run.applicationId;
+  const steps = run.steps as unknown as Step[];
+  await prisma.preparationRun.update({
+    where: { id: runId },
+    data: { status: "RUNNING", error: null, finishedAt: null },
+  });
+  const { step, operation, generate, artifact, pdfArtifact } = preparationTools({ runId, applicationId, project: snapshot.project, steps }, context);
   try {
     let cv: { id: string; pages?: number; text?: string },
       letter: { id: string; pages?: number; text?: string };

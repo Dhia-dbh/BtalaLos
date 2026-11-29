@@ -7,6 +7,10 @@ import http from "node:http";
 import { chromium, firefox } from "playwright-core";
 import { attachBrowserSession, browserOperation, finalControl, pageHash } from "./browser/runtime.mjs";
 import { isPublicIp, publicAddress, publicUrl, createEgressProxy } from "./browser/network.mjs";
+import { applyChromeArgs, ensureApplyChrome, openTabs, trackerAllowance } from "./browser/chrome.mjs";
+import { symlink, writeFile } from "node:fs/promises";
+import net from "node:net";
+import { spawn } from "node:child_process";
 import { executeGmail, gmailUrl, originalHeaders } from "./browser/gmail.mjs";
 import { digest } from "./application-worker/tools.mjs";
 
@@ -276,4 +280,95 @@ test("required custom radio groups and empty ARIA fields block submission", asyn
   assert.equal(observed.fields.every((field) => field.required), true);
   const result = await browserOperation({}, { command: "submit", sessionId: "fixture-required-radio", controlId: observed.controls[0].id, authorizationHash: pageHash(observed) }, signal);
   assert.equal(result.attempted, false);
+});
+
+const proxied = (proxy, method, url) => new Promise((resolve, reject) => {
+  const request = http.request(proxy.url, { method, path: url }, (response) => { response.resume(); resolve(response.statusCode); });
+  request.on("error", reject);
+  request.end(method === "POST" ? "{}" : undefined);
+});
+
+test("egress proxy passes only the exact allowed loopback request", async (t) => {
+  const server = http.createServer((request, response) => response.writeHead(request.method === "POST" ? 201 : 200).end());
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const proxy = await createEgressProxy({ allow: [{ origin, method: "POST", path: "/api/tracker/submissions" }] });
+  t.after(() => proxy.close());
+  assert.equal(await proxied(proxy, "POST", `${origin}/api/tracker/submissions`), 201);
+  assert.equal(await proxied(proxy, "GET", `${origin}/api/tracker/submissions`), 403);
+  assert.equal(await proxied(proxy, "POST", `${origin}/api/tracker/submissions?x=1`), 403);
+  assert.equal(await proxied(proxy, "POST", `${origin}/applications`), 403);
+});
+
+test("the tracker allowance accepts only a loopback http app address", async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "btalalos-extension-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  assert.deepEqual(await trackerAllowance(directory), []);
+  await writeFile(path.join(directory, "config.json"), JSON.stringify({ appUrl: "http://localhost:3000", token: "t" }));
+  assert.deepEqual(await trackerAllowance(directory), [{ origin: "http://localhost:3000", method: "POST", path: "/api/tracker/submissions" }]);
+  await writeFile(path.join(directory, "config.json"), JSON.stringify({ appUrl: "https://dossier.example.org", token: "t" }));
+  await assert.rejects(trackerAllowance(directory), /loopback/);
+});
+
+const freePort = () => new Promise((resolve) => { const server = net.createServer().listen(0, "127.0.0.1", () => { const { port } = server.address(); server.close(() => resolve(port)); }); });
+
+test("the shared Chrome uses one keyring store and refuses a foreign browser on its port", async (t) => {
+  const args = applyChromeArgs({ profile: "/p", proxyUrl: "http://127.0.0.1:1" });
+  assert.ok(args.includes("--password-store=gnome-libsecret") && args.includes("--remote-debugging-port=9333") && args.includes("--user-data-dir=/p"));
+  assert.ok(!args.some((arg) => /enable-automation|load-extension/.test(arg)));
+  const port = await freePort();
+  const browser = await chromium.launch({ headless: true, args: [`--remote-debugging-port=${port}`] });
+  t.after(() => browser.close());
+  const profile = await mkdtemp(path.join(tmpdir(), "btalalos-chrome-"));
+  t.after(() => rm(profile, { recursive: true, force: true }));
+  const launch = () => { throw new Error("must not launch"); };
+  await assert.rejects(ensureApplyChrome({ profile, port, launch }), /used by another browser/);
+  // Stands in for the Chrome that holds the profile: only its command line is read.
+  const holder = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30_000)", `--remote-debugging-port=${port}`]);
+  t.after(() => holder.kill());
+  await symlink(`host-${holder.pid}`, path.join(profile, "SingletonLock"));
+  assert.deepEqual(await ensureApplyChrome({ profile, port, launch }), { started: false });
+});
+
+test("opens postings as tabs and reuses a tab that shows the same page", async (t) => {
+  const server = http.createServer((request, response) => response.writeHead(200, { "content-type": "text/html" }).end(`<title>${request.url}</title>`));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const port = await freePort();
+  const browser = await chromium.launch({ headless: true, args: [`--remote-debugging-port=${port}`] });
+  t.after(() => browser.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  assert.deepEqual(await openTabs([`${base}/a`, `${base}/b`], { port }), { opened: 2, reused: 0 });
+  assert.deepEqual(await openTabs([`${base}/a#apply`, `${base}/c`], { port }), { opened: 1, reused: 1 });
+});
+
+test("open-tabs needs the shared Chrome and the engine must be chrome or firefox", async () => {
+  const signal = new AbortController().signal;
+  await assert.rejects(browserOperation({ browserEngine: "firefox" }, { command: "open-tabs", profile: "portals", urls: ["https://example.org/"] }, signal), /needs the portals profile in Chrome/);
+  await assert.rejects(browserOperation({ browserEngine: "chromium" }, { command: "open-tabs", profile: "portals", urls: ["https://example.org/"] }, signal), /Choose chrome or firefox/);
+  await assert.rejects(browserOperation({}, { command: "open-tabs", profile: "portals", urls: [] }, signal), /between 1 and 30/);
+  await assert.rejects(browserOperation({}, { command: "open-tabs", profile: "portals", urls: ["http://127.0.0.1:3000/"] }, signal), /standard web ports|Private network/);
+});
+
+test("login forms keep their fields from the AI and sign in only when Chrome autofilled them", async (t) => {
+  const browser = await browserType.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent('<form onsubmit="event.preventDefault();window.signedIn=true"><label>Email<input name="email" value="jane@example.org"></label><label>Password<input type="password" value="secret"></label><a href="#forgot">Forgot password?</a><button>Sign in</button></form><label>Search jobs<input></label>');
+  attachBrowserSession("fixture-login", "portals", page);
+  const signal = new AbortController().signal;
+  const observed = await browserOperation({}, { command: "observe", sessionId: "fixture-login" }, signal);
+  assert.deepEqual(observed.fields.map((field) => field.label), ["Search jobs"]);
+  assert.equal(observed.login.autofilled, false);
+  assert.equal(observed.login.controlIds.length, 1);
+  assert.equal(JSON.stringify(observed).includes("jane@example.org") || JSON.stringify(observed).includes("secret"), false);
+  await assert.rejects(browserOperation({}, { command: "login", sessionId: "fixture-login" }, signal), /Sign in in the Chrome window/);
+  assert.equal(await page.evaluate(() => window.signedIn ?? false), false);
+  await page.setContent('<form><label>Password<input type="password"></label><label>Repeat password<input type="password"></label><button>Create account</button></form>');
+  const signUp = await browserOperation({}, { command: "observe", sessionId: "fixture-login" }, signal);
+  assert.equal(signUp.login.autofilled, false);
+  assert.deepEqual(signUp.fields, []);
+  await assert.rejects(browserOperation({}, { command: "login", sessionId: "fixture-login" }, signal), /Sign in in the Chrome window/);
+  await browserOperation({}, { command: "close", sessionId: "fixture-login" }, signal);
 });

@@ -7,6 +7,7 @@ import { ApplicationStatus, StartupStatus } from "@/generated/prisma/enums";
 import type { ProfileData } from "@/lib/profile";
 import { prisma } from "@/lib/prisma";
 import { loadProfile } from "@/lib/profile-data";
+import { loadSettings } from "@/lib/settings-data";
 
 import { lookUpSite, rankEmails } from "./emails";
 import { matchStartup, MATCH_VERSION, whereText } from "./match";
@@ -23,7 +24,6 @@ import { startupEmailSchema, startupLinkSchema, STARTUP_SOURCES, type FoundStart
 /** Startups nobody did anything with are removed once no refresh found them for this long. */
 const STALE_DAYS = 45;
 /** People's own addresses, looked up on request, are dropped after this long unless the user wrote to the startup. */
-const PEOPLE_DAYS = 14;
 const DAY_MS = 86_400_000;
 
 const strings = (value: Prisma.JsonValue | null): string[] => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : []);
@@ -245,13 +245,15 @@ export async function removeStartup(id: string): Promise<boolean> {
 /**
  * The daily tidy-up: removes startups nobody saved or contacted once no
  * refresh found them for STALE_DAYS, and drops people's addresses looked
- * up over PEOPLE_DAYS ago from startups nobody wrote to.
+ * up longer ago than Settings → Your data keeps them, from startups nobody wrote to.
  */
 export async function sweepStartups(now = new Date()): Promise<{ removed: number; addressesDropped: number }> {
   const { count: removed } = await prisma.startup.deleteMany({
     where: { status: { in: [StartupStatus.NEW, StartupStatus.DISMISSED] }, applicationId: null, seenAt: { lt: new Date(now.getTime() - STALE_DAYS * DAY_MS) } },
   });
-  const cutoff = now.getTime() - PEOPLE_DAYS * DAY_MS;
+  // People's own addresses go after the days chosen in Settings → Your data; 0 keeps them.
+  const { startupPeopleRetentionDays: peopleDays } = await loadSettings();
+  const cutoff = peopleDays ? now.getTime() - peopleDays * DAY_MS : -Infinity;
   let addressesDropped = 0;
   for (const row of await prisma.startup.findMany({ where: { applicationId: null, peopleCheckedAt: { not: null } }, select: { id: true, emails: true } })) {
     const emails = emailsOf(row.emails);

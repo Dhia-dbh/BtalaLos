@@ -1,6 +1,6 @@
 # Module: Google — Gmail and Calendar (`src/lib/google`)
 
-Last analyzed: 2026-11-21, commit 5b5658e (plus uncommitted working-tree changes)
+Last analyzed: 2026-11-21, commit bc783f4 (plus portal-tracking changes)
 
 Inherited from Dossier. Optional; configured in Settings → Google or `DOSSIER_GOOGLE_CLIENT_ID/SECRET`.
 

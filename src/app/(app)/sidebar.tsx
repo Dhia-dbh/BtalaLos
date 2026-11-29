@@ -1,4 +1,4 @@
-import { LogOut, Plus } from "lucide-react";
+import { ClipboardCheck, LogOut, Plus } from "lucide-react";
 import Link from "next/link";
 
 import { BrandMark } from "@/components/brand-mark";
@@ -64,6 +64,14 @@ export function Sidebar({
           <Plus size={16} aria-hidden="true" className="shrink-0" />
           {/* Hidden while collapsed, but still the link's name. */}
           <span className="group-data-collapsed/sidebar:sr-only">New application</span>
+        </Link>
+        <Link
+          href="/track"
+          title="Track application"
+          className="mb-2 flex min-h-[34px] items-center gap-1.5 rounded-control border border-line px-3 text-sm font-semibold text-ink hover:bg-hover motion-safe:transition-colors group-data-collapsed/sidebar:justify-center group-data-collapsed/sidebar:px-1.5"
+        >
+          <ClipboardCheck size={16} aria-hidden="true" className="shrink-0" />
+          <span className="group-data-collapsed/sidebar:sr-only">Track application</span>
         </Link>
 
         <NavLinks counts={counts} />

@@ -5,6 +5,7 @@ import { loadProject } from "@/lib/preparation/data";
 import { projectSchema } from "@/lib/preparation/types";
 import { prisma } from "@/lib/prisma";
 import { safeLink, postingText } from "@/lib/job-search/search";
+import { foundFromPosting } from "@/lib/postings";
 import { getStartup, startupPostingText } from "@/lib/startups/store";
 export const metadata = { title: "New LaTeX application" };
 export default async function NewLatexPage({
@@ -35,7 +36,7 @@ export default async function NewLatexPage({
         configured={projectSchema.safeParse(project).success}
         initialPosting={
           source
-            ? postingText(source)
+            ? postingText(foundFromPosting(source))
             : startupSource
               ? startupPostingText(startupSource)
               : ""

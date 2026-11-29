@@ -6,6 +6,7 @@ import { askSource } from "@/lib/job-search/find";
 import {
   EMPTY_QUERY,
   foundPostingSchema,
+  isSearchSource,
   postingKey,
   linkKey,
   searchQuerySchema,
@@ -80,7 +81,8 @@ export async function loadSearch(id?: string, { timeZone, now = new Date() }: { 
 export async function showMoreFor(id: string): Promise<{ ok: true; postings: ShownPosting[]; next: string | null; coverage?: import("@/lib/job-search/search").SearchCoverage } | SearchProblem> {
   const search = await prisma.postingSearch.findUnique({ where: { id } });
   if (!search) return { ok: false, problem: "changed", message: "That search is no longer kept. Search again." };
-  if (!search.next) return { ok: true, postings: [], next: null };
+  // A search by the research agent has no next page: it's run again instead.
+  if (!search.next || !isSearchSource(search.source)) return { ok: true, postings: [], next: null };
   const answer = await askSource(queryOf(search.query), { source: search.source, next: search.next });
   if (!answer.ok) return answer;
   const kept = postingsOf(search.postings);

@@ -1,11 +1,11 @@
-import type { JobSource, JSearchHost } from "./search";
+import type { JobSource, JSearchHost, SearchSource } from "./search";
 
 /** What Settings → Job search may know about a source's key: never the key itself. "env" means it comes from the environment. */
 export type JobKeyState = "none" | "set" | "unreadable" | "env";
 
 /** What the Job search section starts from (E14-4). */
 export type JobSearchSettingsView = {
-  source: JobSource | "OFF";
+  source: SearchSource | "OFF";
   jsearch: { host: JSearchHost; keyState: JobKeyState };
   adzuna: { appId: string; keyState: JobKeyState };
   freehire: { keyState: JobKeyState };
@@ -42,6 +42,8 @@ export type SourceInfo = {
   attributionLink: { home: string; local: RegExp } | null;
   /** The countries it lists jobs in (ISO codes); null for every country. */
   countries: readonly string[] | null;
+  /** Whether a search must name a country; false for sources that can be browsed whole. */
+  needsCountry: boolean;
 };
 
 export const SOURCE_INFO: Record<JobSource, SourceInfo> = {
@@ -54,6 +56,7 @@ export const SOURCE_INFO: Record<JobSource, SourceInfo> = {
     attribution: null,
     attributionLink: null,
     countries: null,
+    needsCountry: true,
   },
   ADZUNA: {
     name: "Adzuna",
@@ -65,6 +68,7 @@ export const SOURCE_INFO: Record<JobSource, SourceInfo> = {
     // Its terms: "Adzuna" on each displayed advert, at least 116 × 23 px, linked to adzuna.co.uk or the local site.
     attributionLink: { home: "https://www.adzuna.co.uk", local: /^www\.adzuna\.(?:[a-z]{2,3}|co\.[a-z]{2}|com\.[a-z]{2})$/ },
     countries: ["at", "au", "be", "br", "ca", "ch", "de", "es", "fr", "gb", "in", "it", "mx", "nl", "nz", "pl", "sg", "us", "za"],
+    needsCountry: true,
   },
   FREEHIRE: {
     name: "Freehire",
@@ -75,6 +79,7 @@ export const SOURCE_INFO: Record<JobSource, SourceInfo> = {
     attribution: null,
     attributionLink: null,
     countries: null,
+    needsCountry: false,
   },
   ARBEITSAGENTUR: {
     name: "Bundesagentur für Arbeit",
@@ -85,6 +90,84 @@ export const SOURCE_INFO: Record<JobSource, SourceInfo> = {
     attribution: "Source: Bundesagentur für Arbeit",
     attributionLink: null,
     countries: ["de"],
+    needsCountry: true,
+  },
+  ARBEITNOW: {
+    name: "Arbeitnow",
+    description: "Jobs in Germany and remote jobs, with full postings. Searched on Btalalos's side: up to 500 newest postings.",
+    tag: "Germany and remote · free, no key",
+    keyUrl: null,
+    quotaPeriod: null,
+    attribution: "Jobs from Arbeitnow",
+    attributionLink: { home: "https://www.arbeitnow.com", local: /^www\.arbeitnow\.com$/ },
+    countries: null,
+    needsCountry: false,
+  },
+  REMOTIVE: {
+    name: "Remotive",
+    description: "Remote jobs, searched by keyword, with full postings. Jobs appear a day after they're posted.",
+    tag: "Remote · free, no key",
+    keyUrl: null,
+    quotaPeriod: null,
+    attribution: "Jobs from Remotive",
+    attributionLink: { home: "https://remotive.com", local: /^remotive\.com$/ },
+    countries: null,
+    needsCountry: false,
+  },
+  JOBICY: {
+    name: "Jobicy",
+    description: "Remote jobs by tag, up to 100 newest, with full postings.",
+    tag: "Remote · free, no key",
+    keyUrl: null,
+    quotaPeriod: null,
+    attribution: "Jobs from Jobicy",
+    attributionLink: { home: "https://jobicy.com", local: /^jobicy\.com$/ },
+    countries: null,
+    needsCountry: false,
+  },
+  REMOTEOK: {
+    name: "Remote OK",
+    description: "Remote OK's whole list of remote jobs, searched on Btalalos's side.",
+    tag: "Remote · free, no key",
+    keyUrl: null,
+    quotaPeriod: null,
+    attribution: "Jobs from Remote OK",
+    attributionLink: { home: "https://remoteok.com", local: /^remoteok\.com$/ },
+    countries: null,
+    needsCountry: false,
+  },
+  WEWORKREMOTELY: {
+    name: "We Work Remotely",
+    description: "We Work Remotely's feed of remote jobs, searched on Btalalos's side.",
+    tag: "Remote · free, no key",
+    keyUrl: null,
+    quotaPeriod: null,
+    attribution: "Jobs from We Work Remotely",
+    attributionLink: { home: "https://weworkremotely.com", local: /^weworkremotely\.com$/ },
+    countries: null,
+    needsCountry: false,
+  },
+  COMPANY_BOARDS: {
+    name: "Company boards",
+    description: "The open jobs of companies you follow, from their Greenhouse, Lever, Ashby, Recruitee or Workable boards, with the employer's own publish date.",
+    tag: "Your watchlist · free, no key",
+    keyUrl: null,
+    quotaPeriod: null,
+    attribution: null,
+    attributionLink: null,
+    countries: null,
+    needsCountry: false,
+  },
+  AGENT: {
+    name: "Research agent",
+    description: "Postings the research agent found on job boards, each checked on its own page.",
+    tag: "Your host CLI · no key",
+    keyUrl: null,
+    quotaPeriod: null,
+    attribution: null,
+    attributionLink: null,
+    countries: null,
+    needsCountry: false,
   },
 };
 

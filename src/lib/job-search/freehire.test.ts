@@ -44,7 +44,7 @@ describe("Freehire", () => {
     expect(requests[0].headers.get("authorization")).toBe("Bearer fh_key");
     expect(result).toEqual({ next: "offset:50", total: 121, postings: [{
       source: "FREEHIRE", externalId: job.public_slug, title: "Engineer & Researcher", company: "Acme", place: "Berlin",
-      description: "Full description", url: job.url, via: "greenhouse", remote: true, salary: "EUR 60,000–80,000 per year",
+      description: "Full description", url: job.url, via: "greenhouse", workMode: "REMOTE", employmentType: null, deadline: null, salary: "EUR 60,000–80,000 per year",
       postedAt: "2026-11-01T00:00:00.000Z", complete: true,
     }] });
     expect(await postingDetails("FREEHIRE", { key: "fh_key" }, result.postings[0])).toBe("Full description");

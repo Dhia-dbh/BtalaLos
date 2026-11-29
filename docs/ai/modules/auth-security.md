@@ -1,6 +1,6 @@
 # Module: auth, request security, secrets
 
-Last analyzed: 2026-11-21, commit 5b5658e (plus uncommitted working-tree changes)
+Last analyzed: 2026-11-21, commit bc783f4 (plus portal-tracking changes)
 
 Single user, no accounts. Details also in `DEVELOPMENT.md` (Sign-in) and `SECURITY.md`.
 

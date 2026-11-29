@@ -44,6 +44,7 @@ services:
       DOSSIER_AI_KEY: ${DOSSIER_AI_KEY:-}
       DOSSIER_WORKER_URL: ${DOSSIER_WORKER_URL:-}
       DOSSIER_WORKER_TOKEN: ${DOSSIER_WORKER_TOKEN:-}
+      DOSSIER_TRACKER_TOKEN: ${DOSSIER_TRACKER_TOKEN:-}
       DOSSIER_AI_TIMEOUT_SECONDS: ${DOSSIER_AI_TIMEOUT_SECONDS:-}
       # The daily usage ping: unset, Btalalos asks after sign-in; on or off answers in advance (see Privacy in the wiki).
       DOSSIER_TELEMETRY: ${DOSSIER_TELEMETRY:-}

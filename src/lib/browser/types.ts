@@ -28,6 +28,8 @@ export const observationSchema = z.object({
   fields: z.array(fieldSchema),
   controls: z.array(z.object({ id: z.string(), label: z.string(), final: z.boolean(), fingerprint: z.string().optional() })),
   links: z.array(z.object({ label: z.string(), url: z.string() })),
+  // A visible password field. Its form's fields are left out; autofilled = Chrome filled a saved login.
+  login: z.object({ autofilled: z.boolean(), controlIds: z.array(z.string()) }).optional(),
   diagnostics: z.object({ frameCount: z.number(), shadowRootCount: z.number() }).optional(),
 });
 export type Observation = z.infer<typeof observationSchema>;
@@ -56,6 +58,8 @@ export type RunSnapshot = {
   fields: FieldRecord[]; observation?: Observation; finalControlId?: string;
   sessionId: string; hops: string[];
   identityVerified?: boolean;
+  /** Sign-ins with Chrome's autofilled login in a row; the run pauses after two. */
+  loginAttempts?: number;
   mail?: { to: string; subject: string; body: string; threadUrl?: string; emailId?: string; from: string; transport?: "api" | "browser" };
 };
 export const RUN_TERMINAL = ["SUBMITTED", "CANCELLED", "FAILED", "UNCERTAIN"];

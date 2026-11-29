@@ -1,7 +1,7 @@
 import { exportOptions, previewExports, writeExports, revealExports } from "@/lib/preparation/exports";
 import { exportSelectionSchema, exportWriteSchema } from "@/lib/preparation/export-types";
 import { emailDraftModeSchema } from "@/lib/email-drafting";
-import { loadSettings } from "@/lib/settings-data";
+import { loadSettings, saveSettings } from "@/lib/settings-data";
 import { applicationTypeSchema, formAnswersSchema, answerRewriteSchema, answerRewritePrompt } from "@/lib/application-type";
 import { assessRequirements } from "@/lib/preparation/requirements";
 import { randomUUID } from "node:crypto";
@@ -13,7 +13,16 @@ import { route } from "@/lib/route";
 import { ActionError } from "@/lib/action";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { startJob, cancelJob } from "@/lib/jobs/runner";
+import { startJob, cancelJob, findUnfinishedJobs } from "@/lib/jobs/runner";
+import { addDocumentsJob, documentsJobKey } from "@/lib/jobs/add-documents";
+import { answerLibrarySchema, submissionSchema } from "@/lib/application-tracking";
+import { isAiConfigured } from "@/lib/ai/config";
+import { loadTaskOptions } from "@/lib/ai/task-options";
+import { draftAnswers } from "@/lib/ai/tasks";
+import { extractedSchema } from "@/lib/application-data";
+import { readJson } from "@/lib/application-documents";
+import { loadProfile } from "@/lib/profile-data";
+import type { AIProvider } from "@/lib/ai";
 import {
   prepareApplicationJob,
   queuePreparation,
@@ -36,6 +45,24 @@ import { emailUnits } from "@/lib/application-email";
 import { getAiProvider } from "@/lib/ai";
 
 const applicationIdSchema = z.object({ applicationId: z.string().min(1) });
+async function configuredProvider() {
+  if (!(await isAiConfigured())) throw new ActionError("Choose an AI provider in Settings → AI provider first.");
+  return getAiProvider();
+}
+/** The LaTeX project's CLI as a provider for JSON tasks, through the worker's generate operation. */
+function cliProvider(project: Awaited<ReturnType<typeof loadProject>>): AIProvider {
+  return {
+    kind: "OPENAI",
+    model: project.model,
+    complete: async (request: { system: string; messages: { content: string }[]; schema?: z.ZodType }) => {
+      const prompt = [request.system, ...request.messages.map((message) => message.content)].join("\n\n");
+      const result = await workerOperation(`answers-${randomUUID()}`, { kind: "generate", provider: project.provider, model: project.model, effort: project.effort, schema: z.toJSONSchema(request.schema!), prompt });
+      return request.schema!.parse(result);
+    },
+    listModels: async () => [],
+    test: async () => { throw new ActionError("Test the CLI in Settings → LaTeX project."); },
+  } as AIProvider;
+}
 const errorResponse = (error: unknown) =>
   NextResponse.json(
     {
@@ -70,6 +97,8 @@ export const GET = route<RouteContext<"/api/preparation/[action]">>(
           documentMode: true,
           applicationType: true,
           formAnswers: true,
+          submission: true,
+          _count: { select: { documents: { where: { kind: { not: "EMAIL" } } } } },
           emailDraftMode: true,
           packageProfileId: true,
           location: true, mode: true, salary: true, language: true, postingUrl: true, sentAt: true, createdAt: true,
@@ -113,7 +142,8 @@ export const GET = route<RouteContext<"/api/preparation/[action]">>(
       return NextResponse.json({
         ...application,
         profiles,
-        globalEmailDraftMode: (await loadSettings()).emailDraftMode,
+        ...(await loadSettings().then(({ emailDraftMode, answerLibrary }) => ({ globalEmailDraftMode: emailDraftMode, answerLibrary }))),
+        writingDocuments: (await findUnfinishedJobs(documentsJobKey(id))).at(-1)?.id ?? null,
         cli: {
           provider: currentProject?.provider ?? project.provider,
           model: currentProject?.model ?? project.model,
@@ -459,6 +489,8 @@ export const POST = route<RouteContext<"/api/preparation/[action]">>(
         const run = await prisma.preparationRun.findUniqueOrThrow({
           where: { id: runId },
         });
+        if (run.kind === "followup-letter")
+          throw new ActionError("Write the follow-up letter again from Company contacts.");
         if ((run.snapshot as { restored?: boolean }).restored)
           throw new ActionError(
             "Start a fresh preparation after restoring an archive; imported history cannot resume host operations.",
@@ -546,7 +578,6 @@ export const POST = route<RouteContext<"/api/preparation/[action]">>(
       } else if (action === "form-answers" || action === "rewrite-answer") {
         const { applicationId } = applicationIdSchema.parse(input);
         const application = await prisma.application.findUniqueOrThrow({ where: { id: applicationId } });
-        if (application.applicationType !== "JOB") throw new ActionError("Form answers are available for job applications.");
         if (action === "form-answers") {
           const { answers } = z.object({ answers: formAnswersSchema }).parse(input);
           await prisma.application.update({ where: { id: applicationId }, data: { formAnswers: answers } });
@@ -560,6 +591,39 @@ export const POST = route<RouteContext<"/api/preparation/[action]">>(
           }
           return NextResponse.json(await (await getAiProvider()).complete({ system: "Edit an application form answer without adding facts.", messages: [{ role: "user", content: prompt }], schema }));
         }
+      } else if (action === "draft-answers") {
+        const { applicationId, questions } = z.object({ applicationId: z.string().min(1), questions: z.array(z.object({ id: z.string().min(1), question: z.string().trim().min(1).max(4000) })).min(1).max(100) }).parse(input);
+        const application = await prisma.application.findUniqueOrThrow({ where: { id: applicationId }, include: { facts: { select: { text: true } } } });
+        const provider = application.documentMode === "LATEX" ? cliProvider(await loadProject()) : await configuredProvider();
+        const [profile, settings, options] = await Promise.all([loadProfile(), loadSettings(), loadTaskOptions(applicationTypeSchema.catch("JOB").parse(application.applicationType))]);
+        const drafted = await draftAnswers(provider, {
+          profile,
+          extracted: readJson(extractedSchema, application.extracted),
+          posting: application.postingText,
+          facts: application.facts.map((fact) => fact.text),
+          library: settings.answerLibrary,
+          questions,
+        }, options);
+        return NextResponse.json({ answers: drafted.data });
+      } else if (action === "save-to-library") {
+        const { question, answer } = z.object({ question: z.string().trim().min(1).max(4000), answer: z.string().trim().min(1).max(20000) }).parse(input);
+        const { answerLibrary } = await loadSettings();
+        const same = (entry: { question: string }) => entry.question.trim().toLowerCase() === question.toLowerCase();
+        const library = answerLibrary.some(same)
+          ? answerLibrary.map((entry) => (same(entry) ? { ...entry, answer } : entry))
+          : [...answerLibrary, { id: randomUUID(), question, answer }];
+        await saveSettings({ answerLibrary: answerLibrarySchema.parse(library) });
+      } else if (action === "submission") {
+        const { applicationId, submission } = z.object({ applicationId: z.string().min(1), submission: submissionSchema }).parse(input);
+        await prisma.application.update({ where: { id: applicationId }, data: { submission } });
+      } else if (action === "write-documents") {
+        const { applicationId } = applicationIdSchema.parse(input);
+        const application = await prisma.application.findUniqueOrThrow({ where: { id: applicationId }, select: { documentMode: true, postingText: true } });
+        if (application.documentMode !== "NATIVE") throw new ActionError("LaTeX applications write documents through preparation.");
+        if (!application.postingText.trim()) throw new ActionError("Add the posting's text in Overview before writing documents.");
+        await configuredProvider();
+        const [unfinished] = await findUnfinishedJobs(documentsJobKey(applicationId));
+        return NextResponse.json({ jobId: unfinished?.id ?? (await startJob(addDocumentsJob, { applicationId }, { key: documentsJobKey(applicationId), applicationId })) });
       } else if (action === "match") {
         const { applicationId } = applicationIdSchema.parse(input);
         if (await prisma.preparationRun.count({ where: { activeKey: applicationId } }))

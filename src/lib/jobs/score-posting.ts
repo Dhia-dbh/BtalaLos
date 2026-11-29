@@ -34,7 +34,7 @@ export const scorePostingJob = defineJob({
     const [provider, options, profile] = await Promise.all([getAiProvider(), loadTaskOptions(), loadProfile()]);
     const { data, promptVersion } = await scorePosting(
       provider,
-      { posting: postingText({ ...posting, description }), title: posting.title, company: posting.company, place: posting.place, remote: posting.remote, salary: posting.salary, profile },
+      { posting: postingText({ ...posting, description }), title: posting.title, company: posting.company, place: posting.place, workMode: posting.workMode, employmentType: posting.employmentType, salary: posting.salary, profile },
       { ...options, signal },
     );
     await saveScore(posting, data, promptVersion);

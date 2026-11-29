@@ -14,6 +14,7 @@ const nothingSaved = {
   adzunaKeyEnc: null,
   freehireKeyEnc: null,
   arbeitsagenturAcceptedAt: null,
+  companyBoards: [],
 };
 const ACCEPTED = "2026-10-23T09:00:00.000Z";
 const noEnv = {};
@@ -57,6 +58,7 @@ describe("resolveJobSearchConfig", () => {
       adzunaKeyEnc: encryptSecret(JOB_SOURCE_KEY, "adz-saved"),
       freehireKeyEnc: null,
       arbeitsagenturAcceptedAt: null,
+  companyBoards: [],
     };
     const config = resolveJobSearchConfig(saved, { DOSSIER_JOBS_SOURCE: "jsearch", DOSSIER_JSEARCH_KEY: "ak_env", DOSSIER_JSEARCH_HOST: "rapidapi" });
     expect(config).toMatchObject({

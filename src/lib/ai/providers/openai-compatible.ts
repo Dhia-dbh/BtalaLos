@@ -20,6 +20,9 @@ type Quirks = { noTemperature: boolean; maxCompletionTokens: boolean; noEffort: 
 // every model takes a reasoning effort.
 const quirks = new Map<string, Quirks>();
 
+// Host bridges (scripts/codex-bridge.mjs, scripts/claude-bridge.mjs) advertise each model's thinking levels.
+const BRIDGE_OWNERS = ["codex", "claude-code"];
+
 /**
  * The answer's text. Some servers, Mistral's among them, send a model that
  * thinks as a list of chunks: the text ones are the answer, the thinking
@@ -67,7 +70,7 @@ export class OpenAICompatibleProvider extends BaseProvider {
         return await this.send(call, known);
       } catch (error) {
         if (call.thinking !== undefined && error instanceof OpenAI.APIError && /reasoning_effort/i.test(error.message)) throw error;
-        if (error instanceof OpenAI.APIError && error.code === "codex_effort") throw error;
+        if (error instanceof OpenAI.APIError && (error.code === "codex_effort" || error.code === "claude_effort")) throw error;
         const message = error instanceof OpenAI.BadRequestError || error instanceof OpenAI.UnprocessableEntityError ? error.message : "";
         const jsonRefused = call.json !== undefined && /response_format|json_schema|json_object|structured/i.test(message);
         const adapted: Quirks = {
@@ -135,7 +138,7 @@ export class OpenAICompatibleProvider extends BaseProvider {
       const models: ModelOption[] = [];
       for await (const model of this.client.models.list({ signal: combined })) {
         const details = model as typeof model & { display_name?: string; reasoning_efforts?: unknown; default_reasoning_effort?: unknown };
-        const efforts = model.owned_by === "codex" && Array.isArray(details.reasoning_efforts)
+        const efforts = BRIDGE_OWNERS.includes(model.owned_by) && Array.isArray(details.reasoning_efforts)
           ? details.reasoning_efforts.filter((value): value is ThinkingEffort => THINKING_EFFORTS.includes(value)) : [];
         models.push({
           id: model.id,

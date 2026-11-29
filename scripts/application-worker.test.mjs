@@ -8,6 +8,7 @@ import {
   symlink,
   mkdir,
   readdir,
+  utimes,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -355,6 +356,21 @@ test("uses structured generation through both subscription CLI adapters", async 
   }
 });
 
+test("researches with web tools only, LinkedIn fetches refused and Claude's fetches through the egress proxy", async (t) => {
+  const { operation } = await fixture(t);
+  const ask = (provider, model) => operation({ kind: "research", provider, model, effort: "medium", schema: { type: "object" }, prompt: "RESEARCH FIXTURE" }, provider);
+  const claude = await ask("claude", "sonnet");
+  const tools = claude.args[claude.args.indexOf("--tools") + 1];
+  assert.equal(tools, "WebSearch,WebFetch");
+  assert.ok(claude.args.includes("WebFetch(domain:linkedin.com)") && claude.args.includes("WebFetch(domain:*.linkedin.com)"));
+  assert.equal(claude.args[claude.args.indexOf("--mcp-config") + 1], '{"mcpServers":{}}');
+  assert.match(claude.proxy, /^http:\/\/127\.0\.0\.1:\d+$/);
+  const codex = await ask("codex", "fixture");
+  assert.ok(codex.args.includes('web_search="live"'));
+  for (const feature of ["shell_tool", "unified_exec", "browser_use", "computer_use", "plugins"]) assert.ok(codex.args.includes(`features.${feature}=false`), feature);
+  await assert.rejects(operation({ kind: "research", provider: "claude", model: "sonnet", schema: { type: "object" }, prompt: "x".repeat(200_001) }, "claude"), /Invalid research request/);
+});
+
 test("authenticates HTTP operations and replays durable successful receipts after restart", async (t) => {
   const { config } = await fixture(t);
   let worker = await createWorker(config);
@@ -406,6 +422,35 @@ test("authenticates HTTP operations and replays durable successful receipts afte
     ).status,
     422,
   );
+});
+
+test("runs browser steps beside a long main operation and prunes day-old browser receipts", async (t) => {
+  const data = await mkdtemp(path.join(tmpdir(), "dossier-worker-lanes-"));
+  t.after(() => rm(data, { recursive: true, force: true }));
+  await mkdir(path.join(data, "receipts"));
+  const old = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+  for (const [name, kind] of [["old-browser", "browser"], ["old-main", "generate"]]) {
+    const file = path.join(data, "receipts", `${name}.json`);
+    await writeFile(file, JSON.stringify({ status: "DONE", hash: "h", kind, result: {} }));
+    await utimes(file, old, old);
+  }
+  let release;
+  const blocked = new Promise((resolve) => { release = resolve; });
+  const config = { token: "t".repeat(32), data };
+  const worker = await createWorker(config, { executeOperation: async (_config, input) => (input.kind === "generate" ? blocked : { done: input.kind }) });
+  t.after(() => worker.close());
+  assert.deepEqual((await readdir(path.join(data, "receipts"))).sort(), ["old-main.json"]);
+  await new Promise((resolve) => worker.server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${worker.server.address().port}`;
+  const headers = { authorization: `Bearer ${config.token}`, "content-type": "application/json" };
+  const post = (key, input) => fetch(`${base}/operations/${key}`, { method: "POST", headers, body: JSON.stringify(input) });
+  const status = async (key) => (await (await fetch(`${base}/operations/${key}`, { headers })).json()).status;
+  await post("long", { kind: "generate" });
+  await post("step", { kind: "browser", command: "status" });
+  for (let i = 0; i < 100 && (await status("step")) !== "DONE"; i++) await delay(10);
+  assert.equal(await status("step"), "DONE");
+  assert.equal(await status("long"), "RUNNING");
+  release({});
 });
 
 test("discovers nested TeX sources and uses the selected repository rather than the initial folder", async (t) => {
@@ -554,4 +599,44 @@ test("copies exact template dependencies into the application branch and records
   await assert.rejects(operation({ kind: "worktree", ...project, applicationId: "template-deps", commit: inspected.commit, contextFiles: { "cv.tex": "forbidden" } }), /cannot replace an editable/);
   const compared = await operation({ kind: "compare-template", before: "Original paragraph\n", after: "Tailored paragraph\n" });
   assert.match(compared.diff, /-Original paragraph\n\+Tailored paragraph/);
+});
+
+test("writes follow-up letters on their own branch from a base branch, one commit per version, in a worktree removed after each run", async (t) => {
+  const { config, repo, operation } = await fixture(t);
+  await command("git", ["-C", repo, "config", "user.name", "Fixture"]);
+  await command("git", ["-C", repo, "config", "user.email", "test@example.org"]);
+  await command("git", ["-C", repo, "checkout", "-q", "-b", "base/phd"]);
+  const base = tex.replace("CV", "PhD letter");
+  await writeFile(path.join(repo, "letter.tex"), base);
+  await command("git", ["-C", repo, "commit", "-qam", "PhD base"]);
+  await command("git", ["-C", repo, "checkout", "-q", "master"]);
+  const worktree = path.join(config.data, "worktrees", "app1-followup");
+  const run = { repository: repo, applicationId: "app1", followup: true };
+  let previous = base;
+  let parent = await command("git", ["-C", repo, "rev-parse", "base/phd"]);
+  for (const [index, content] of [tex.replace("CV", "Follow-up one"), tex.replace("CV", "Follow-up two")].entries()) {
+    const opened = await operation({ kind: "worktree", ...run, baseRef: "base/phd", letterPath: "letter.tex" });
+    assert.deepEqual(opened, { branch: "dossier-app1-followup", created: index === 0, commit: parent, files: { "letter.tex": previous } });
+    await operation({ kind: "apply", ...run, expected: { "letter.tex": digest(previous) }, files: [{ path: "letter.tex", content }] });
+    const compiled = await operation({ kind: "compile", ...run, entrypoint: "letter.tex", engine: "pdflatex", expected: { "letter.tex": digest(content) } });
+    assert.equal(compiled.pages, 1);
+    await assert.rejects(operation({ kind: "commit", ...run, message: "Update", expected: { "letter.tex": digest(content) } }), /Name the follow-up letter/);
+    const committed = await operation({ kind: "commit", ...run, message: `Follow-up letter v${index + 1}`, expected: { "letter.tex": digest(content) } });
+    assert.equal(await command("git", ["-C", repo, "log", "-1", "--format=%s %P", committed.commit]), `Follow-up letter v${index + 1} ${parent}`);
+    await operation({ kind: "remove-worktree", ...run });
+    await assert.rejects(readFile(path.join(worktree, "letter.tex")), /ENOENT/);
+    parent = committed.commit;
+    previous = content;
+  }
+  assert.equal(await command("git", ["-C", repo, "show", "master:letter.tex"], { trim: false }), tex);
+  assert.equal(await command("git", ["-C", repo, "show", "base/phd:letter.tex"], { trim: false }), base);
+  // A worktree left by a run that stopped is replaced, and its unfinished edit dropped.
+  await operation({ kind: "worktree", ...run, baseRef: "base/phd", letterPath: "letter.tex" });
+  await writeFile(path.join(worktree, "letter.tex"), "unfinished");
+  assert.equal((await operation({ kind: "worktree", ...run, baseRef: "base/phd", letterPath: "letter.tex" })).files["letter.tex"], previous);
+  await operation({ kind: "remove-worktree", ...run });
+  await assert.rejects(operation({ kind: "worktree", ...run, applicationId: "app2", baseRef: "--output=x", letterPath: "letter.tex" }), /Invalid base reference/);
+  await assert.rejects(operation({ kind: "worktree", ...run, applicationId: "app2", baseRef: "base/missing", letterPath: "letter.tex" }));
+  await assert.rejects(operation({ kind: "remove-worktree", repository: repo, applicationId: "app1" }), /Only a follow-up/);
+  await assert.rejects(operation({ kind: "apply", applicationId: "app1", expected: { "letter.tex": digest(previous) }, files: [{ path: "letter.tex", content: tex }] }), /ENOENT|relative path|No such file|not a git repository|cannot change to/i);
 });

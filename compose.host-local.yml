@@ -1,0 +1,11 @@
+# Docker Engine on Linux: run the dev app on the host network so it reaches the
+# host services that listen only on 127.0.0.1 (Codex bridge 8787, worker 8788,
+# Claude bridge 8790). Enable with COMPOSE_FILE=compose.yml:compose.host-local.yml
+# in .env. See docs/installation.md, "Connect containers to loopback host services".
+services:
+  app:
+    network_mode: host
+    ports: !reset []
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@127.0.0.1:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-dossier}
+      DOSSIER_WORKER_URL: http://127.0.0.1:8788

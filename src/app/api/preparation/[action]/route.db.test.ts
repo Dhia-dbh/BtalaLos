@@ -19,11 +19,14 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 vi.mock("@/lib/auth/session", () => ({ getSession: vi.fn() }));
+vi.mock("@/lib/ai/config", async (original) => ({ ...(await original<typeof import("@/lib/ai/config")>()), isAiConfigured: vi.fn(async () => true) }));
+vi.mock("@/lib/ai", async (original) => ({ ...(await original<typeof import("@/lib/ai")>()), getAiProvider: vi.fn(async () => ({})) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/jobs/runner", () => ({
   defineJob: <T>(value: T) => value,
   startJob: vi.fn(async () => "job1"),
   cancelJob: vi.fn(),
+  findUnfinishedJobs: vi.fn(async () => []),
 }));
 vi.mock("@/lib/preparation/worker", async (original) => ({
   ...(await original<typeof import("@/lib/preparation/worker")>()),
@@ -371,13 +374,13 @@ it("persists an explicit CLI assessment and rejects applications without extract
   expect((await request("match", { applicationId: empty.id })).status).toBe(422);
 });
 
-it("saves form answers per job application and keeps them through export/import", async () => {
+it("saves form answers for every application type and keeps them through export/import", async () => {
   const application = await db.application.create({ data: { applicationType: "JOB" } });
   const answers = [{ id: "q1", question: "Why us?", answer: "Relevant work." }];
   expect((await request("form-answers", { applicationId: application.id, answers })).status).toBe(200);
   expect((await db.application.findUniqueOrThrow({ where: { id: application.id } })).formAnswers).toEqual(answers);
   const phd = await db.application.create({ data: {} });
-  expect((await request("form-answers", { applicationId: phd.id, answers })).status).toBe(422);
+  expect((await request("form-answers", { applicationId: phd.id, answers })).status).toBe(200);
   const { buildExport } = await import("@/lib/data-export");
   const exported = await buildExport(db);
   expect(exported.applications.find((entry) => entry.id === application.id)).toMatchObject({ applicationType: "JOB", formAnswers: answers });
@@ -392,4 +395,38 @@ it("persists the selected application type before starting preparation", async (
   expect(response.status).toBe(200);
   const { id } = await response.json();
   expect((await db.application.findUniqueOrThrow({ where: { id } })).applicationType).toBe("JOB");
+});
+
+it("saves how an application was submitted and keeps it through export/import", async () => {
+  const application = await db.application.create({ data: { applicationType: "JOB" } });
+  const submission = { channel: "PORTAL", url: "https://jobs.example.com/apply", account: "me@example.com" };
+  expect((await request("submission", { applicationId: application.id, submission })).status).toBe(200);
+  expect((await request("submission", { applicationId: application.id, submission: { ...submission, url: "ftp://x" } })).status).toBe(422);
+  const { buildExport } = await import("@/lib/data-export");
+  const exported = await buildExport(db);
+  expect(exported.applications[0].submission).toEqual(submission);
+  const { importExport } = await import("@/lib/data-import");
+  await importExport(db, exported);
+  expect((await db.application.findUniqueOrThrow({ where: { id: application.id } })).submission).toEqual(submission);
+});
+
+it("saves standard answers, replacing one with the same question", async () => {
+  expect((await request("save-to-library", { question: "Notice period?", answer: "One month." })).status).toBe(200);
+  expect((await request("save-to-library", { question: " notice PERIOD? ", answer: "Three months." })).status).toBe(200);
+  expect((await request("save-to-library", { question: "Why us?", answer: "Your mission." })).status).toBe(200);
+  const { loadSettings } = await import("@/lib/settings-data");
+  expect((await loadSettings()).answerLibrary).toEqual([
+    { id: expect.any(String), question: "Notice period?", answer: "Three months." },
+    { id: expect.any(String), question: "Why us?", answer: "Your mission." },
+  ]);
+});
+
+it("writes documents for a tracked native application only when it has a posting", async () => {
+  const empty = await db.application.create({ data: { documentMode: "NATIVE" } });
+  expect(await (await request("write-documents", { applicationId: empty.id })).json()).toEqual({ error: "Add the posting's text in Overview before writing documents." });
+  const latex = await db.application.create({ data: { documentMode: "LATEX", postingText: "Posting" } });
+  expect((await request("write-documents", { applicationId: latex.id })).status).toBe(422);
+  const tracked = await db.application.create({ data: { documentMode: "NATIVE", postingText: "Posting" } });
+  const response = await request("write-documents", { applicationId: tracked.id });
+  expect(await response.json()).toEqual({ jobId: "job1" });
 });

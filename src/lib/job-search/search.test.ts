@@ -16,8 +16,10 @@ import {
   safeLink,
   searchHref,
   searchQuerySchema,
+  upgradeFoundPosting,
   viewFromParams,
   viewHref,
+  type FoundPosting,
 } from "./search";
 
 describe("search in the URL", () => {
@@ -60,13 +62,13 @@ describe("search in the URL", () => {
 });
 
 describe("postings", () => {
-  const posting = {
-    source: "JSEARCH" as const,
+  const posting: FoundPosting = {
+    source: "JSEARCH",
     externalId: "abc",
     title: "UX Researcher",
     company: "Northwind Studio",
     place: "Berlin",
-    remote: true,
+    workMode: "REMOTE", employmentType: null, deadline: null,
     salary: "EUR 60,000 a year",
     postedAt: null,
     url: "https://jobs.example/1",
@@ -77,7 +79,8 @@ describe("postings", () => {
 
   it("lays a posting out as New application gets it", () => {
     expect(postingText(posting)).toBe("Northwind Studio: UX Researcher\n\nBerlin · Remote · EUR 60,000 a year\n\nWe're looking for a researcher.");
-    expect(postingText({ ...posting, company: "", place: "", remote: false, salary: "" })).toBe("UX Researcher\n\nWe're looking for a researcher.");
+    expect(postingText({ ...posting, workMode: "HYBRID", employmentType: "FULL_TIME", deadline: "2026-12-15" })).toBe("Northwind Studio: UX Researcher\n\nBerlin · Hybrid · Full-time · EUR 60,000 a year · Apply by 15 Dec\n\nWe're looking for a researcher.");
+    expect(postingText({ ...posting, company: "", place: "", workMode: null, employmentType: null, deadline: null, salary: "" })).toBe("UX Researcher\n\nWe're looking for a researcher.");
   });
 
   it("keys postings by source and id", () => {
@@ -201,5 +204,14 @@ describe("cache", () => {
     expect(cached("k0", 1)).toBeUndefined();
     expect(cached("k1", 1)).toBe(1);
     expect(cached("k200", 1)).toBe(200);
+  });
+});
+
+describe("upgradeFoundPosting", () => {
+  it("turns an old posting's remote flag into a work mode, and leaves new postings alone", () => {
+    expect(upgradeFoundPosting({ title: "A", remote: true })).toEqual({ title: "A", workMode: "REMOTE", employmentType: null, deadline: null });
+    expect(upgradeFoundPosting({ title: "A", remote: false })).toEqual({ title: "A", workMode: null, employmentType: null, deadline: null });
+    const current = { title: "A", workMode: "HYBRID", employmentType: null, deadline: null };
+    expect(upgradeFoundPosting(current)).toBe(current);
   });
 });

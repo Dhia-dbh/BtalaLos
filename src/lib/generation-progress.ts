@@ -16,7 +16,7 @@ export function stageGroup(name: string): string {
   return name;
 }
 export function progressSegments(mode: string, kind: string, status: string, steps: Step[]): Segment[] {
-  const labels = kind === "email" ? ["Draft email"] : kind === "bundle" ? ["Merge PDFs", "Export files"] : mode === "LATEX"
+  const labels = kind === "email" ? ["Draft email"] : kind === "bundle" ? ["Merge PDFs", "Export files"] : kind === "followup-letter" ? ["Create workspace", "Tailor documents", "Render PDFs", "Validate PDFs"] : mode === "LATEX"
     ? ["Read context", "Analyze posting", "Create workspace", "Tailor documents", "Render PDFs", "Validate PDFs", "Merge PDFs", "Export files", "Draft email"]
     : ["Render PDFs", "Merge PDFs", "Export files", "Draft email"];
   return labels.map((label) => {

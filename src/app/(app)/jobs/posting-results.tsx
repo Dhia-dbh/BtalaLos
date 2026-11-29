@@ -12,10 +12,10 @@ import { openPendingTab, sendPendingTab } from "@/lib/claude-tab";
 import { cn } from "@/lib/cn";
 import { fitBand, type PostingFit } from "@/lib/fit";
 import type { JobView } from "@/lib/jobs/runner";
-import { postedAgo, postingKey, type FoundPosting, type PostingState, type ShownPosting, type StoredSearch } from "@/lib/job-search/search";
+import { EMPLOYMENT_LABELS, postedAgo, postingFacts, postingKey, WORK_MODE_LABELS, type FoundPosting, type PostingState, type ShownPosting, type StoredSearch } from "@/lib/job-search/search";
 import { arbeitsagenturPage, SOURCE_INFO } from "@/lib/job-search/sources";
 
-import { dismissFoundPosting, loadFullText, restorePosting, savePostingForLater, showMorePostings, startScoringPosting, unsavePosting } from "./actions";
+import { dismissFoundPosting, loadFullText, openPostingsInChrome, restorePosting, savePostingForLater, scorePostings, showMorePostings, startScoringPosting, unsavePosting } from "./actions";
 import { useStartApplication } from "./use-start-application";
 
 /** Narrow windows show the posting above the list. */
@@ -38,6 +38,9 @@ export type PostingResultsProps = {
 );
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+/** Tabs opened at once in Chrome, and postings scored at once. */
+const MAX_TABS = 10;
+const MAX_SCORES = 30;
 
 /**
  * Postings in a list, and the selected one's whole text beside it, or above
@@ -62,6 +65,31 @@ export function PostingResults(props: PostingResultsProps) {
   const { starting, start } = useStartApplication();
   // Postings being scored (#208), with the step under way, by postingKey.
   const [scoring, setScoring] = useState<Record<string, { jobId: string; step: string | null }>>({});
+  // Postings ticked for the selection bar, by postingKey; the anchor of a shift-click range.
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const anchor = useRef<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  const picked = visible.filter((posting) => chosen.has(postingKey(posting)));
+
+  const toggle = (key: string, range: boolean) => {
+    const keys = visible.map(postingKey);
+    const from = anchor.current ? keys.indexOf(anchor.current) : -1;
+    const to = keys.indexOf(key);
+    setChosen((current) => {
+      const next = new Set(current);
+      const on = !current.has(key);
+      for (const entry of range && from >= 0 ? keys.slice(Math.min(from, to), Math.max(from, to) + 1) : [key]) {
+        if (on) next.add(entry);
+        else next.delete(entry);
+      }
+      return next;
+    });
+    anchor.current = key;
+  };
+  const clear = () => {
+    setChosen(new Set());
+    anchor.current = null;
+  };
 
   const updateState = (key: string, change: Partial<PostingState>) =>
     setPostings((list) => list.map((posting) => (postingKey(posting) === key ? { ...posting, state: { ...posting.state, ...change } } : posting)));
@@ -145,6 +173,52 @@ export function PostingResults(props: PostingResultsProps) {
     setScoring((current) => (current[key] ? { ...current, [key]: { ...current[key], step: job.step } } : current));
   };
 
+  const openInChrome = async (list: ShownPosting[]) => {
+    if (opening) return;
+    if (list.length > MAX_TABS) return void toast(`Open at most ${MAX_TABS} postings at a time.`);
+    setOpening(true);
+    const result = toastResult(await openPostingsInChrome({ postings: list.map(withoutState) }));
+    setOpening(false);
+    if (!result.ok) return;
+    for (const posting of list) updateState(postingKey(posting), { opened: true, postingId: result.data.postingIds[postingKey(posting)] ?? posting.state.postingId });
+    clear();
+  };
+
+  const scoreAll = async (list: ShownPosting[]) => {
+    const todo = list.filter((posting) => !scoring[postingKey(posting)]);
+    if (todo.length === 0) return;
+    if (todo.length > MAX_SCORES) return void toast(`Score at most ${MAX_SCORES} postings at a time.`);
+    const result = toastResult(await scorePostings({ postings: todo.map(withoutState) }));
+    if (!result.ok) return;
+    setScoring((current) => ({ ...current, ...Object.fromEntries(Object.entries(result.data.jobIds).map(([key, jobId]) => [key, { jobId, step: null }])) }));
+    clear();
+  };
+
+  const saveAll = async (list: ShownPosting[]) => {
+    const todo = list.filter((posting) => !posting.state.saved);
+    for (const posting of todo) {
+      const result = await savePostingForLater({ posting: withoutState(posting) });
+      if (!result.ok) return void toast(result.error);
+      updateState(postingKey(posting), { saved: true, dismissed: false, postingId: result.data.postingId });
+    }
+    toast(todo.length === 1 ? "Saved for later." : `Saved ${todo.length} postings for later.`);
+    clear();
+  };
+
+  const dismissAll = async (list: ShownPosting[]) => {
+    const done: { posting: ShownPosting; wasSaved: boolean }[] = [];
+    for (const posting of list) {
+      const result = await dismissFoundPosting({ posting: withoutState(posting) });
+      if (!result.ok) return void toast(result.error);
+      done.push({ posting, wasSaved: result.data.wasSaved });
+      updateState(postingKey(posting), { dismissed: true, saved: false });
+    }
+    clear();
+    toast(done.length === 1 ? "Dismissed. It won't show in your searches." : `Dismissed ${done.length} postings. They won't show in your searches.`, {
+      action: { label: "Undo", onClick: () => void Promise.all(done.map(({ posting, wasSaved }) => restore(posting, wasSaved))) },
+    });
+  };
+
   const showMore = async () => {
     if (props.mode !== "search" || !next || loadingMore) return;
     setLoadingMore(true);
@@ -215,6 +289,21 @@ export function PostingResults(props: PostingResultsProps) {
             onSelect={select}
             scoring={scoring}
             onScore={(posting) => void score(posting)}
+            chosen={chosen}
+            onToggle={toggle}
+            onClear={clear}
+          />
+        )}
+
+        {picked.length > 0 && (
+          <SelectionBar
+            count={picked.length}
+            opening={opening}
+            onOpen={() => void openInChrome(picked)}
+            onScore={() => void scoreAll(picked)}
+            onSave={mode === "dismissed" ? undefined : () => void saveAll(picked)}
+            onDismiss={mode === "dismissed" ? undefined : () => void dismissAll(picked)}
+            onClear={clear}
           />
         )}
 
@@ -237,9 +326,16 @@ export function PostingResults(props: PostingResultsProps) {
           onRestore={() => void restore(selected, false)}
           scoring={scoring[postingKey(selected)] ?? null}
           onScore={() => void score(selected)}
+          opening={opening}
+          onOpen={() => void openInChrome([selected])}
         >
           {!selected.state.dismissed && (
             <StartButton starting={starting === postingKey(selected)} onClick={() => void start(withoutState(selected), postingKey(selected))} />
+          )}
+          {!selected.state.dismissed && !selected.state.applicationId && (
+            <Button size="sm" variant="secondary" aria-disabled={starting !== null || undefined} onClick={starting ? undefined : () => void start(withoutState(selected), postingKey(selected), "track")}>
+              Track →
+            </Button>
           )}
         </PostingDetail>
       )}
@@ -286,6 +382,9 @@ function PostingList({
   onSelect,
   scoring,
   onScore,
+  chosen,
+  onToggle,
+  onClear,
 }: {
   postings: ShownPosting[];
   selectedKey: string | null;
@@ -294,12 +393,26 @@ function PostingList({
   /** Postings being scored, by postingKey. */
   scoring: Record<string, unknown>;
   onScore: (posting: ShownPosting) => void;
+  /** Postings ticked for the selection bar, by postingKey. */
+  chosen: ReadonlySet<string>;
+  onToggle: (key: string, range: boolean) => void;
+  onClear: () => void;
 }) {
-  // Up and down move through the list, as in a mail inbox.
+  // Up and down move through the list, as in a mail inbox; x ticks the posting, Escape unticks all.
   const move = (event: KeyboardEvent<HTMLUListElement>) => {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button[data-posting]")];
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (index >= 0 && event.key === "x" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault();
+      onToggle(buttons[index].dataset.posting!, event.shiftKey);
+      return;
+    }
+    if (event.key === "Escape" && chosen.size > 0) {
+      event.preventDefault();
+      onClear();
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     if (index < 0) return;
     const target = buttons[index + (event.key === "ArrowDown" ? 1 : -1)];
     if (!target) return;
@@ -323,7 +436,7 @@ function PostingList({
               aria-pressed={current}
               onClick={() => onSelect(key, { reveal: true })}
               className={cn(
-                "flex w-full flex-col gap-1 rounded-card border bg-card px-4 py-3.5 text-left group-hover:border-line-strong",
+                "flex w-full flex-col gap-1 rounded-card border bg-card py-3.5 pr-4 pl-11 text-left group-hover:border-line-strong",
                 current ? "border-primary bg-selected shadow-[0_0_0_1px_var(--color-primary)]" : "border-line-card",
               )}
             >
@@ -340,7 +453,8 @@ function PostingList({
                   )}
                 </span>
               </span>
-              <span className="text-meta text-muted">{[posting.company, posting.place, posting.remote ? "Remote" : ""].filter(Boolean).join(" · ")}</span>
+              <span className="text-meta text-muted">{[posting.company, posting.place].filter(Boolean).join(" · ")}</span>
+              <PostingChips posting={posting} />
               <span className="flex items-center justify-between gap-3">
                 <span className="min-w-0 truncate text-xs text-muted">
                   {[postedAgo(posting.postedAt, now), posting.via && `via ${posting.via}`, posting.salary].filter(Boolean).join(" · ")}
@@ -348,6 +462,17 @@ function PostingList({
                 <SourceAttribution source={posting.source} url={posting.url} placeholder />
               </span>
             </button>
+            {/* A button can't hold a checkbox either: it lies over the room the card keeps on the left, with a hit area the height of the title. */}
+            <label className="absolute top-px left-px flex size-11 cursor-pointer items-center justify-center rounded-l-card pt-px">
+              <input
+                type="checkbox"
+                checked={chosen.has(key)}
+                onChange={() => {}}
+                onClick={(event) => onToggle(key, event.shiftKey)}
+                aria-label={`Select “${title}”`}
+                className="m-0 size-4 cursor-pointer accent-primary"
+              />
+            </label>
             {/* A button can't hold another, so the pill lies over the room the card keeps for it, with the card's border and padding. */}
             {!posting.state.score && (
               <span className="pointer-events-none absolute inset-0 flex items-start justify-end border border-transparent px-4 py-3.5">
@@ -378,8 +503,24 @@ function PostingList({
   );
 }
 
+/** Work mode and contract at a glance; nothing when the source didn't say. */
+function PostingChips({ posting }: { posting: FoundPosting }) {
+  const chips = [posting.workMode && WORK_MODE_LABELS[posting.workMode], posting.employmentType && EMPLOYMENT_LABELS[posting.employmentType]].filter(Boolean) as string[];
+  if (chips.length === 0) return null;
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {chips.map((chip) => (
+        <span key={chip} className="rounded-full border border-line-card px-2 py-px text-xs text-ink">
+          {chip}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function StateBadges({ state }: { state: PostingState }) {
-  const badges = [state.applicationId && "Applied", state.saved && "Saved", state.dismissed && "Dismissed"].filter(Boolean) as string[];
+  const progress = state.applied ? "Applied" : state.applicationId ? "Draft" : state.opened ? "Opened" : "";
+  const badges = [progress, state.saved && "Saved", state.dismissed && "Dismissed"].filter(Boolean) as string[];
   if (badges.length === 0) return null;
   return (
     <span className="flex shrink-0 gap-1.5">
@@ -436,6 +577,8 @@ function PostingDetail({
   onRestore,
   scoring,
   onScore,
+  opening,
+  onOpen,
   children,
 }: {
   ref: Ref<HTMLElement>;
@@ -448,6 +591,9 @@ function PostingDetail({
   /** While it's being scored (#208): the step under way. */
   scoring: { step: string | null } | null;
   onScore: () => void;
+  /** Opening it in the shared Chrome. */
+  opening: boolean;
+  onOpen: () => void;
   /** More actions, before Save (E14-8). */
   children?: ReactNode;
 }) {
@@ -484,7 +630,7 @@ function PostingDetail({
         <h2 id={headingId} className="font-serif text-section text-pretty">
           {posting.title || "Untitled posting"}
         </h2>
-        <p className="text-sm text-muted">{[posting.company, posting.place, posting.remote ? "Remote" : "", posting.salary].filter(Boolean).join(" · ")}</p>
+        <p className="text-sm text-muted">{[posting.company, ...postingFacts(posting)].filter(Boolean).join(" · ")}</p>
         {(ago || posting.via) && (
           <p className="text-meta text-muted">{[ago && `Posted ${ago === "Today" || ago === "Yesterday" ? ago.toLowerCase() : ago}`, posting.via && `via ${posting.via}`].filter(Boolean).join(" · ")}</p>
         )}
@@ -492,7 +638,7 @@ function PostingDetail({
 
       {state.applicationId && (
         <p role="note" className="rounded-card bg-track px-4 py-3 text-meta">
-          You&apos;ve applied for this.{" "}
+          {state.applied ? "You've applied for this." : "There's a draft application for this."}{" "}
           <Link href={`/applications/${state.applicationId}`} className="underline underline-offset-2">
             Open the application
           </Link>
@@ -508,6 +654,11 @@ function PostingDetail({
         ) : (
           <Button variant="secondary" size="sm" aria-pressed={state.saved} onClick={state.saved ? onUnsave : onSave}>
             {state.saved ? "Saved" : "Save"}
+          </Button>
+        )}
+        {posting.url && (
+          <Button variant="secondary" size="sm" aria-disabled={opening || undefined} onClick={opening ? undefined : onOpen}>
+            {opening ? "Opening…" : "Open in Chrome"}
           </Button>
         )}
         {posting.url && (
@@ -561,5 +712,55 @@ function PostingDetail({
       {/* As the source's terms ask (E14-2, E14-3). */}
       <SourceAttribution source={posting.source} url={posting.url} className="self-start" />
     </section>
+  );
+}
+
+/** What to do with the ticked postings; it rises into view at the bottom of the window. */
+function SelectionBar({
+  count,
+  opening,
+  onOpen,
+  onScore,
+  onSave,
+  onDismiss,
+  onClear,
+}: {
+  count: number;
+  opening: boolean;
+  onOpen: () => void;
+  onScore: () => void;
+  onSave?: () => void;
+  onDismiss?: () => void;
+  onClear: () => void;
+}) {
+  return (
+    <div
+      role="toolbar"
+      aria-label="Selected postings"
+      className="fixed inset-x-4 bottom-5 z-30 mx-auto flex w-fit max-w-[calc(100vw-2rem)] flex-wrap items-center gap-2 rounded-panel border border-line-card bg-card py-2 pr-2 pl-4 shadow-menu motion-safe:animate-bar-in motion-reduce:animate-fade-in"
+    >
+      <p role="status" className="mr-1 text-meta tabular-nums">
+        {plural(count, "posting", "postings")} selected
+      </p>
+      <Button size="sm" aria-disabled={opening || count > MAX_TABS || undefined} title={count > MAX_TABS ? `Open at most ${MAX_TABS} at a time` : undefined} onClick={opening || count > MAX_TABS ? undefined : onOpen}>
+        {opening ? "Opening…" : "Open in Chrome"}
+      </Button>
+      <Button size="sm" variant="secondary" onClick={onScore}>
+        Score
+      </Button>
+      {onSave && (
+        <Button size="sm" variant="secondary" onClick={onSave}>
+          Save
+        </Button>
+      )}
+      {onDismiss && (
+        <Button size="sm" variant="secondary" onClick={onDismiss}>
+          Dismiss
+        </Button>
+      )}
+      <Button size="sm" variant="text" onClick={onClear}>
+        Clear
+      </Button>
+    </div>
   );
 }

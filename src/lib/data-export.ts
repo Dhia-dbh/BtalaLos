@@ -1,4 +1,5 @@
 import { applicationTypeSchema, formAnswersSchema } from "@/lib/application-type";
+import { submissionSchema } from "@/lib/application-tracking";
 import { emailDraftModeSchema } from "@/lib/email-drafting";
 import "server-only";
 
@@ -12,7 +13,11 @@ import {
   ChatRole,
   DateStyle,
   Density,
+  ContactChannel,
+  ContactCheck,
+  ContactRole,
   DocumentKind,
+  EmploymentType,
   FunnelStage,
   HeaderStyle,
   HeadingStyle,
@@ -27,6 +32,7 @@ import {
   ThemeLayout,
   Tone,
   VersionCause,
+  WorkMode,
 } from "@/generated/prisma/enums";
 import { decryptApiKey } from "@/lib/ai/api-key";
 import { decryptSecret, JOB_SOURCE_KEY } from "@/lib/secrets";
@@ -43,10 +49,10 @@ import { appVersion } from "@/lib/version";
 // behind: they belong to the server or the mailbox, not the user's data.
 
 export const EXPORT_FORMAT = "dossier-export";
-/** Bump when the file's shape changes; imports refuse versions they don't know. 2 added Find jobs' postings and keys (E14-9), 3 projects (PRO-13) and the job agent (E16), 4 facts (PRO-14, APP-15), 5 publications (#218), the profile photo's theme and application options (#224) and Startups (#222); 6 application preparation, profiles, supporting PDFs and artifact manifests. */
-export const EXPORT_SCHEMA_VERSION = 11;
+/** Bump when the file's shape changes; imports refuse versions they don't know. 2 added Find jobs' postings and keys (E14-9), 3 projects (PRO-13) and the job agent (E16), 4 facts (PRO-14, APP-15), 5 publications (#218), the profile photo's theme and application options (#224) and Startups (#222); 6 application preparation, profiles, supporting PDFs and artifact manifests; 12 how each application was submitted; 13 a posting's work mode, contract and deadline instead of its remote flag, and when it was opened in Chrome. */
+export const EXPORT_SCHEMA_VERSION = 13;
 /** The versions imports can read. */
-export const EXPORT_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+export const EXPORT_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 
 /** The setting that holds the encrypted API key, which only this server can read. */
 const API_KEY_SETTING = "apiKeyEnc";
@@ -190,6 +196,8 @@ const note = z.object({ id: text, body: text, createdAt: date, updatedAt: date }
 const application = z.object({
   applicationType: applicationTypeSchema.default("PHD"),
   formAnswers: formAnswersSchema.default([]),
+  /** Absent before version 12. */
+  submission: submissionSchema.nullable().default(null),
   documentMode: z.enum(["NATIVE", "LATEX"]).default("NATIVE"),
   packageProfileId: z.string().nullable().default(null),
   emailDraftMode: emailDraftModeSchema.nullable().default(null),
@@ -234,6 +242,18 @@ const application = z.object({
   facts: z.array(fact).default([]),
 });
 
+// Version 13 replaced a posting's remote flag with work mode, contract and
+// deadline; files before it have only the flag, which says remote or not.
+const postingFacts = {
+  remote: z.boolean().nullable().optional(),
+  workMode: z.enum(WorkMode).nullable().optional(),
+  employmentType: z.enum(EmploymentType).nullable().default(null),
+  deadline: optionalDate.default(null),
+};
+function withWorkMode<T extends { remote?: boolean | null; workMode?: WorkMode | null }>({ remote, workMode, ...rest }: T) {
+  return { ...rest, workMode: workMode ?? (remote ? WorkMode.REMOTE : null) };
+}
+
 /** A posting the job agent found (E16). */
 const agentCandidate = z.object({
   id: text,
@@ -242,7 +262,7 @@ const agentCandidate = z.object({
   title: text,
   company: text,
   place: text,
-  remote: z.boolean().nullable(),
+  ...postingFacts,
   salary: text,
   postedAt: optionalDate,
   url: text,
@@ -258,7 +278,7 @@ const agentCandidate = z.object({
   dedupeKey: text,
   createdAt: date,
   updatedAt: date,
-});
+}).transform(withWorkMode);
 
 /** A startup from Startups (#222), with the addresses it publishes and what the user did with it. */
 const startup = z.object({
@@ -298,7 +318,7 @@ const posting = z.object({
   title: text,
   company: text,
   place: text,
-  remote: z.boolean().nullable(),
+  ...postingFacts,
   salary: text,
   postedAt: optionalDate,
   url: text,
@@ -307,10 +327,12 @@ const posting = z.object({
   complete: z.boolean(),
   savedAt: optionalDate,
   dismissedAt: optionalDate,
+  /** Absent before version 13. */
+  openedAt: optionalDate.default(null),
   applicationId: text.nullable(),
   createdAt: date,
   updatedAt: date,
-});
+}).transform(withWorkMode);
 
 /** A search kept with what it found (E14-10); its search and postings are checked when it's opened. */
 const postingSearch = z.object({
@@ -329,7 +351,19 @@ const packageProfile = z.object({ id: text, name: text, version: int, items: bun
 const supportingVersion = z.object({ id: text, documentId: text, version: int, path: text, checksum: text, pages: int, createdAt: date });
 const supportingDocument = z.object({ id: text, name: text, deletedAt: optionalDate, versions: z.array(supportingVersion).min(1) });
 const preparation = z.object({ id: text, applicationId: text, kind: text, status: text, snapshot: z.unknown(), steps: z.unknown(), error: text.nullable(), createdAt: date, finishedAt: optionalDate });
+/** A recruiter follow-up from files before version 13; imports turn it into company research. */
 const recruiterFollowup = z.object({ id: text, applicationId: text, candidates: z.unknown(), selectedUrl: text, message: text, query: text, evidence: z.unknown(), revision: int, createdAt: date, updatedAt: date });
+/** What the research agent found about an application's employer, and its people (company contacts). */
+const companyContact = z.object({
+  id: text, name: text, title: text, role: z.enum(ContactRole), channel: z.enum(ContactChannel), value: text, check: z.enum(ContactCheck),
+  sources: z.unknown(), patternFrom: text, selected: z.boolean(), createdAt: date,
+});
+const companyResearch = z.object({
+  id: text, applicationId: text, status: text, error: text.nullable(), jobId: text.nullable(), website: text, domain: text,
+  brief: z.unknown(), sources: z.unknown(), researchedWith: text, researchedAt: optionalDate, linkedinNote: text,
+  followupEmail: z.unknown().nullable(), followupLetter: z.unknown().nullable(), revision: int, createdAt: date, updatedAt: date,
+  contacts: z.array(companyContact),
+});
 const browserRun = z.object({ id: text, applicationId: text.nullable(), kind: text, status: text, revision: int, snapshot: z.unknown(), error: text.nullable(), createdAt: date, updatedAt: date, finishedAt: optionalDate, events: z.array(z.object({ id: text, kind: text, data: z.unknown(), createdAt: date })) });
 const artifact = z.object({ id: text, applicationId: text, runId: text, role: text, version: int, path: text, checksum: text, pages: int.nullable(), manifest: z.unknown(), createdAt: date });
 
@@ -348,7 +382,7 @@ const generationTrace = z.object({ id: text, applicationId: text.nullable(), typ
 /** An export file as read back (E10-6). */
 export const exportSchema = z.object({
   format: z.literal(EXPORT_FORMAT),
-  schemaVersion: z.literal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]),
+  schemaVersion: z.literal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]),
   appVersion: text,
   exportedAt: date,
   profile: z.object({
@@ -377,7 +411,10 @@ export const exportSchema = z.object({
   preparations: z.array(preparation).default([]),
   artifacts: z.array(artifact).default([]),
   browserRuns: z.array(browserRun).default([]),
-  recruiterFollowups: z.array(recruiterFollowup).default([]),
+  /** Files before version 13 only. */
+  recruiterFollowups: z.array(recruiterFollowup).optional(),
+  /** Absent before version 13. */
+  companyResearch: z.array(companyResearch).default([]),
   generationTraces: z.array(generationTrace).default([]),
   /** Saved and dismissed postings (E14-9); absent in version 1 files. */
   postings: z.array(posting).default([]),
@@ -409,7 +446,7 @@ export async function buildExport(
   { includeApiKey = false, now = new Date() }: { includeApiKey?: boolean; now?: Date } = {},
 ): Promise<BtalalosExport> {
   return db.$transaction(async (tx) => {
-    const [fields, skills, languages, experience, projects, education, publications, references, facts, themes, settings, applications, postings, searches, agentCandidates, startups, startupBlocks, packageProfiles, supportingDocuments, preparations, artifacts, browserRuns, generationTraces, recruiterFollowups] = await Promise.all([
+    const [fields, skills, languages, experience, projects, education, publications, references, facts, themes, settings, applications, postings, searches, agentCandidates, startups, startupBlocks, packageProfiles, supportingDocuments, preparations, artifacts, browserRuns, generationTraces, research] = await Promise.all([
       tx.profileField.findMany({ select: { key: true, value: true }, orderBy: { key: "asc" } }),
       tx.skill.findMany({ select: { id: true, name: true, sort: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
       tx.language.findMany({ select: { id: true, name: true, level: true, sort: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
@@ -448,7 +485,7 @@ export async function buildExport(
       tx.applicationArtifact.findMany(),
       tx.browserRun.findMany({ where: { applicationId: { not: null } }, omit: { activeKey: true, approvedHash: true, jobId: true }, include: { events: { omit: { runId: true }, orderBy: { createdAt: "asc" } } } }),
       tx.generationTrace.findMany({ where: { applicationId: { not: null } } }),
-      tx.recruiterFollowup.findMany(),
+      tx.companyResearch.findMany({ include: { contacts: true } }),
     ]);
 
     // Keys only when asked for, decrypted; one that's unreadable here too (DOSSIER_SECRET changed) has nothing to export.
@@ -490,13 +527,13 @@ export async function buildExport(
       settings: settings.filter((setting) => !SECRET_SETTINGS.includes(setting.key) && !INSTALL_SETTINGS.includes(setting.key)),
       ...(apiKey ? { apiKey } : {}),
       ...(Object.keys(jobSourceKeys).length > 0 ? { jobSourceKeys } : {}),
-      applications: applications.map((application) => ({ ...application, applicationType: applicationTypeSchema.parse(application.applicationType), formAnswers: formAnswersSchema.parse(application.formAnswers), emailDraftMode: emailDraftModeSchema.nullable().parse(application.emailDraftMode) })),
+      applications: applications.map((application) => ({ ...application, applicationType: applicationTypeSchema.parse(application.applicationType), formAnswers: formAnswersSchema.parse(application.formAnswers), submission: submissionSchema.nullable().parse(application.submission), emailDraftMode: emailDraftModeSchema.nullable().parse(application.emailDraftMode) })),
       postings,
       searches,
       agentCandidates,
       startups,
       startupBlocks,
-      packageProfiles: packageProfiles.map((entry) => ({ ...entry, items: bundleSchema.parse(entry.items) })), supportingDocuments, preparations, artifacts, browserRuns, recruiterFollowups, generationTraces: generationTraces.map((trace) => generationTrace.parse({ ...trace, createdAt: trace.createdAt.toISOString() })),
+      packageProfiles: packageProfiles.map((entry) => ({ ...entry, items: bundleSchema.parse(entry.items) })), supportingDocuments, preparations, artifacts, browserRuns, companyResearch: research, generationTraces: generationTraces.map((trace) => generationTrace.parse({ ...trace, createdAt: trace.createdAt.toISOString() })),
     };
   });
 }

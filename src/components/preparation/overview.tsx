@@ -3,8 +3,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SEARCH_FIELDS } from "@/lib/application-search";
 import { preparationRequest } from "./client";
-import { RecruiterFollowup } from "./recruiter-followup";
+import { CompanyContacts } from "./company-contacts";
 import { JobFormAnswers } from "./job-form-answers";
+import { SubmissionRecord, WriteDocuments } from "./submission-record";
+import type { Submission } from "@/lib/application-tracking";
 import { RequirementsAssessment } from "./requirements-assessment";
 import { Button } from "@/components/ui/button";
 const columns = ["title", "company", "role", "location", "mode", "salary", "deadline", "postingUrl", "postingText", "language"];
@@ -30,13 +32,17 @@ export function Overview({ applicationId }: { applicationId: string }) {
   const [draft, setDraft] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { let cancelled = false; fetch(`/api/preparation/application?applicationId=${applicationId}`, { cache: "no-store" }).then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error); if (!cancelled) { const extracted = { ...data.extracted }; delete extracted.manualMetadata; setSaved({ ...Object.fromEntries([...columns, "sentAt", "createdAt"].map((key) => [key, data[key] ?? ""])), ...Object.fromEntries(extra.map((key) => [key, ["keywords", "requirements"].includes(key) ? [] : ""])), ...extracted, ...Object.fromEntries(columns.map((key) => [key, key === "deadline" ? data[key]?.slice(0, 10) ?? "" : data[key] ?? ""])), applicationType: data.applicationType, native: data.documentMode === "NATIVE", active: data.preparations.some((run: { status: string }) => ["QUEUED", "RUNNING"].includes(run.status)) }); } }).catch((failure) => { if (!cancelled) setError(failure.message); }); return () => { cancelled = true; }; }, [applicationId]);
+  const [tracking, setTracking] = useState<{ submission: Submission | null; documents: number; writing: string | null } | null>(null);
+  useEffect(() => { let cancelled = false; fetch(`/api/preparation/application?applicationId=${applicationId}`, { cache: "no-store" }).then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error); if (!cancelled) { setTracking({ submission: data.submission, documents: data._count.documents, writing: data.writingDocuments }); const extracted = { ...data.extracted }; delete extracted.manualMetadata; setSaved({ ...Object.fromEntries([...columns, "sentAt", "createdAt"].map((key) => [key, data[key] ?? ""])), ...Object.fromEntries(extra.map((key) => [key, ["keywords", "requirements"].includes(key) ? [] : ""])), ...extracted, ...Object.fromEntries(columns.map((key) => [key, key === "deadline" ? data[key]?.slice(0, 10) ?? "" : data[key] ?? ""])), applicationType: data.applicationType, native: data.documentMode === "NATIVE", active: data.preparations.some((run: { status: string }) => ["QUEUED", "RUNNING"].includes(run.status)) }); } }).catch((failure) => { if (!cancelled) setError(failure.message); }); return () => { cancelled = true; }; }, [applicationId]);
   if (!saved) return <p role={error ? "alert" : "status"} className="p-6">{error || "Loading overview…"}</p>;
   const values = draft ?? saved;
   return <section className="mx-auto grid w-full max-w-3xl gap-4 p-6" aria-label="Job overview">
     <div className="flex justify-between"><h2 className="font-serif text-section">Overview</h2>{!draft && <Button disabled={Boolean(saved.active)} onClick={() => setDraft(structuredClone(saved))}>Edit details</Button>}</div>
     <p className="text-sm">Application type: {saved.applicationType === "JOB" ? "Job — base CV retained" : "PhD — CV and letter tailored"}</p>
-    {saved.applicationType === "JOB" && <><JobFormAnswers applicationId={applicationId} /><RecruiterFollowup applicationId={applicationId} /></>}
+    {tracking && <SubmissionRecord applicationId={applicationId} initial={tracking.submission} />}
+    {tracking && Boolean(saved.native) && tracking.documents === 0 && <WriteDocuments applicationId={applicationId} initialJob={tracking.writing} />}
+    <JobFormAnswers applicationId={applicationId} />
+    <CompanyContacts applicationId={applicationId} />
     <RequirementsAssessment key={JSON.stringify([saved.requirements, saved.postingText])} applicationId={applicationId} />
     <p className="text-sm text-muted">Changes apply to subsequent generation. Existing documents remain as generated.</p>
     {Boolean(saved.active) && <p>Cancel preparation before editing its inputs.</p>}
