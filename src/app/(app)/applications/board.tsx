@@ -14,15 +14,16 @@ import {
 } from "@dnd-kit/core";
 import Link from "next/link";
 import { PackageFolderButton } from "@/components/preparation/folder-button";
-import { useRef, useState, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 
 import { StatusDot } from "@/components/ui/status-dot";
 import type { ApplicationStatus } from "@/generated/prisma/enums";
 import type { ApplicationRow } from "@/lib/applications-data";
-import { statusLabel } from "@/lib/applications-list";
+import { groupRowsByDay, statusLabel } from "@/lib/applications-list";
 import { cn } from "@/lib/cn";
 
 import { RowMenu } from "./row-menu";
+import { ContactLinks } from "@/components/contact-links";
 
 /**
  * The board (LST-3, LST-4): a column per status in the filter, cards newest
@@ -32,10 +33,12 @@ import { RowMenu } from "./row-menu";
  */
 export function Board({
   rows,
+  groupByDay = false,
   statuses,
   onMove,
 }: {
   rows: ApplicationRow[];
+  groupByDay?: boolean;
   statuses: ApplicationStatus[];
   onMove: (row: ApplicationRow, to: ApplicationStatus) => void;
 }) {
@@ -87,7 +90,10 @@ export function Board({
             const cards = byNewest.filter((row) => row.status === status);
             return (
               <Column key={status} status={status} count={cards.length}>
-                {cards.map((row) => (
+                {(groupByDay ? groupRowsByDay(cards) : [{ day: "", rows: cards }]).map((group) => (
+                  <Fragment key={group.day}>
+                    {group.day && <li className="px-1 pt-2 text-sm font-medium"><time dateTime={group.day}>{group.day}</time></li>}
+                    {group.rows.map((row) => (
                   <Card
                     key={row.id}
                     row={row}
@@ -97,6 +103,8 @@ export function Board({
                     onOpen={(event) => Date.now() - draggedAt.current < 300 && event.preventDefault()}
                     onMove={(to) => onMove(row, to)}
                   />
+                    ))}
+                  </Fragment>
                 ))}
               </Column>
             );
@@ -190,6 +198,7 @@ function CardFace({ row, lifted = false, expanded = false, onToggle, onOpen }: {
         {row.role}
       </Link>
       {!expanded && place && <p className="truncate text-label text-muted">{place}</p>}
+      {!lifted && <ContactLinks data={row.contacts ?? null} className="-my-1 -ml-1.5 self-start" />}
       <button type="button" aria-expanded={expanded} aria-label={`${expanded ? "Collapse" : "Expand"} ${row.role}`} onMouseDown={(event) => event.stopPropagation()} onTouchStart={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onToggle?.(); }} className="absolute top-2 right-9 z-10 grid size-6 place-items-center rounded text-muted hover:bg-hover">{expanded ? "−" : "+"}</button>
       <div className="grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200" style={{ gridTemplateRows: expanded ? "1fr" : "0fr" }}><div className="min-h-0 overflow-hidden" inert={!expanded}>
       {expanded && place && <p className="text-label text-muted">{place}</p>}

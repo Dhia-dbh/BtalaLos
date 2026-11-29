@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { AgentCandidateStatus } from "@/generated/prisma/enums";
+import { AgentCandidateStatus, EmploymentType, WorkMode } from "@/generated/prisma/enums";
 import { agentDraftJob, approveCandidate, dismissCandidate, draftJobKey, restoreCandidate } from "@/lib/agent/draft";
 import { AGENT_JOB_KEY, agentScanJob } from "@/lib/agent/jobs";
 import { agentQueryReady, agentSetupProblem } from "@/lib/agent/run";
@@ -119,7 +119,9 @@ export const restoreAgentCandidate = action(
   z.object({
     id: candidateId,
     place: z.string().max(500),
-    remote: z.boolean().nullable(),
+    workMode: z.enum(WorkMode).nullable(),
+    employmentType: z.enum(EmploymentType).nullable(),
+    deadline: z.coerce.date().nullable(),
     salary: z.string().max(500),
     postedAt: z.coerce.date().nullable(),
     // Shown as a link again: only a web address.

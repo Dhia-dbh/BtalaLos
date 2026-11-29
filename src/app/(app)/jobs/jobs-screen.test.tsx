@@ -11,6 +11,7 @@ import {
   clearScoresAndSearchCache,
   dismissFoundPosting,
   loadFullText,
+  openPostingsInChrome,
   removeJobSearch,
   restorePosting,
   runJobSearch,
@@ -37,6 +38,8 @@ vi.mock("./actions", () => ({
   unsavePosting: vi.fn(),
   dismissFoundPosting: vi.fn(),
   restorePosting: vi.fn(),
+  openPostingsInChrome: vi.fn(),
+  scorePostings: vi.fn(),
 }));
 
 const countries = [
@@ -44,7 +47,7 @@ const countries = [
   { code: "fr", name: "France" },
 ];
 const query = { ...EMPTY_QUERY, keywords: "product designer", place: "Hamburg", country: "de" };
-const state: PostingState = { postingId: null, saved: false, dismissed: false, applicationId: null, score: null };
+const state: PostingState = { postingId: null, saved: false, dismissed: false, opened: false, applicationId: null, applied: false, score: null };
 
 const posting = (id: string, extra: Partial<ShownPosting> = {}): ShownPosting => ({
   source: "JSEARCH",
@@ -52,7 +55,7 @@ const posting = (id: string, extra: Partial<ShownPosting> = {}): ShownPosting =>
   title: `Designer ${id}`,
   company: `Company ${id}`,
   place: "Hamburg",
-  remote: false,
+  workMode: null, employmentType: null, deadline: null,
   salary: "",
   postedAt: "2026-09-30T00:00:00.000Z",
   url: `https://jobs.example/${id}`,
@@ -100,7 +103,7 @@ describe("the search form", () => {
 
   it("starts from the search it's given, and says which source it searches", () => {
     renderScreen();
-    expect(screen.getByText("Search JSearch for postings near you, then start an application from the one you like.")).toBeInTheDocument();
+    expect(screen.getByText("Search selected sources and topics, inspect the evidence, then start an application.")).toBeInTheDocument();
     const form = screen.getByRole("search", { name: "Search postings" });
     expect(within(form).getByLabelText("What")).toHaveValue("product designer");
     expect(within(form).getByLabelText("Where")).toHaveValue("Hamburg");
@@ -114,7 +117,7 @@ describe("the search form", () => {
     await userEvent.selectOptions(screen.getByLabelText("Within"), "50");
     await userEvent.click(screen.getByLabelText("Remote only"));
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
-    expect(runJobSearch).toHaveBeenCalledWith({ query: { ...query, radiusKm: 50, remoteOnly: true } });
+    expect(runJobSearch).toHaveBeenCalledWith({ query: { ...query, alternatives: [], requireAllTerms: false, radiusKm: 50, remoteOnly: true } });
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/jobs?search=run-2", { scroll: false }));
   });
 
@@ -146,7 +149,7 @@ describe("the search form", () => {
   it("asks for keywords and a country first", async () => {
     renderScreen({ query: EMPTY_QUERY });
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
-    expect(screen.getByText("Type what you're looking for.")).toBeInTheDocument();
+    expect(screen.getByText("JSearch needs keywords; enter a topic or deselect JSearch.")).toBeInTheDocument();
     expect(screen.getByText("Choose a country.")).toBeInTheDocument();
     expect(runJobSearch).not.toHaveBeenCalled();
     // Without a place, the radius has nothing to go by.
@@ -176,12 +179,14 @@ describe("the search form", () => {
 
 describe("the results", () => {
   it("lists the postings and shows the first one's whole text", () => {
-    renderScreen({ search: stored([posting("a", { salary: "EUR 70,000 a year", remote: true }), posting("b")], "cursor:2") });
+    renderScreen({ search: stored([posting("a", { salary: "EUR 70,000 a year", workMode: "REMOTE", employmentType: "CONTRACT", deadline: null }), posting("b")], "cursor:2") });
     expect(screen.getByText("2 postings from JSearch, more to come · searched today at 14:32")).toBeInTheDocument();
     const list = screen.getByRole("list", { name: "Postings" });
     const items = within(list).getAllByRole("button", { name: /^Designer/ });
     expect(items.map((item) => item.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
-    expect(items[0]).toHaveTextContent("Company a · Hamburg · Remote");
+    expect(items[0]).toHaveTextContent("Company a · Hamburg");
+    expect(within(items[0]).getByText("Remote")).toBeInTheDocument();
+    expect(within(items[0]).getByText("Contract")).toBeInTheDocument();
     expect(items[0]).toHaveTextContent("3 days ago · via LinkedIn · EUR 70,000 a year");
     expect(screen.getByRole("heading", { level: 2, name: "Designer a" })).toBeInTheDocument();
     expect(screen.getByText("The whole posting a.")).toBeInTheDocument();
@@ -304,9 +309,45 @@ describe("the results", () => {
   });
 
   it("links a posting you've applied for to its application", () => {
-    renderScreen({ search: stored([posting("a", { state: { ...state, applicationId: "app-1" } })]) });
+    renderScreen({ search: stored([posting("a", { state: { ...state, applicationId: "app-1", applied: true } })]) });
     expect(within(screen.getByRole("list", { name: "Postings" })).getByText("Applied")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open the application" })).toHaveAttribute("href", "/applications/app-1");
+  });
+
+  it("calls an application that wasn't sent yet a draft, and marks postings opened in Chrome", () => {
+    renderScreen({ search: stored([posting("a", { state: { ...state, applicationId: "app-1" } }), posting("b", { state: { ...state, opened: true } })]) });
+    const list = within(screen.getByRole("list", { name: "Postings" }));
+    expect(list.getByText("Draft")).toBeInTheDocument();
+    expect(list.queryByText("Applied")).not.toBeInTheDocument();
+    expect(list.getByText("Opened")).toBeInTheDocument();
+  });
+
+  it("opens ticked postings in Chrome from the selection bar, and marks them opened", async () => {
+    vi.mocked(openPostingsInChrome).mockResolvedValue({ ok: true, data: { postingIds: { "JSEARCH:a": "row-a", "JSEARCH:c": "row-c" } } });
+    const user = userEvent.setup();
+    renderScreen({ search: stored([posting("a"), posting("b"), posting("c")]) });
+    expect(screen.queryByRole("toolbar", { name: "Selected postings" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Select “Designer a”" }));
+    await user.keyboard("{Shift>}");
+    await user.click(screen.getByRole("checkbox", { name: "Select “Designer c”" }));
+    await user.keyboard("{/Shift}");
+    const bar = screen.getByRole("toolbar", { name: "Selected postings" });
+    expect(within(bar).getByText("3 postings selected")).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Select “Designer b”" }));
+    await user.click(within(bar).getByRole("button", { name: "Open in Chrome" }));
+    expect(openPostingsInChrome).toHaveBeenCalledWith({ postings: [expect.objectContaining({ externalId: "a" }), expect.objectContaining({ externalId: "c" })] });
+    await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Selected postings" })).not.toBeInTheDocument());
+    expect(within(screen.getByRole("list", { name: "Postings" })).getAllByText("Opened")).toHaveLength(2);
+  });
+
+  it("ticks the focused posting with x and unticks all with Escape", async () => {
+    renderScreen({ search: stored([posting("a"), posting("b")]) });
+    screen.getAllByRole("button", { pressed: true })[0].focus();
+    await userEvent.keyboard("x");
+    expect(screen.getByRole("checkbox", { name: "Select “Designer a”" })).toBeChecked();
+    expect(screen.getByRole("toolbar", { name: "Selected postings" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("toolbar", { name: "Selected postings" })).not.toBeInTheDocument();
   });
 
   it("says when nothing was found", () => {
@@ -507,4 +548,10 @@ describe("clearing job scores and search cache", () => {
     await userEvent.click(screen.getByRole("button", { name: "Clear scores and search cache" }));
     expect(router.refresh).not.toHaveBeenCalled();
   });
+});
+
+it("lets Freehire browse without keyword, place or country filters", async () => {
+  renderScreen({ source: "FREEHIRE", query: EMPTY_QUERY });
+  await userEvent.click(screen.getByRole("button", { name: "Search" }));
+  expect(runJobSearch).toHaveBeenCalledWith({ query: { ...EMPTY_QUERY, alternatives: [], requireAllTerms: false } });
 });

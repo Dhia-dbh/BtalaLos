@@ -120,12 +120,12 @@ describe("the paste step (E7-1)", () => {
     expect(screen.getByRole("link", { name: "Choose one in Settings → AI provider" })).toHaveAttribute("href", "/settings?section=ai");
   });
 
-  it("hands the posting to a Claude chat when the connector is on and Dossier has no model (#221)", async () => {
+  it("hands the posting to a Claude chat when the connector is on and Btalalos has no model (#221)", async () => {
     const tab = { closed: false, opener: {}, location: { href: "about:blank" }, close: vi.fn() };
     const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
     vi.mocked(handOffToClaude).mockResolvedValue({ ok: true, data: { url: "https://claude.ai/new?q=write" } });
     render(<NewApplication {...props} aiReady={false} writeInClaude />);
-    expect(screen.getByRole("note")).toHaveTextContent(/Dossier has no AI model of its own, so Claude writes this one/);
+    expect(screen.getByRole("note")).toHaveTextContent(/Btalalos has no AI model of its own, so Claude writes this one/);
     await userEvent.type(screen.getByLabelText("Job posting"), "Ledgerly is hiring.");
     await userEvent.type(screen.getByLabelText(/^Link to the posting/), "https://jobs.example/1");
     await userEvent.click(screen.getByRole("button", { name: "Write it with Claude →" }));
@@ -320,6 +320,7 @@ describe("creating the application (E7-6)", () => {
     vi.mocked(createApplication).mockResolvedValue({ ok: true, data: "app-1" });
     await create();
     expect(startWritingDocuments).toHaveBeenCalledWith({
+      applicationType: "PHD",
       readJobId: "job-1",
       details: { title: "Designer · Ledgerly", company: "Ledgerly", role: "Designer", location: "", mode: "", salary: "", deadline: "" },
       match: { items: [] },
@@ -470,3 +471,10 @@ describe("keeping the draft (E7-7)", () => {
   });
 });
 
+
+it("preserves native mode when clearing a fresh-application URL", async () => {
+  window.history.replaceState(null, "", "/new?mode=NATIVE&fresh=1");
+  render(<NewApplication {...props} fresh />);
+  expect(router.replace).toHaveBeenCalledWith("/new?mode=NATIVE");
+  window.history.replaceState(null, "", "/");
+});

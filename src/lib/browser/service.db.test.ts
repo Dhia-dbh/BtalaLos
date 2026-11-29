@@ -23,6 +23,7 @@ vi.mock("@/lib/preparation/worker", () => ({
       const field = state.page!.fields.find((field) => field.id === input.fieldId)!;
       field.value = String(input.value); return { actualValue: input.value };
     }
+    if (input.command === "login") { delete state.page!.login; return { url: state.page!.url }; }
     if (input.command === "upload") { state.page!.fields[0].value = "CV.pdf"; return { actualValue: "CV.pdf" }; }
     if (input.command === "submit") { if (state.changed) return { attempted: false, observation: state.page, reason: "The reviewed page changed" }; if (state.uncertain) throw new Error("Connection lost after the click."); return { ...state.page, fields: [], controls: [], text: "Thank you for applying. Your application has been submitted." }; }
     if (input.command === "status") return { opened: true, connected: true, email: "jane@gmail.com" };
@@ -67,6 +68,21 @@ describe("persistent application browser runs", () => {
     const currency = (saved.snapshot as unknown as RunSnapshot).fields.find((field) => field.id === "currency");
     expect(currency).toMatchObject({ options: ["Euro"], choices: [{ id: "euro-option", label: "Euro" }], actualValue: "Euro" });
     expect(state.calls.filter((call) => ["expand", "fill"].includes(String(call.command))).map((call) => call.command)).toEqual(["expand", "fill"]);
+  });
+  it("signs in only on a login form Chrome autofilled, and pauses for manual sign-in otherwise", async () => {
+    state.page!.login = { autofilled: true, controlIds: ["signin"] };
+    state.actions.push({ action: "input", question: "Continue later" });
+    const created = await startPortal("application"); await run(created.id);
+    expect(state.calls.filter((call) => call.command === "login")).toHaveLength(1);
+    expect((await row(created.id)).events.map((event) => event.kind)).toContain("autofill_login");
+    expect(await row(created.id)).toMatchObject({ status: "WAITING_FOR_INPUT", error: "Continue later" });
+
+    state.calls = [];
+    state.page!.login = { autofilled: false, controlIds: ["signin"] };
+    await updateBrowserAnswers(created.id, (await row(created.id)).revision, []);
+    await queueBrowser(created.id); await run(created.id);
+    expect(await row(created.id)).toMatchObject({ status: "WAITING_FOR_INPUT", error: "Sign in in the Chrome window, then resume." });
+    expect(state.calls.some((call) => call.command === "login" || call.kind === "generate")).toBe(false);
   });
   it("reviews all observed fields, including optional blanks, before one approved submission", async () => {
     state.actions.push({ action: "review", controlId: "submit", summary: "Ready" });

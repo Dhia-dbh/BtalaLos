@@ -11,7 +11,7 @@ if (args[0] === "auth") {
 }
 if (args[0] === "--help") {
   console.log(
-    "--tools --strict-mcp-config --setting-sources --json-schema --effort --model",
+    "--tools --allowedTools --disallowedTools --strict-mcp-config --setting-sources --json-schema --effort --model",
   );
   process.exit(0);
 }
@@ -68,10 +68,18 @@ if (args[0] === "app-server") {
         path,
         content: content.replace(
           /\\end\{document\}/,
-          `${overflows && path === "cv.tex" ? "\\newpage Overflow" : ""}\\end{document}`,
+          `${prompt.includes("FOLLOW-UP LETTER:") ? " Written for this employer." : ""}${overflows && (path === "cv.tex" || prompt.includes("FOLLOW-UP LETTER:")) ? "\\newpage Overflow" : ""}\\end{document}`,
         ),
       })),
     };
+    if (prompt.includes("Return its path as templatePath.")) {
+      const marker = "READ-ONLY SOURCE CONTEXT:\n";
+      const start = prompt.indexOf(marker) + marker.length;
+      const context = JSON.parse(prompt.slice(start, prompt.indexOf("\nCV INSTRUCTIONS:", start)));
+      const template = Object.entries(context).find(([, content]) => content.includes("\\begin{document}"));
+      answer.templatePath = template[0];
+      answer.files = answer.files.map((file) => file.path === "letter.tex" ? { ...file, content: template[1].replace("Original letter.", "Position-specific alignment.") } : file);
+    }
     if (
       prompt.includes("Shorten only overflowing") &&
       !prompt.includes("NEVER_FIT")
@@ -80,6 +88,11 @@ if (args[0] === "app-server") {
         ...file,
         content: file.content.replaceAll("\\newpage Overflow", ""),
       }));
+  } else if (prompt.includes("RESEARCH FIXTURE")) {
+    // Says how it was run, so tests can check the tools and the proxy.
+    answer = { args, proxy: process.env.HTTPS_PROXY ?? null };
+  } else if (prompt.includes("You compare a job's requirements")) {
+    answer = { matches: [{ requirement: 0, skill: "Python", language: null, kind: "skill", years: null }] };
   } else if (prompt.includes("Extract only explicit job facts")) {
     const applicationUrl = prompt.includes("https://careers.example.org/apply/42")
       ? "https://careers.example.org/apply/42" : null;

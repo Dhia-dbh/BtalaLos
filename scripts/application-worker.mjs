@@ -1,7 +1,7 @@
 import http from "node:http";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { access, mkdir, readFile, readdir, realpath } from "node:fs/promises";
+import { access, mkdir, readFile, readdir, realpath, rm, stat } from "node:fs/promises";
 import { constants } from "node:fs";
 import { homedir } from "node:os";
 import { timingSafeEqual } from "node:crypto";
@@ -13,6 +13,12 @@ import {
   privateDirectory,
   requireValue,
 } from "./application-worker/tools.mjs";
+
+// Browser steps, web research and everything else (generation, Git, LaTeX)
+// queue separately, so a long research call never holds up a portal run.
+const lane = (kind) => (kind === "browser" || kind === "research" ? kind : "main");
+// Browser results hold page text and field values; nothing replays them after a day.
+const BROWSER_RECEIPT_MS = 24 * 60 * 60 * 1000;
 
 export async function createWorker(config, {
   executeOperation = execute,
@@ -38,7 +44,7 @@ export async function createWorker(config, {
   const operations = await privateDirectory(path.join(config.data, "receipts"));
   const controllers = new Map();
   const accepted = new Map();
-  let queue = Promise.resolve();
+  const queues = new Map();
   const receipt = (key) => path.join(operations, `${id(key)}.json`);
   for (const name of await readdir(operations)) {
     if (!name.endsWith(".json")) continue;
@@ -56,6 +62,18 @@ export async function createWorker(config, {
       );
   }
   const read = async (key) => JSON.parse(await readFile(receipt(key), "utf8"));
+  const prune = async () => {
+    for (const name of await readdir(operations)) {
+      if (!name.endsWith(".json")) continue;
+      const file = path.join(operations, name);
+      const record = JSON.parse(await readFile(file, "utf8").catch(() => "{}"));
+      if (record.kind !== "browser" || !["DONE", "FAILED"].includes(record.status)) continue;
+      if (Date.now() - (await stat(file)).mtimeMs > BROWSER_RECEIPT_MS) await rm(file, { force: true });
+    }
+  };
+  await prune();
+  const pruning = setInterval(() => void prune().catch(() => {}), 60 * 60 * 1000);
+  pruning.unref();
   const send = (res, status, data) => {
     res.writeHead(status, {
       "content-type": "application/json",
@@ -115,20 +133,21 @@ export async function createWorker(config, {
       }
       const controller = new AbortController();
       controllers.set(key, controller);
-      await atomic(receipt(key), JSON.stringify({ status: "QUEUED", hash }));
-      queue = queue
+      const kind = input.kind;
+      await atomic(receipt(key), JSON.stringify({ status: "QUEUED", hash, kind }));
+      const queued = (queues.get(lane(kind)) ?? Promise.resolve())
         .then(async () => {
           const timer = setTimeout(() => controller.abort(), 900_000);
           try {
             controller.signal.throwIfAborted();
             await atomic(
               receipt(key),
-              JSON.stringify({ status: "RUNNING", hash }),
+              JSON.stringify({ status: "RUNNING", hash, kind }),
             );
             const result = await executeOperation(config, input, controller.signal, key);
             await atomic(
               receipt(key),
-              JSON.stringify({ status: "DONE", hash, result }),
+              JSON.stringify({ status: "DONE", hash, kind, result }),
             );
           } catch (error) {
             const message = String(
@@ -139,6 +158,7 @@ export async function createWorker(config, {
               JSON.stringify({
                 status: "FAILED",
                 hash,
+                kind,
                 error: message.slice(-16_000),
               }),
             );
@@ -149,6 +169,7 @@ export async function createWorker(config, {
           }
         })
         .catch(() => {});
+      queues.set(lane(kind), queued);
       return send(res, 202, { status: "QUEUED" });
     } catch (error) {
       if (key && !controllers.has(key)) accepted.delete(key);
@@ -158,10 +179,11 @@ export async function createWorker(config, {
   return {
     server,
     async close() {
+      clearInterval(pruning);
       for (const controller of controllers.values()) controller.abort();
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
-      await queue;
+      await Promise.all(queues.values());
     },
   };
 }
@@ -177,7 +199,7 @@ if (
       data: process.env.DOSSIER_WORKER_DATA_DIR,
       exports: process.env.DOSSIER_WORKER_EXPORT_DIR,
       codex: process.env.DOSSIER_CODEX_BIN || "codex",
-      claude: process.env.DOSSIER_CLAUDE_BIN || "claude",
+      claude: process.env.DOSSIER_CLAUDE_BIN || "claude-personal",
       browserEngine: process.env.DOSSIER_BROWSER_ENGINE,
       browserBinary: process.env.DOSSIER_BROWSER_BIN,
       browserDisplay: process.env.DOSSIER_BROWSER_DISPLAY,

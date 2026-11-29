@@ -1,5 +1,6 @@
 "use server";
 import { emailDraftModeSchema } from "@/lib/email-drafting";
+import { answerLibrarySchema } from "@/lib/application-tracking";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -21,7 +22,9 @@ import { deleteAllBackups } from "@/lib/backups";
 import { env } from "@/lib/env";
 import { JobSearchError, testSource } from "@/lib/job-search";
 import { credentialsFor, jobSearchView, loadJobSearchConfig, requestContext } from "@/lib/job-search/config";
-import { JOB_SOURCES, JSEARCH_HOSTS } from "@/lib/job-search/search";
+import { BOARD_SYSTEMS, companyBoardSchema, JOB_SOURCES, JSEARCH_HOSTS, MAX_BOARDS, type CompanyBoard } from "@/lib/job-search/search";
+import { discoveryBoardSchema, researchAiSchema, titleRulesSchema, type DiscoveryBoard } from "@/lib/research/types";
+import { followupTemplatesSchema } from "@/lib/preparation/followup-template";
 import { cancelJob, startJob } from "@/lib/jobs/runner";
 import { checkForUpdate } from "@/lib/update-check";
 import { countTailoredDocuments, deleteAllDownloads, zipPdfsJob } from "@/lib/jobs/zip-pdfs";
@@ -30,7 +33,7 @@ import { prisma } from "@/lib/prisma";
 import { applySecretChange, JOB_SOURCE_KEY } from "@/lib/secrets";
 
 import { seedBuiltIns } from "../../../../prisma/seed/built-ins";
-import { isJobRetention } from "@/lib/settings";
+import { isJobRetention, isRetentionDays } from "@/lib/settings";
 import { loadSettings, saveSettings } from "@/lib/settings-data";
 
 export const saveGenerationPrompt = action(
@@ -43,6 +46,11 @@ export const saveGenerationPrompt = action(
     return null;
   },
 );
+
+export const savePhdPageLimits = action(z.object({ phdCvPageLimit: z.number().int().min(1).max(10), phdLetterPageLimit: z.number().int().min(1).max(10) }), async (limits) => {
+  await saveSettings(limits);
+  return null;
+});
 
 // Settings → AI provider (E6-3). Every field saves on its own, so a test
 // or a model list always reflects what's saved.
@@ -221,6 +229,9 @@ export const updateSettings = action(
     pageLimit: z.enum(["1", "2", "none"]).optional(),
     nightlyBackup: z.boolean().optional(),
     jobRetentionHours: z.number().refine(isJobRetention).optional(),
+    contactRetentionDays: z.number().refine(isRetentionDays).optional(),
+    startupPeopleRetentionDays: z.number().refine(isRetentionDays).optional(),
+    draftRetentionDays: z.number().refine(isRetentionDays).optional(),
     updateCheck: z.boolean().optional(),
   }),
   async (changes) => {
@@ -265,7 +276,7 @@ export const startZippingPdfs = action(z.object({}), async () => {
 export const deleteEverything = action(z.object({ confirm: z.literal("DELETE") }), async () => {
   const unfinished = await prisma.job.findMany({ where: { status: { in: [JobStatus.QUEUED, JobStatus.RUNNING] } }, select: { id: true } });
   for (const job of unfinished) await cancelJob(job.id);
-  // Revokes Dossier's access at Google too (E15-1).
+  // Revokes Btalalos's access at Google too (E15-1).
   await disconnectGoogle().catch(() => {});
 
   await prisma.$transaction(async (tx) => {
@@ -328,6 +339,74 @@ export const setConnector = action(z.object({ on: z.boolean() }), async ({ on })
 export const disconnectClaude = action(z.object({}), async (_input, { toast }) => {
   if (!(await loadSettings()).connectorEnabledAt) throw new ActionError("The Claude connector is off already.");
   await saveSettings({ connectorEnabledAt: new Date().toISOString() });
-  toast("Claude is disconnected. Connect it again from Claude to use Dossier there.");
+  toast("Claude is disconnected. Connect it again from Claude to use Btalalos there.");
+  return null;
+});
+
+/**
+ * The Company boards watchlist, from one "system:name" per line. A line that
+ * isn't one is refused with its number, so nothing is dropped quietly.
+ */
+export const saveCompanyBoards = action(z.object({ text: z.string().max(10_000) }), async ({ text }, { toast }) => {
+  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const boards: CompanyBoard[] = [];
+  for (const [index, line] of lines.entries()) {
+    const [ats, slug] = line.split(":").map((part) => part.trim().toLowerCase());
+    const board = companyBoardSchema.safeParse({ ats, slug });
+    if (!board.success) throw new ActionError(`Line ${index + 1} isn't “system:name” with one of ${BOARD_SYSTEMS.join(", ")}: ${line}`);
+    if (!boards.some((known) => known.ats === board.data.ats && known.slug === board.data.slug)) boards.push(board.data);
+  }
+  if (boards.length > MAX_BOARDS) throw new ActionError(`Follow at most ${MAX_BOARDS} companies.`);
+  await saveSettings({ companyBoards: boards });
+  toast(boards.length === 1 ? "1 company saved." : `${boards.length} companies saved.`);
+  return { boards };
+});
+
+/** The research agent's CLI, its job boards ("name | address" per line) and the title rules. */
+export const saveResearchSettings = action(
+  z.object({ ai: researchAiSchema, boards: z.string().max(20_000), include: z.string().max(4000), exclude: z.string().max(4000), afterApplying: z.boolean() }),
+  async ({ ai, boards, include, exclude, afterApplying }, { toast }) => {
+    const parsed: DiscoveryBoard[] = [];
+    for (const [index, line] of boards.split("\n").map((entry) => entry.trim()).filter(Boolean).entries()) {
+      const [name, url] = line.split("|").map((part) => part.trim());
+      const board = discoveryBoardSchema.safeParse({ name, url });
+      if (!board.success) throw new ActionError(`Board line ${index + 1} isn't “name | https address” (LinkedIn isn't allowed): ${line}`);
+      parsed.push(board.data);
+    }
+    if (parsed.length > 30) throw new ActionError("Keep at most 30 boards.");
+    const list = (text: string) => [...new Set(text.split(",").map((word) => word.trim()).filter(Boolean))];
+    const rules = titleRulesSchema.safeParse({ include: list(include), exclude: list(exclude) });
+    if (!rules.success) throw new ActionError("Keep each title word under 60 characters, and at most 60 of each.");
+    await saveSettings({ researchAi: ai, discoveryBoards: parsed, discoveryTitleRules: rules.data, researchAfterApplying: afterApplying });
+    toast("Research settings saved.");
+    return { boards: parsed };
+  },
+);
+
+export const saveBraveSearchKey = action(z.object({ change: z.discriminatedUnion("action", [z.object({ action: z.literal("set"), value: z.string().trim().min(1).max(4000) }), z.object({ action: z.literal("clear") })]) }), async ({ change }) => {
+  const current = await loadSettings();
+  const braveSearchKeyEnc = applySecretChange(JOB_SOURCE_KEY, current.braveSearchKeyEnc, change);
+  await saveSettings({ braveSearchKeyEnc });
+  return { configured: Boolean(braveSearchKeyEnc) };
+});
+
+export const testBraveSearch = action(z.object({}), async (_, { toast }) => {
+  const { searchWeb } = await import("@/lib/web-search");
+  await searchWeb("site:linkedin.com/in/ recruiter");
+  toast("Brave Search connected.");
+  return null;
+});
+
+/** Settings → Application answers: the standard answers reused across application forms. */
+export const saveAnswerLibrary = action(z.object({ answers: answerLibrarySchema }), async ({ answers }, { toast }) => {
+  await saveSettings({ answerLibrary: answers.filter((entry) => entry.question.trim() || entry.answer.trim()) });
+  toast("Standard answers saved.");
+  return null;
+});
+
+/** Settings → LaTeX project: the branch and letter file each kind of follow-up letter starts from. */
+export const saveFollowupTemplates = action(z.object({ templates: followupTemplatesSchema }), async ({ templates }, { toast }) => {
+  await saveSettings({ followupTemplates: templates });
+  toast("Follow-up letters saved.");
   return null;
 });

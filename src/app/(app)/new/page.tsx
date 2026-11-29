@@ -5,7 +5,8 @@ import { loadDocumentMode } from "@/lib/preparation/data";
 import { isAiConfigured, isAiUsable } from "@/lib/ai/config";
 import { handsOffToClaude } from "@/lib/connector/handoff";
 import { DEMO_POSTING } from "@/lib/demo-profile";
-import { postingText } from "@/lib/job-search/search";
+import { safeLink, postingText } from "@/lib/job-search/search";
+import { foundFromPosting } from "@/lib/postings";
 import { prisma } from "@/lib/prisma";
 import { loadSettings } from "@/lib/settings-data";
 import { getStartup, startupPostingText } from "@/lib/startups/store";
@@ -29,6 +30,7 @@ export default async function NewApplicationPage({
     redirect(`/new/latex${query.size ? `?${query}` : ""}`);
   }
   const { fresh, posting, startup: startupId } = params;
+  const discoveredUrl = typeof params.url === "string" ? safeLink(params.url) : "";
   const [
     aiReady,
     writeInClaude,
@@ -63,11 +65,11 @@ export default async function NewApplicationPage({
         fromFindJobs
           ? {
               id: fromFindJobs.id,
-              text: postingText(fromFindJobs),
+              text: postingText(foundFromPosting(fromFindJobs)),
               url: fromFindJobs.url,
               complete: fromFindJobs.complete,
             }
-          : startup && {
+          : discoveredUrl ? { id: null, text: "", url: discoveredUrl, complete: false } : startup && {
               id: null,
               startup: { id: startup.id, company: startup.company },
               text: startupPostingText(startup),

@@ -22,6 +22,9 @@ const OPEN_ROUTES = new Set([
   "src/app/api/oauth/protected-resource/route.ts",
   "src/app/api/oauth/register/route.ts",
   "src/app/api/oauth/token/route.ts",
+  // The tracker extension has no session cookie: it signs with
+  // DOSSIER_TRACKER_TOKEN, and the endpoint answers 404 without one.
+  "src/app/api/tracker/submissions/route.ts",
 ]);
 
 const sources = globSync("src/**/*.{ts,tsx}").filter((file) => !/\.test\.tsx?$/.test(file) && !file.startsWith("src/generated/"));
@@ -78,6 +81,12 @@ describe("session checks (E11-5)", () => {
     for (const file of [...OPEN_ROUTES].filter((entry) => /\/api\/(mcp|oauth)\//.test(entry))) {
       expect(read(file), file).toContain("if (!(await connectorSince())) return new Response(null, { status: 404 });");
     }
+  });
+
+  it("checks the tracker token in the tracker endpoint itself", () => {
+    const source = read("src/app/api/tracker/submissions/route.ts");
+    expect(source).toContain("if (!token) return new Response(null, { status: 404 });");
+    expect(source).toContain("if (!authorized(request, token))");
   });
 
   it("defines every route handler with route()", () => {

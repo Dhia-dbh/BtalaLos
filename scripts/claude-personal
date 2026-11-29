@@ -1,0 +1,3 @@
+#!/bin/sh
+# Executable form of the interactive `claude-personal` alias, for services that cannot run shell aliases.
+CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude-personal}" exec claude "$@"

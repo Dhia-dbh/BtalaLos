@@ -139,7 +139,7 @@ export async function runAgentScan({ manual }: { manual: boolean }, context: Job
     try {
       const { data, promptVersion } = await scorePosting(
         provider,
-        { posting: postingText(posting), title: posting.title, company: posting.company, place: posting.place, remote: posting.remote, salary: posting.salary, profile },
+        { posting: postingText(posting), title: posting.title, company: posting.company, place: posting.place, workMode: posting.workMode, employmentType: posting.employmentType, salary: posting.salary, profile },
         { ...options, signal: context.signal },
       );
       const candidate = await prisma.agentCandidate.create({ data: candidateData(posting, data), select: { id: true } });

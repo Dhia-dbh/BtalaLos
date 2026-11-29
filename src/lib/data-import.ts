@@ -1,9 +1,13 @@
 import type { GenerationStage } from "@/lib/generation-telemetry";
 import "server-only";
 
+import { z } from "zod";
+
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { encryptApiKey } from "@/lib/ai/api-key";
-import { EXPORT_FORMAT, EXPORT_SCHEMA_VERSION, EXPORT_SCHEMA_VERSIONS, exportSchema, INSTALL_SETTINGS, SECRET_SETTINGS, type DossierExport } from "@/lib/data-export";
+import { EXPORT_FORMAT, EXPORT_SCHEMA_VERSION, EXPORT_SCHEMA_VERSIONS, exportSchema, INSTALL_SETTINGS, SECRET_SETTINGS, type BtalalosExport } from "@/lib/data-export";
+import { linkedInProfile } from "@/lib/company-research/types";
+import { upgradeFoundPosting } from "@/lib/job-search/search";
 import { encryptSecret, JOB_SOURCE_KEY } from "@/lib/secrets";
 
 // Restoring from an export file (E10-6, SET-10): everything is replaced in
@@ -13,23 +17,23 @@ import { encryptSecret, JOB_SOURCE_KEY } from "@/lib/secrets";
 export type ImportSummary = { applications: number; roles: number; skills: number; themes: number; notes: number };
 
 /** Reads an export file, or says in plain words why it can't be used. */
-export function parseExport(text: string): { ok: true; data: DossierExport } | { ok: false; error: string } {
+export function parseExport(text: string): { ok: true; data: BtalalosExport } | { ok: false; error: string } {
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
-    return { ok: false, error: "That file isn't a Dossier export: it isn't JSON." };
+    return { ok: false, error: "That file isn't a Btalalos export: it isn't JSON." };
   }
   const header = json as { format?: unknown; schemaVersion?: unknown };
   if (typeof json !== "object" || json === null || header.format !== EXPORT_FORMAT) {
-    return { ok: false, error: "That file isn't a Dossier export." };
+    return { ok: false, error: "That file isn't a Btalalos export." };
   }
   if (typeof header.schemaVersion !== "number") return { ok: false, error: "That export has no schema version, so it can't be read." };
   if (header.schemaVersion > EXPORT_SCHEMA_VERSION) {
-    return { ok: false, error: `That export comes from a newer version of Dossier (schema ${header.schemaVersion}). Update this server first.` };
+    return { ok: false, error: `That export comes from a newer version of Btalalos (schema ${header.schemaVersion}). Update this server first.` };
   }
   if (!EXPORT_SCHEMA_VERSIONS.includes(header.schemaVersion)) {
-    return { ok: false, error: `That export's schema version (${header.schemaVersion}) isn't one this version of Dossier can read.` };
+    return { ok: false, error: `That export's schema version (${header.schemaVersion}) isn't one this version of Btalalos can read.` };
   }
   const parsed = exportSchema.safeParse(json);
   if (!parsed.success) {
@@ -40,7 +44,7 @@ export function parseExport(text: string): { ok: true; data: DossierExport } | {
 }
 
 /** What a file holds, for "replace this with that". */
-export function summarizeExport(data: DossierExport): ImportSummary {
+export function summarizeExport(data: BtalalosExport): ImportSummary {
   return {
     applications: data.applications.length,
     roles: data.profile.experience.length,
@@ -77,13 +81,32 @@ const jsonList = (value: unknown) => (Array.isArray(value) ? value : []) as Pris
  * carries one, which is then encrypted with this server's secret. The
  * install's own settings (the usage ping's) stay as they are.
  */
-export async function importExport(db: PrismaClient, data: DossierExport): Promise<void> {
-  const { profile, themes, settings, applications, postings, searches, agentCandidates, startups, startupBlocks, apiKey, jobSourceKeys, packageProfiles, supportingDocuments, preparations, artifacts, browserRuns, generationTraces } = data;
+/**
+ * A recruiter follow-up from a file before version 13 as company research, as
+ * the database migration turned them: its message as the LinkedIn note, its
+ * profiles as recruiters from search results.
+ */
+function researchFromFollowup(entry: NonNullable<BtalalosExport["recruiterFollowups"]>[number]): BtalalosExport["companyResearch"][number] {
+  const candidates = z.array(z.object({ title: z.string().catch(""), url: z.string() })).catch([]).parse(entry.candidates);
+  return {
+    id: entry.id, applicationId: entry.applicationId, status: "READY", error: null, jobId: null, website: "", domain: "", brief: {}, sources: [],
+    researchedWith: "", researchedAt: null, linkedinNote: entry.message.slice(0, 2000), followupEmail: null, followupLetter: null, revision: entry.revision,
+    createdAt: entry.createdAt, updatedAt: entry.updatedAt,
+    contacts: candidates.flatMap((candidate, index) => {
+      const value = linkedInProfile(candidate.url);
+      return value ? [{ id: `${entry.id}-${index}`, name: "", title: candidate.title.slice(0, 300), role: "RECRUITER" as const, channel: "LINKEDIN" as const, value, check: "CITED" as const, sources: [], patternFrom: "", selected: candidate.url === entry.selectedUrl, createdAt: entry.createdAt }] : [];
+    }),
+  };
+}
+
+export async function importExport(db: PrismaClient, data: BtalalosExport): Promise<void> {
+  const { profile, themes, settings, applications, postings, searches, agentCandidates, startups, startupBlocks, apiKey, jobSourceKeys, packageProfiles, supportingDocuments, preparations, artifacts, browserRuns, generationTraces, recruiterFollowups, companyResearch } = data;
   const fromFile: Record<string, string | null> = {
     apiKeyEnc: apiKey ? encryptApiKey(apiKey) : null,
     jsearchKeyEnc: jobSourceKeys?.jsearch ? encryptSecret(JOB_SOURCE_KEY, jobSourceKeys.jsearch) : null,
     adzunaKeyEnc: jobSourceKeys?.adzuna ? encryptSecret(JOB_SOURCE_KEY, jobSourceKeys.adzuna) : null,
     freehireKeyEnc: jobSourceKeys?.freehire ? encryptSecret(JOB_SOURCE_KEY, jobSourceKeys.freehire) : null,
+    braveSearchKeyEnc: jobSourceKeys?.brave ? encryptSecret(JOB_SOURCE_KEY, jobSourceKeys.brave) : null,
   };
   const keptKeys = [...SECRET_SETTINGS.filter((key) => !fromFile[key]), ...INSTALL_SETTINGS];
   await db.$transaction(
@@ -151,6 +174,7 @@ export async function importExport(db: PrismaClient, data: DossierExport): Promi
           ...omit(application, "events", "documents", "messages", "notes", "facts", "userNote"),
           extracted: json(application.extracted),
           match: json(application.match),
+          submission: json(application.submission),
         })),
       });
       await tx.generationTrace.createMany({ data: generationTraces.filter((entry) => applications.some((application) => application.id === entry.applicationId)).map((entry) => ({ ...entry, stages: (entry.stages as GenerationStage[]).map((stage) => stage.status === "RUNNING" ? { ...stage, status: "FAILED", finishedAt: stage.calls.at(-1)?.finishedAt ?? stage.startedAt } : stage) as unknown as Prisma.InputJsonValue })) });
@@ -159,6 +183,21 @@ export async function importExport(db: PrismaClient, data: DossierExport): Promi
       for (const entry of browserRuns) {
         const { events, ...record } = entry;
         await tx.browserRun.create({ data: { ...record, snapshot: record.snapshot as Prisma.InputJsonValue, status: ["SUBMITTED", "CANCELLED"].includes(record.status) ? record.status : "CANCELLED", activeKey: null, approvedHash: null, jobId: null, error: "Restored history cannot resume host browser operations.", events: { create: events.map((event) => ({ ...event, data: event.data as Prisma.InputJsonValue })) } } });
+      }
+      for (const { contacts, ...entry } of [...companyResearch, ...(recruiterFollowups ?? []).map(researchFromFollowup)]) {
+        await tx.companyResearch.create({
+          data: {
+            ...entry,
+            // Research under way didn't survive the export: it can be run again.
+            status: ["QUEUED", "RUNNING"].includes(entry.status) ? "FAILED" : entry.status,
+            jobId: null,
+            brief: (entry.brief ?? {}) as Prisma.InputJsonValue,
+            sources: (entry.sources ?? []) as Prisma.InputJsonValue,
+            followupEmail: (entry.followupEmail ?? Prisma.DbNull) as Prisma.InputJsonValue,
+            followupLetter: (entry.followupLetter ?? Prisma.DbNull) as Prisma.InputJsonValue,
+            contacts: { create: contacts.map((contact) => ({ ...contact, sources: (contact.sources ?? []) as Prisma.InputJsonValue })) },
+          },
+        });
       }
       await tx.statusEvent.createMany({
         data: applications.flatMap((application) => application.events.map((event) => ({ ...event, applicationId: application.id }))),
@@ -205,7 +244,8 @@ export async function importExport(db: PrismaClient, data: DossierExport): Promi
         data: postings.map((posting) => ({ ...posting, applicationId: posting.applicationId && applicationIds.has(posting.applicationId) ? posting.applicationId : null })),
       });
       await tx.postingSearch.createMany({
-        data: searches.map((search) => ({ ...search, query: (search.query ?? {}) as Prisma.InputJsonValue, postings: (search.postings ?? []) as Prisma.InputJsonValue })),
+        // Postings from files before version 13 have a remote flag instead of work mode, contract and deadline.
+        data: searches.map((search) => ({ ...search, query: (search.query ?? {}) as Prisma.InputJsonValue, coverage: json(search.coverage), postings: (Array.isArray(search.postings) ? search.postings.map(upgradeFoundPosting) : []) as Prisma.InputJsonValue })),
       });
       // The job agent's candidates (E16), so what it saw stays seen; a draft that isn't in the file leaves it unlinked.
       await tx.agentCandidate.createMany({

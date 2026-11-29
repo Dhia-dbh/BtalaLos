@@ -7,7 +7,7 @@ import { loadSettings } from "@/lib/settings-data";
 
 import type { RequestContext, SourceCredentials } from "./adapter";
 import { JobSearchError, jobSearchError } from "./errors";
-import type { JobSource, JSearchHost } from "./search";
+import type { CompanyBoard, JobSource, JSearchHost, SearchSource } from "./search";
 import { ARBEITSAGENTUR_NOTE, SOURCE_INFO, type JobKeyState, type JobSearchSettingsView } from "./sources";
 
 // Which job source to search, and with which key (E14-4): what's saved in
@@ -16,7 +16,7 @@ import { ARBEITSAGENTUR_NOTE, SOURCE_INFO, type JobKeyState, type JobSearchSetti
 
 export type JobSearchConfig = {
   /** The source in effect; null while job search is off. */
-  source: JobSource | null;
+  source: SearchSource | null;
   /** Whether the choice is saved in Settings, rather than coming from DOSSIER_JOBS_SOURCE. */
   saved: boolean;
   jsearch: { key: string | null; host: JSearchHost; keyState: JobKeyState };
@@ -27,15 +27,17 @@ export type JobSearchConfig = {
    * when its note was accepted. Its searches wait until then.
    */
   arbeitsagentur: { offered: boolean; acceptedAt: string | null };
+  /** Company boards' watchlist. */
+  companyBoards: CompanyBoard[];
 };
 
-type SavedJobSettings = Pick<SettingsData, "jobSource" | "jsearchKeyEnc" | "jsearchHost" | "adzunaAppId" | "adzunaKeyEnc" | "freehireKeyEnc" | "arbeitsagenturAcceptedAt">;
+type SavedJobSettings = Pick<SettingsData, "jobSource" | "jsearchKeyEnc" | "jsearchHost" | "adzunaAppId" | "adzunaKeyEnc" | "freehireKeyEnc" | "arbeitsagenturAcceptedAt" | "companyBoards">;
 type JobEnv = Pick<
   Env,
   "DOSSIER_JOBS_SOURCE" | "DOSSIER_JSEARCH_KEY" | "DOSSIER_JSEARCH_HOST" | "DOSSIER_ADZUNA_APP_ID" | "DOSSIER_ADZUNA_KEY" | "DOSSIER_FREEHIRE_KEY" | "DOSSIER_JOBS_ARBEITSAGENTUR"
 >;
 
-const FROM_ENV: Record<NonNullable<Env["DOSSIER_JOBS_SOURCE"]>, JobSource | null> = {
+const FROM_ENV: Record<NonNullable<Env["DOSSIER_JOBS_SOURCE"]>, SearchSource | null> = {
   jsearch: "JSEARCH",
   adzuna: "ADZUNA",
   freehire: "FREEHIRE",
@@ -75,6 +77,7 @@ export function resolveJobSearchConfig(saved: SavedJobSettings, source: JobEnv, 
     },
     freehire: keyOf(saved.freehireKeyEnc, source.DOSSIER_FREEHIRE_KEY, secret),
     arbeitsagentur: { offered, acceptedAt: saved.arbeitsagenturAcceptedAt },
+    companyBoards: saved.companyBoards,
   };
 }
 
@@ -143,5 +146,16 @@ export function credentialsFor<S extends JobSource>(config: JobSearchConfig, sou
       if (!config.arbeitsagentur.acceptedAt) throw jobSearchError("not-accepted", source);
       return {} as SourceCredentials[S];
     }
+    case "COMPANY_BOARDS": {
+      if (!config.companyBoards.length) throw new JobSearchError("no-key", "Add the companies to follow in Settings → Job search → Company boards.");
+      return { boards: config.companyBoards } as SourceCredentials[S];
+    }
+    case "ARBEITNOW":
+    case "REMOTIVE":
+    case "JOBICY":
+    case "REMOTEOK":
+    case "WEWORKREMOTELY":
+    case "AGENT":
+      return {} as SourceCredentials[S];
   }
 }

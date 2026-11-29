@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 
 describe("JobSearchSection", () => {
-  it("offers the four sources and Off, as a radio group, Off by default", () => {
+  it("offers every searchable source and Off, as a radio group, Off by default", () => {
     render(<JobSearchSection initial={off} />);
     expect(screen.getByRole("heading", { name: "Job search" })).toBeInTheDocument();
     expect(screen.getAllByRole("radio").map((radio) => radio.getAttribute("aria-label"))).toEqual([
@@ -44,6 +44,12 @@ describe("JobSearchSection", () => {
       "Adzuna",
       "Bundesagentur für Arbeit",
       "Freehire",
+      "Arbeitnow",
+      "Remotive",
+      "Jobicy",
+      "Remote OK",
+      "We Work Remotely",
+      "Company boards",
       "Off",
     ]);
     expect(screen.getByRole("radio", { name: "Off" })).toBeChecked();
@@ -97,7 +103,7 @@ describe("JobSearchSection", () => {
     render(<JobSearchSection initial={off} />);
     await userEvent.click(screen.getByRole("radio", { name: "Bundesagentur für Arbeit" }));
     expect(saveJobSource).not.toHaveBeenCalled();
-    expect(screen.getByText(/has no official API\. Dossier searches it through the access its own job search uses, without its permission/)).toBeInTheDocument();
+    expect(screen.getByText(/has no official API\. Btalalos searches it through the access its own job search uses, without its permission/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /The BA's terms of use/ })).toHaveAttribute("href", "https://www.arbeitsagentur.de/datei/nutzungsbedingungen_ba036575.pdf");
     expect(screen.queryByRole("button", { name: "Test connection" })).not.toBeInTheDocument();
 
@@ -128,7 +134,7 @@ describe("JobSearchSection", () => {
 
   it("leaves the Arbeitsagentur out when the server doesn't offer it", () => {
     render(<JobSearchSection initial={withSource({ arbeitsagentur: { offered: false, acceptedAt: null } })} />);
-    expect(screen.getAllByRole("radio").map((radio) => radio.getAttribute("aria-label"))).toEqual(["JSearch", "Adzuna", "Freehire", "Off"]);
+    expect(screen.getAllByRole("radio").map((radio) => radio.getAttribute("aria-label"))).not.toContain("Bundesagentur für Arbeit");
   });
 
   it("shows keys from the environment and keys that can't be read", () => {

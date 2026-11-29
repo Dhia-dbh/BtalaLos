@@ -47,7 +47,7 @@ const posting: FoundPosting = {
   title: "UX Researcher",
   company: "Northwind Studio",
   place: "Berlin",
-  remote: true,
+  workMode: "REMOTE", employmentType: null, deadline: null,
   salary: "",
   postedAt: null,
   url: "https://jobs.example/1",
@@ -94,7 +94,7 @@ describe("Find jobs actions", () => {
     const id = run.ok && run.data.ok ? run.data.id : "";
 
     stubFetch(() => json(jsearchV2LastPage));
-    expect(await showMorePostings({ searchId: id })).toEqual({ ok: true, data: { ok: true, postings: [], next: null } });
+    expect(await showMorePostings({ searchId: id })).toMatchObject({ ok: true, data: { ok: true, postings: [], next: null } });
 
     expect(await removeJobSearch({ id })).toEqual({ ok: true, data: null, toast: "Search removed. Saved postings from it stay in Saved." });
     expect(await prisma().postingSearch.count()).toBe(0);

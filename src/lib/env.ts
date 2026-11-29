@@ -8,7 +8,7 @@ import { isPasswordHash } from "@/lib/auth/password-hash";
 
 const SECRET_MIN_LENGTH = 32;
 const GENERATE_SECRET = "for example the output of `openssl rand -base64 32`";
-const HASH_PASSWORD = "Make one with `docker run --rm -it ghcr.io/aientech/dossier hash-password`";
+const HASH_PASSWORD = "Make one with `docker run --rm -it btalalos:local hash-password`";
 
 export const AI_PROVIDERS = ["local", "openai", "anthropic", "mistral", "lmstudio"] as const;
 export const JOB_SOURCE_NAMES = ["jsearch", "adzuna", "arbeitsagentur", "freehire", "off"] as const;
@@ -72,7 +72,7 @@ const schema = z.object({
         error: "DOSSIER_BACKUP_RETENTION_DAYS must be at least 1.",
       }),
     ),
-  // The daily usage ping (usage-ping.ts): unset, Dossier asks after
+  // The daily usage ping (usage-ping.ts): unset, Btalalos asks after
   // sign-in and sends nothing before a yes; on or off answers for good.
   DOSSIER_TELEMETRY: optional(
     z
@@ -137,10 +137,15 @@ const schema = z.object({
   // Never echo the secret.
   DOSSIER_GOOGLE_CLIENT_ID: optional(z.string().trim()),
   DOSSIER_GOOGLE_CLIENT_SECRET: optional(z.string().trim()),
-  // The address Dossier is reached at, e.g. https://dossier.example.com, for
+  // The address Btalalos is reached at, e.g. https://dossier.example.com, for
   // Google's redirect. Defaults to the address of the request that connects.
   DOSSIER_PUBLIC_URL: optional(
     z.url({ protocol: /^https?$/, error: "DOSSIER_PUBLIC_URL must be an http:// or https:// URL." }).transform((url) => url.replace(/\/+$/, "")),
+  ),
+  // Shared with the application-tracker browser extension (scripts/tracker/install.mjs).
+  // Unset, /api/tracker answers 404.
+  DOSSIER_TRACKER_TOKEN: optional(
+    z.string().trim().min(32, { error: "DOSSIER_TRACKER_TOKEN must be at least 32 characters." }).regex(/^\S+$/, { error: "DOSSIER_TRACKER_TOKEN must not contain whitespace." }),
   ),
   // For the end-to-end tests only: sends every job source's requests to
   // <url>/<source> instead, where a fake source answers (e2e/fake-jobs.mts).
@@ -215,7 +220,7 @@ export function checkEnvOnStartup(): void {
   } catch (error) {
     if (!(error instanceof EnvError)) throw error;
     for (const problem of error.problems) {
-      console.error(`Dossier can't start: ${problem}`);
+      console.error(`Btalalos can't start: ${problem}`);
     }
     process.exit(1);
   }

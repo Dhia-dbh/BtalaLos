@@ -148,6 +148,30 @@ describe("importExport (E10-6)", () => {
     expect(await prisma().posting.findFirstOrThrow({ where: { externalId: "job-1" } })).toMatchObject({ applicationId: null });
   });
 
+  it("keeps a posting's work mode, contract, deadline and opened date, and reads a version 12 file's remote flag ", async () => {
+    await prisma().posting.create({ data: { source: "JSEARCH", externalId: "job-1", workMode: "HYBRID", employmentType: "CONTRACT", deadline: new Date("2026-12-15T00:00:00Z"), openedAt: now, savedAt: now } });
+    const file = await asFile();
+    await prisma().posting.deleteMany();
+    await importExport(prisma(), file);
+    expect(await prisma().posting.findFirstOrThrow({ select: { workMode: true, employmentType: true, deadline: true, openedAt: true } })).toEqual({ workMode: "HYBRID", employmentType: "CONTRACT", deadline: new Date("2026-12-15T00:00:00Z"), openedAt: now });
+
+    const exported = JSON.parse(JSON.stringify(await buildExport(prisma(), { now })));
+    const old = {
+      ...exported,
+      schemaVersion: 12,
+      postings: exported.postings.map((posting: Record<string, unknown>) => ({ ...Object.fromEntries(Object.entries(posting).filter(([key]) => !["workMode", "employmentType", "deadline", "openedAt"].includes(key))), remote: true })),
+      searches: [{ id: "s1", source: "JSEARCH", query: {}, postings: [{ externalId: "a", remote: true }, { externalId: "b", remote: false }], found: 2, next: null, createdAt: now.toISOString(), updatedAt: now.toISOString() }],
+    };
+    const parsed = parseExport(JSON.stringify(old));
+    if (!parsed.ok) throw new Error(parsed.error);
+    await importExport(prisma(), parsed.data);
+    expect(await prisma().posting.findFirstOrThrow({ select: { workMode: true, employmentType: true, deadline: true, openedAt: true } })).toEqual({ workMode: "REMOTE", employmentType: null, deadline: null, openedAt: null });
+    expect((await prisma().postingSearch.findFirstOrThrow()).postings).toEqual([
+      { externalId: "a", workMode: "REMOTE", employmentType: null, deadline: null },
+      { externalId: "b", workMode: null, employmentType: null, deadline: null },
+    ]);
+  });
+
   it("restores past searches with what they found (E14-10)", async () => {
     await prisma().postingSearch.create({
       data: { source: "JSEARCH", query: { keywords: "designer" }, postings: [{ externalId: "job-1" }], found: 1, next: "cursor:2", createdAt: now },
@@ -344,11 +368,11 @@ describe("importExport (E10-6)", () => {
 describe("parseExport (E10-6)", () => {
   it("explains what's wrong with a file", async () => {
     const good = JSON.parse(JSON.stringify(await buildExport(prisma(), { now })));
-    expect(parseExport("not json")).toEqual({ ok: false, error: "That file isn't a Dossier export: it isn't JSON." });
-    expect(parseExport(JSON.stringify({ hello: "world" }))).toEqual({ ok: false, error: "That file isn't a Dossier export." });
+    expect(parseExport("not json")).toEqual({ ok: false, error: "That file isn't a Btalalos export: it isn't JSON." });
+    expect(parseExport(JSON.stringify({ hello: "world" }))).toEqual({ ok: false, error: "That file isn't a Btalalos export." });
     expect(parseExport(JSON.stringify({ ...good, schemaVersion: EXPORT_SCHEMA_VERSION + 1 }))).toEqual({
       ok: false,
-      error: `That export comes from a newer version of Dossier (schema ${EXPORT_SCHEMA_VERSION + 1}). Update this server first.`,
+      error: `That export comes from a newer version of Btalalos (schema ${EXPORT_SCHEMA_VERSION + 1}). Update this server first.`,
     });
     expect(parseExport(JSON.stringify({ ...good, schemaVersion: 0 }))).toMatchObject({ ok: false, error: expect.stringMatching(/isn't one this version/) });
     const damaged = { ...good, applications: [{ ...good.applications[0], status: "MAYBE" }] };

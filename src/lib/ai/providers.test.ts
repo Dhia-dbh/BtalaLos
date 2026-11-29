@@ -99,8 +99,20 @@ describe("OpenAICompatibleProvider", () => {
     expect(await provider.listModelOptions()).toEqual([{ id: "codex-test", name: "Codex Test", thinkingEfforts: ["low", "medium", "ultra"], defaultThinkingEffort: "low" }]);
   });
 
-  it("reports an unsupported selected effort without retrying with a different one", async () => {
-    const requests = stubFetch(() => json({ error: { code: "codex_effort", message: "Unsupported reasoning_effort" } }, { status: 400 }));
+  it("reads Claude bridge thinking levels and ignores them from other servers", async () => {
+    stubFetch(() => json({ object: "list", data: [
+      { id: "sonnet", owned_by: "claude-code", display_name: "Claude Sonnet (latest)", reasoning_efforts: ["low", "medium", "high"], default_reasoning_effort: "medium" },
+      { id: "other", owned_by: "someone", reasoning_efforts: ["low"], default_reasoning_effort: "low" },
+    ] }));
+    const provider = new OpenAICompatibleProvider("OPENAI", "http://host.docker.internal:8790/v1", "local", null, 60_000);
+    expect(await provider.listModelOptions()).toEqual([
+      { id: "other", name: "other", thinkingEfforts: [], defaultThinkingEffort: null },
+      { id: "sonnet", name: "Claude Sonnet (latest)", thinkingEfforts: ["low", "medium", "high"], defaultThinkingEffort: "medium" },
+    ]);
+  });
+
+  it.each(["codex_effort", "claude_effort"])("reports an unsupported selected effort (%s) without retrying with a different one", async (code) => {
+    const requests = stubFetch(() => json({ error: { code, message: "Unsupported reasoning_effort" } }, { status: 400 }));
     const provider = new OpenAICompatibleProvider("OPENAI", "http://host.docker.internal:8787/v1", "local", "codex-test", 60_000, "ultra");
     expect(await failure(provider.complete(ask))).toMatchObject({ kind: "config", message: expect.stringContaining("thinking effort supported") });
     expect(requests).toHaveLength(1);
@@ -116,6 +128,16 @@ describe("OpenAICompatibleProvider", () => {
     ["codex_context", 413, "too-long", "more text"],
     ["codex_output", 502, "invalid-output", "expected shape"],
     ["codex_failed", 502, "provider", "host service logs"],
+    ["claude_bridge_auth", 401, "auth", "Claude bridge rejected"],
+    ["claude_auth_required", 503, "config", "claude-personal auth login"],
+    ["claude_unavailable", 503, "config", "DOSSIER_CLAUDE_BIN"],
+    ["claude_quota", 429, "rate-limited", "Claude subscription"],
+    ["claude_busy", 429, "busy", "three requests"],
+    ["claude_timeout", 504, "timeout", "too long"],
+    ["claude_model", 404, "model", "codex-test"],
+    ["claude_context", 413, "too-long", "more text"],
+    ["claude_output", 502, "invalid-output", "expected shape"],
+    ["claude_failed", 502, "provider", "host service logs"],
   ])("maps bridge error %s without exposing its raw message", async (code, status, kind, message) => {
     const requests = stubFetch(() => json({ error: { code, message: "private request or credential" } }, { status: Number(status) }));
     const provider = new OpenAICompatibleProvider("OPENAI", "http://host.docker.internal:8787/v1", "local-token", "codex-test", 60_000);
@@ -410,7 +432,7 @@ describe("LmStudioProvider", () => {
     ]);
     await make("roomy/model").complete(ask);
     const error = await failure(make("tight/model").complete(ask));
-    expect(error).toMatchObject({ kind: "config", message: expect.stringContaining("loaded with 4,096 tokens of context, and Dossier needs 16,384") });
+    expect(error).toMatchObject({ kind: "config", message: expect.stringContaining("loaded with 4,096 tokens of context, and Btalalos needs 16,384") });
     expect(requests.some((request) => request.url.pathname === "/api/v1/models/load")).toBe(false);
     expect(requests.filter((request) => request.url.pathname === "/v1/chat/completions")).toHaveLength(1);
   });

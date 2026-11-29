@@ -1,4 +1,5 @@
 "use client";
+import type { ApplicationType } from "@/lib/application-type";
 import { EmailDraftingSelect } from "./email-drafting-select";
 import type { EmailDraftMode } from "@/lib/email-drafting";
 import Link from "next/link";
@@ -29,8 +30,10 @@ export function NewLatex({
   globalEmailDraftMode?: EmailDraftMode;
 }) {
   const router = useRouter();
+  const [applicationType, setApplicationType] = useState<ApplicationType>("PHD");
   const [emailDraftMode, setEmailDraftMode] = useState<EmailDraftMode | null>(null);
-  const [cli, setCli] = useState<CliOptions>(initialCli);
+  const [cliOverride, setCli] = useState<CliOptions | null>(null);
+  const cli = cliOverride ?? initialCli;
   const [posting, setPosting] = useState(initialPosting),
     [postingUrl, setPostingUrl] = useState(initialUrl),
     [profileId, setProfileId] = useState("");
@@ -46,11 +49,12 @@ export function NewLatex({
         try {
           const result = await preparationRequest<{ id: string }>("create", {
             posting,
+            applicationType,
             postingUrl,
             profileId,
             emailDraftMode,
             instructions,
-            ...(cli.model ? { cli } : {}),
+            ...(cli.model ? { cli: { provider: cli.provider, model: cli.model, effort: cli.effort } } : {}),
           });
           router.push(`/applications/${result.id}`);
         } catch (error) {
@@ -60,6 +64,7 @@ export function NewLatex({
         }
       }}
     >
+      <Select label="Application type" value={applicationType} onChange={(event) => setApplicationType(event.target.value as ApplicationType)}><option value="PHD">PhD — tailor CV and letter</option><option value="JOB">Job — keep CV, write letter</option></Select>
       <Select
         label="Document mode"
         value="LATEX"
@@ -69,7 +74,7 @@ export function NewLatex({
           router.push(`/new?${query}`);
         }}
       >
-        <option value="NATIVE">Dossier documents</option>
+        <option value="NATIVE">Btalalos documents</option>
         <option value="LATEX">LaTeX project</option>
       </Select>
       <Card className="flex flex-col gap-4">
@@ -106,6 +111,9 @@ export function NewLatex({
           ))}
         </Select>
         <EmailDraftingSelect value={emailDraftMode} globalMode={globalEmailDraftMode} onChange={setEmailDraftMode} disabled={busy} />
+        <p className="text-sm text-muted">
+          Defaults come from Settings → LaTeX project. Changes here apply only to this application.
+        </p>
         <CliPicker value={cli} onChange={setCli} disabled={busy} />
         <Textarea
           label="Tailoring instructions (optional)"
@@ -115,13 +123,12 @@ export function NewLatex({
           maxLength={4000}
         />
         <p className="text-sm text-muted">
-          Preparation runs automatically through analysis, one-page CV and cover
-          letter, merged PDF, and email drafting according to your selected policy.
+          {applicationType === "JOB" ? "Preparation keeps your base CV unchanged and writes a cover letter." : "Preparation tailors your CV and cover letter."} A merged PDF and email drafting follow your selected policy.
         </p>
         <div className="flex flex-wrap items-center gap-4">
           <Button
             type="submit"
-            disabled={busy || !profiles.length || !configured}
+            disabled={busy || !profiles.length || !configured || !cli.model.trim()}
           >
             {busy ? "Starting preparation…" : "Prepare application"}
           </Button>

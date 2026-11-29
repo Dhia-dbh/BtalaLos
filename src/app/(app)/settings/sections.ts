@@ -2,6 +2,7 @@
 export const SETTINGS_SECTIONS = [
   { id: "ai", label: "AI provider" },
   { id: "prompts", label: "Prompts" },
+  { id: "answers", label: "Application answers" },
   { id: "jobs", label: "Job search" },
   { id: "agent", label: "Job agent" },
   { id: "email", label: "Email drafting" },

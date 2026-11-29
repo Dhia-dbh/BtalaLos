@@ -14,7 +14,7 @@ const input = {
   title: "Senior Product Designer",
   company: "Ledgerly",
   place: "Amsterdam",
-  remote: false,
+  workMode: null, employmentType: null,
   salary: "€75,000–€90,000",
   profile,
 };

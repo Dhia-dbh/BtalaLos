@@ -53,3 +53,21 @@ test("keeps additional profile information after reload and renders accessible e
     await page.screenshot({ path: testInfo.outputPath(`prompts-${scheme}.png`), fullPage: true });
   }
 });
+
+test("keeps job and PhD letter instructions separate across reloads", async ({ page }, testInfo) => {
+  await page.goto("/settings?section=prompts");
+  await page.getByRole("radio", { name: "LaTeX preparation" }).click();
+  const phd = await page.getByLabel("Motivation letter prompt").inputValue();
+  await expect(page.getByLabel("PhD letter maximum pages")).toHaveValue("2");
+  await page.getByRole("radio", { name: "Job", exact: true }).click();
+  await page.getByLabel("Motivation letter prompt").fill("Use supported engineering examples and preserve the job template.");
+  await page.getByLabel("Motivation letter prompt").blur();
+  await expect(page.getByText("Saved just now").first()).toBeVisible();
+  await page.getByRole("radio", { name: "PhD", exact: true }).click();
+  await expect(page.getByLabel("Motivation letter prompt")).toHaveValue(phd);
+  await page.reload();
+  await page.getByRole("radio", { name: "Job", exact: true }).click();
+  await page.getByRole("radio", { name: "LaTeX preparation" }).click();
+  await expect(page.getByLabel("Motivation letter prompt")).toHaveValue("Use supported engineering examples and preserve the job template.");
+  await page.screenshot({ path: testInfo.outputPath("job-prompts.png"), fullPage: true });
+});

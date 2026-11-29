@@ -388,6 +388,10 @@ enum FunnelStage {
 }
 
 model Application {
+  applicationType     String                @default("PHD")
+  formAnswers         Json                  @default("[]")
+  /// How it was submitted: channel, portal link and account (submissionSchema).
+  submission          Json?
   id                  String                @id @default(cuid())
   /// Whether the user made it, or the job agent prepared it (E16).
   origin              ApplicationOrigin     @default(MANUAL)
@@ -460,6 +464,7 @@ model Application {
   preparations        PreparationRun[]
   artifacts           ApplicationArtifact[]
   browserRuns         BrowserRun[]
+  companyResearch     CompanyResearch?
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
 
@@ -536,20 +541,101 @@ model ApplicationArtifact {
   @@unique([applicationId, role, version])
 }
 
+/// The company behind an application, researched by the research agent after
+/// the application is sent: what it does (for follow-up letters) and the
+/// people to contact, each detail with the page it came from.
+model CompanyResearch {
+  id             String           @id @default(cuid())
+  applicationId  String           @unique
+  application    Application      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  /// QUEUED | RUNNING | READY | FAILED
+  status         String           @default("QUEUED")
+  error          String?
+  jobId          String?
+  website        String           @default("")
+  domain         String           @default("")
+  /// { summary, products, teams, stack, values }, each { text, sources }.
+  brief          Json             @default("{}")
+  /// The pages the agent cited: [{ url, checked }].
+  sources        Json             @default("[]")
+  researchedWith String           @default("")
+  researchedAt   DateTime?
+  /// The last LinkedIn note written, at most 200 characters.
+  linkedinNote   String           @default("")
+  /// The last follow-up email written: { subject, body }.
+  followupEmail  Json?
+  /// A native application's follow-up letter, as letter units.
+  followupLetter Json?
+  revision       Int              @default(1)
+  contacts       CompanyContact[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([status, createdAt])
+}
+
+/// Who to contact at the company.
+enum ContactRole {
+  RECRUITER
+  TALENT_ACQUISITION
+  LEAD_DEVELOPER
+  CEO
+}
+
+enum ContactChannel {
+  EMAIL
+  LINKEDIN
+  GITHUB
+}
+
+/// How Btalalos knows a contact detail: VERIFIED on a fetched page or by the
+/// service itself, GUESSED from the company's published address pattern, or
+/// CITED from search results it can't open (LinkedIn).
+enum ContactCheck {
+  VERIFIED
+  GUESSED
+  CITED
+}
+
+/// One way to reach one person at the company.
+model CompanyContact {
+  id          String          @id @default(cuid())
+  researchId  String
+  research    CompanyResearch @relation(fields: [researchId], references: [id], onDelete: Cascade)
+  name        String          @default("")
+  title       String          @default("")
+  role        ContactRole
+  channel     ContactChannel
+  /// Lower-case email, https://www.linkedin.com/in/<slug>/ or https://github.com/<login>.
+  value       String
+  check       ContactCheck
+  /// The pages it came from.
+  sources     Json            @default("[]")
+  /// For a GUESSED email: the published address whose pattern was used.
+  patternFrom String          @default("")
+  /// Chosen by the user for its channel's icon, over the role order.
+  selected    Boolean         @default(false)
+  createdAt   DateTime        @default(now())
+
+  @@unique([researchId, channel, value])
+  @@index([researchId, role])
+  @@index([createdAt])
+}
+
 model BrowserRun {
-  id            String       @id @default(cuid())
+  id            String         @id @default(cuid())
   applicationId String?
-  application   Application? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  application   Application?   @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   kind          String
-  status        String       @default("QUEUED")
-  activeKey     String?      @unique
-  revision      Int          @default(1)
+  status        String         @default("QUEUED")
+  activeKey     String?        @unique
+  revision      Int            @default(1)
   approvedHash  String?
   snapshot      Json
   error         String?
   jobId         String?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
   finishedAt    DateTime?
   events        BrowserEvent[]
 
@@ -683,49 +769,83 @@ model Note {
 
 // ─── Job search (E14) ────────────────────────────────────────────────────────
 
-/// The job sources Find jobs can search (E14-1 to E14-3).
+/// Where the work happens, when a posting says so. Hybrid has no schema.org
+/// value, so only sources that say it give it.
+enum WorkMode {
+  ONSITE
+  HYBRID
+  REMOTE
+}
+
+/// A posting's kind of contract, when the source says.
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  TEMPORARY
+  INTERNSHIP
+  APPRENTICESHIP
+  FREELANCE
+}
+
+/// The job sources Find jobs can search (E14-1 to E14-3), and AGENT: postings
+/// the research agent found on job boards and Btalalos checked.
 enum PostingSource {
   JSEARCH
   ADZUNA
   FREEHIRE
   ARBEITSAGENTUR
+  ARBEITNOW
+  REMOTIVE
+  JOBICY
+  REMOTEOK
+  WEWORKREMOTELY
+  COMPANY_BOARDS
+  AGENT
 }
 
 /// A posting from Find jobs that the user kept (E14-5): saved, dismissed, or
 /// started an application from. Plain search results aren't stored. The
 /// fields follow the posting shape in src/lib/job-search/search.ts.
 model Posting {
-  id            String        @id @default(cuid())
-  source        PostingSource
+  id             String          @id @default(cuid())
+  source         PostingSource
   /// The source's own id for it.
-  externalId    String
-  title         String        @default("")
-  company       String        @default("")
-  place         String        @default("")
+  externalId     String
+  title          String          @default("")
+  company        String          @default("")
+  place          String          @default("")
   /// Null when the source doesn't say.
-  remote        Boolean?
+  workMode       WorkMode?
+  employmentType EmploymentType?
+  /// The last day to apply, when the source says.
+  deadline       DateTime?       @db.Date
   /// As the source writes it.
-  salary        String        @default("")
-  postedAt      DateTime?
+  salary         String          @default("")
+  postedAt       DateTime?
   /// Where to read it or apply; always http(s).
-  url           String        @default("")
+  url            String          @default("")
   /// Where the source found it, e.g. "LinkedIn".
-  via           String        @default("")
-  description   String        @default("")
+  via            String          @default("")
+  description    String          @default("")
   /// False while the description is only the start of the posting.
-  complete      Boolean       @default(false)
-  savedAt       DateTime?
+  complete       Boolean         @default(false)
+  savedAt        DateTime?
   /// Dismissed postings stay out of later searches.
-  dismissedAt   DateTime?
+  dismissedAt    DateTime?
+  /// Last opened in the shared Chrome to apply; the tracker extension's
+  /// submission report is matched back to it by link.
+  openedAt       DateTime?
   /// The application made from it; deleting the application keeps the posting.
-  applicationId String?       @unique
-  application   Application?  @relation(fields: [applicationId], references: [id], onDelete: SetNull)
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  applicationId  String?         @unique
+  application    Application?    @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   @@unique([source, externalId])
   @@index([savedAt])
   @@index([dismissedAt])
+  @@index([openedAt])
 }
 
 /// A posting pasted into New application and handed to Claude chat (#221):
@@ -748,39 +868,41 @@ model ClaudePaste {
 /// it. Kept after it's dismissed, trimmed to what dedupe needs, so the same
 /// posting never comes back.
 model AgentCandidate {
-  id            String               @id @default(cuid())
-  source        PostingSource
+  id             String               @id @default(cuid())
+  source         PostingSource
   /// The source's own id for it.
-  externalId    String
-  title         String               @default("")
-  company       String               @default("")
-  place         String               @default("")
-  remote        Boolean?
-  salary        String               @default("")
-  postedAt      DateTime?
+  externalId     String
+  title          String               @default("")
+  company        String               @default("")
+  place          String               @default("")
+  workMode       WorkMode?
+  employmentType EmploymentType?
+  deadline       DateTime?            @db.Date
+  salary         String               @default("")
+  postedAt       DateTime?
   /// Where to read it or apply; always http(s).
-  url           String               @default("")
-  via           String               @default("")
+  url            String               @default("")
+  via            String               @default("")
   /// Plain text, as the source gave it.
-  description   String               @default("")
-  complete      Boolean              @default(false)
+  description    String               @default("")
+  complete       Boolean              @default(false)
   /// 0–100: how well the posting fits the profile (score-posting).
-  score         Int                  @default(0)
+  score          Int                  @default(0)
   /// Why it fits, as a JSON list of strings.
-  reasons       Json?
+  reasons        Json?
   /// What gives pause, as a JSON list of strings.
-  redFlags      Json?
-  status        AgentCandidateStatus @default(SCORED)
+  redFlags       Json?
+  status         AgentCandidateStatus @default(SCORED)
   /// Why preparing a draft failed, if it did.
-  error         String?
+  error          String?
   /// The tailored draft made from it.
-  applicationId String?              @unique
-  application   Application?         @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  applicationId  String?              @unique
+  application    Application?         @relation(fields: [applicationId], references: [id], onDelete: SetNull)
   /// A hash of the link without tracking parameters, else of company, title
   /// and place: the same job from another source or a later run matches.
-  dedupeKey     String               @unique
-  createdAt     DateTime             @default(now())
-  updatedAt     DateTime             @updatedAt
+  dedupeKey      String               @unique
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
 
   @@unique([source, externalId])
   @@index([status, score])
@@ -815,6 +937,7 @@ model PostingSearch {
   query     Json
   /// The postings found, in order (foundPostingSchema[]); "Show more" adds to them.
   postings  Json
+  coverage  Json?
   /// How many postings it holds, for the Past searches list.
   found     Int           @default(0)
   /// What to ask the source for the next page; null on the last one.
@@ -940,48 +1063,48 @@ enum ReplyKind {
 /// A mail in Gmail about an application, or one that may be (E15-3). Only
 /// the text is kept, not attachments.
 model EmailMessage {
-  id              String             @id @default(cuid())
-  gmailId         String             @unique
-  mailbox         String             @default("")
+  id               String             @id @default(cuid())
+  gmailId          String             @unique
+  mailbox          String             @default("")
   browserMessageId String?
   browserThreadUrl String?
-  threadId        String
+  threadId         String
   /// Null while it isn't linked to an application ("Needs a look").
   /// Deleting the application deletes its mail, as it does its documents.
-  applicationId   String?
-  application     Application?       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  direction       EmailDirection
-  fromName        String             @default("")
-  fromAddress     String             @default("")
-  toAddress       String             @default("")
-  subject         String             @default("")
+  applicationId    String?
+  application      Application?       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  direction        EmailDirection
+  fromName         String             @default("")
+  fromAddress      String             @default("")
+  toAddress        String             @default("")
+  subject          String             @default("")
   /// The RFC 5322 Message-ID, for replying in the thread.
-  messageId       String             @default("")
+  messageId        String             @default("")
   /// The text, without quoted earlier mail, cut to a sensible length.
-  body            String             @default("")
-  sentAt          DateTime
-  kind            ReplyKind?
+  body             String             @default("")
+  sentAt           DateTime
+  kind             ReplyKind?
   /// One line on what it says.
-  summary         String             @default("")
+  summary          String             @default("")
   /// The questions it asks (stringList), for the reply to answer.
-  questions       Json?
+  questions        Json?
   /// The status it suggests moving to; null once handled or when there's none.
-  suggestedStatus ApplicationStatus?
+  suggestedStatus  ApplicationStatus?
   /// The interview time it confirms, if any, for the calendar.
-  confirmedAt     DateTime?
+  confirmedAt      DateTime?
   /// The prompt version that read it.
-  classifiedWith  String?
+  classifiedWith   String?
   /// The drafted answer, while there is one.
-  replyDraft      String             @default("")
+  replyDraft       String             @default("")
   /// What the draft couldn't answer from the profile (stringList).
-  replyGaps       Json?
-  draftedWith     String?
+  replyGaps        Json?
+  draftedWith      String?
   /// Answered from Dossier, or marked as needing no answer.
-  handledAt       DateTime?
+  handledAt        DateTime?
   /// "Not job-related": only the ids and date are kept, so the inbox check
   /// doesn't fetch it again.
-  dismissedAt     DateTime?
-  createdAt       DateTime           @default(now())
+  dismissedAt      DateTime?
+  createdAt        DateTime           @default(now())
 
   @@index([threadId])
   @@index([mailbox, messageId])

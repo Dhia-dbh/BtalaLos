@@ -6,10 +6,10 @@ import type { JobSourceAdapter, RequestContext, SourceCredentials } from "./adap
 import { jobSearchError } from "./errors";
 import { requestJson } from "./http";
 import { EMPTY_QUERY, POSTED_WITHIN, safeLink, type FoundPosting, type SearchPage, type SearchQuery } from "./search";
-import { plainText } from "./text";
+import { plainText, workModeOf } from "./text";
 
 const BASE = "https://freehire.me/api/v1";
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 50;
 const maybeText = z.string().nullish();
 const resultSchema = z.object({
   public_slug: z.string().min(1),
@@ -45,7 +45,9 @@ function postingFromResult(result: z.output<typeof resultSchema>): FoundPosting 
     title: plainText(result.title).slice(0, 500),
     company: plainText(result.company).slice(0, 300),
     place: plainText(result.location).slice(0, 300),
-    remote: result.work_mode ? result.work_mode === "remote" : null,
+    workMode: workModeOf(result.work_mode),
+    employmentType: null,
+    deadline: null,
     salary: range ? [salary?.salary_currency, range, salary?.salary_period ? `per ${salary.salary_period}` : ""].filter(Boolean).join(" ").slice(0, 200) : "",
     postedAt: Number.isNaN(posted) ? null : new Date(posted).toISOString(),
     url: safeLink(result.url).slice(0, 2000),
@@ -59,7 +61,7 @@ async function searchPage(query: SearchQuery, { key }: SourceCredentials["FREEHI
   const offset = next === null ? 0 : Number(next.replace(/^offset:/, ""));
   if (!Number.isInteger(offset) || offset < 0 || offset + PAGE_SIZE > 10_000) throw jobSearchError("changed", "FREEHIRE");
   const url = new URL(`${context.baseUrl ?? BASE}/agent/jobs/search`);
-  url.searchParams.set("q", query.keywords);
+  url.searchParams.set("q", query.requireAllTerms && query.keywords.trim() ? `"${query.keywords.replaceAll('"', "")}"` : query.keywords);
   url.searchParams.set("description_format", "text");
   url.searchParams.set("limit", String(PAGE_SIZE));
   url.searchParams.set("offset", String(offset));
@@ -90,6 +92,7 @@ async function searchPage(query: SearchQuery, { key }: SourceCredentials["FREEHI
   const following = offset + PAGE_SIZE;
   return {
     postings,
+    total: answer.data.meta.total,
     next: answer.data.data.length > 0 && following < answer.data.meta.total && following + PAGE_SIZE <= 10_000 ? `offset:${following}` : null,
   };
 }

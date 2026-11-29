@@ -16,7 +16,7 @@ const posting: FoundPosting = {
   title: "Data Scientist",
   company: "Ledgerly",
   place: "Berlin",
-  remote: false,
+  workMode: null, employmentType: null, deadline: null,
   salary: "€70k",
   postedAt: "2026-10-19T00:00:00.000Z",
   url: "https://www.linkedin.com/jobs/view/123?trackingId=abc&utm_source=x",

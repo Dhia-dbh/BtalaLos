@@ -6,7 +6,7 @@ import { executeHost } from "./application-worker/host-actions.mjs";
 export async function createHost(config) {
   const host = await createWorker(config, {
     executeOperation: executeHost,
-    allowedKinds: ["capabilities", "generate", "reveal", "browser"],
+    allowedKinds: ["capabilities", "generate", "research", "reveal", "browser"],
     maxRequestBytes: 12 * 1024 * 1024,
   });
   const close = host.close;
@@ -25,7 +25,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       data: process.env.DOSSIER_HOST_DATA_DIR,
       exports: process.env.DOSSIER_WORKER_EXPORT_DIR,
       codex: process.env.DOSSIER_CODEX_BIN || "codex",
-      claude: process.env.DOSSIER_CLAUDE_BIN || "claude",
+      claude: process.env.DOSSIER_CLAUDE_BIN || "claude-personal",
       browserBinary: process.env.DOSSIER_BROWSER_BIN,
       browserEngine: process.env.DOSSIER_BROWSER_ENGINE,
       browserDisplay: process.env.DOSSIER_BROWSER_DISPLAY,

@@ -14,7 +14,8 @@ import { defineJob, startJob, type JobContext } from "@/lib/jobs/runner";
 import { browserGenerate } from "./ai";
 import { factSources, unverifiedFacts } from "@/lib/ai/fact-guard";
 import { pageHash, reviewHash } from "./audit";
-import { browserActionSchema, observationSchema, type FieldRecord, type Observation, type RunSnapshot } from "./types";
+import { SUBMISSION_CONFIRMED } from "./confirmation";
+import { browserActionSchema, incompleteFields, observationSchema, type FieldRecord, type Observation, type RunSnapshot } from "./types";
 
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 export const hostBrowser = <T>(command: string, input: Record<string, unknown> = {}, signal?: AbortSignal) => workerOperation<T>(`browser-${randomUUID()}`, { kind: "browser", command, ...input }, signal);
@@ -139,10 +140,11 @@ function collectFields(snapshot: RunSnapshot, page: Observation) {
   if (snapshot.hops.at(-1) !== page.url) snapshot.hops.push(page.url);
 }
 async function validateCurrentPackage(applicationId: string | null, snapshot: RunSnapshot) {
-  if (!applicationId || !snapshot.artifacts.length) return;
-  if (snapshot.artifacts.every((file) => file.role.startsWith("browser-email-"))) return;
+  // Files rendered for this email (browser-email-*) aren't in the package; the rest must still be.
+  const packaged = snapshot.artifacts.filter((file) => !file.role.startsWith("browser-email-"));
+  if (!applicationId || !packaged.length) return;
   const current = await artifacts(applicationId);
-  if (snapshot.artifacts.some((file) => !current.some((entry) => entry.id === file.id && entry.checksum === file.checksum))) throw new ActionError("The document package changed. Cancel this run and prepare a fresh one.");
+  if (packaged.some((file) => !current.some((entry) => entry.id === file.id && entry.checksum === file.checksum))) throw new ActionError("The document package changed. Cancel this run and prepare a fresh one.");
 }
 async function publishMail(run: { id: string; applicationId: string | null; kind: string }, snapshot: RunSnapshot, result: { id: string; threadId: string; threadUrl?: string | null }) {
   const mail = snapshot.mail!;
@@ -235,7 +237,7 @@ async function submitRun(runId: string, snapshot: RunSnapshot, context: JobConte
       }
       const page = observationSchema.parse(response);
       evidence = page;
-      const confirmed = /\b(application (has been |was |successfully )?(submitted|received)|thank you for (applying|your application)|bewerbung.{0,40}(eingegangen|erfolgreich)|candidature.{0,40}(envoyée|reçue))\b/i.test(page.text);
+      const confirmed = SUBMISSION_CONFIRMED.test(page.text);
       if (!confirmed) throw new ActionError("Submission was attempted, but a confirmation could not be verified. Check the portal before doing anything else.");
     }
     await browserEvent(runId, "submission_confirmed", evidence);
@@ -289,6 +291,16 @@ export const browserJob = defineJob({
         if (current.status !== "RUNNING") break;
         await context.step(`Inspecting portal, action ${iteration + 1}`);
         const page = observationSchema.parse(await hostBrowser("observe", { sessionId: snapshot.sessionId }, context.signal));
+        if (page.login) {
+          // Btalalos stores no passwords: it signs in only where Chrome filled the user's saved login.
+          if (!page.login.autofilled || (snapshot.loginAttempts ?? 0) >= 2) { await save(runId, snapshot, "WAITING_FOR_INPUT", "Sign in in the Chrome window, then resume."); break; }
+          snapshot.loginAttempts = (snapshot.loginAttempts ?? 0) + 1;
+          await save(runId, snapshot);
+          await browserEvent(runId, "autofill_login", { url: page.url });
+          await hostBrowser("login", { sessionId: snapshot.sessionId }, context.signal);
+          continue;
+        }
+        snapshot.loginAttempts = 0;
         if (snapshot.observation && new URL(page.url).origin !== new URL(snapshot.observation.url).origin) snapshot.identityVerified = false;
         collectFields(snapshot, page);
         await save(runId, snapshot);
@@ -306,7 +318,7 @@ export const browserJob = defineJob({
         if (next.action === "complete") { await save(runId, snapshot, "WAITING_FOR_INPUT", `The browser agent stopped: ${next.evidence}. Verify whether the portal requires further steps.`); break; }
         if (next.action === "review") {
           if (!page.controls.some((control) => control.id === next.controlId && control.final)) throw new ActionError("The agent did not identify an observed final submission control.");
-          if (page.fields.some((field) => field.valid === false || field.required && (!field.value || field.type === "checkbox" && field.value !== "true"))) throw new ActionError("Required portal fields are incomplete or invalid.");
+          if (incompleteFields(page.fields)) throw new ActionError("Required portal fields are incomplete or invalid.");
           snapshot.finalControlId = next.controlId;
           await save(runId, snapshot);
           await browserEvent(runId, "ready_for_review", { summary: next.summary, hash: reviewHash(snapshot) });
@@ -330,10 +342,10 @@ export const browserJob = defineJob({
             await hostBrowser("expand", { sessionId: snapshot.sessionId, fieldId: field.id }, context.signal);
           } else if (next.action === "fill") {
             if (/password|one.?time|verification code/i.test(field.type + field.label)) throw new ActionError("Complete authentication manually in the host browser.");
-            if (!/^(APPLICANT|FACTS|DOCUMENTS|USER ANSWERS)\b/i.test(next.source)) throw new ActionError("The proposed answer did not cite applicant evidence. Add the answer explicitly in BtalaLos.");
+            if (!/^(APPLICANT|FACTS|DOCUMENTS|USER ANSWERS)\b/i.test(next.source)) throw new ActionError("The proposed answer did not cite applicant evidence. Add the answer explicitly in Btalalos.");
             const sources = factSources([JSON.stringify(snapshot.applicant), ...snapshot.facts, ...snapshot.artifacts.map((file) => file.text), ...snapshot.answers.map((answer) => answer.answer)]);
             const unverified = unverifiedFacts(next.value, sources);
-            if (unverified.length) throw new ActionError(`Verify this answer for ${field.label}: ${unverified.join(", ")}. Add the correct value in BtalaLos.`);
+            if (unverified.length) throw new ActionError(`Verify this answer for ${field.label}: ${unverified.join(", ")}. Add the correct value in Btalalos.`);
             const result = await hostBrowser<{ actualValue: string }>("fill", { sessionId: snapshot.sessionId, fieldId: field.id, value: next.value }, context.signal);
             Object.assign(field, { proposedValue: next.value, actualValue: result.actualValue, source: next.source, state: next.value ? "filled" : "empty" } satisfies Partial<FieldRecord>);
           } else {

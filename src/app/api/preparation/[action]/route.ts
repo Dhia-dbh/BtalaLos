@@ -1,7 +1,9 @@
 import { exportOptions, previewExports, writeExports, revealExports } from "@/lib/preparation/exports";
 import { exportSelectionSchema, exportWriteSchema } from "@/lib/preparation/export-types";
 import { emailDraftModeSchema } from "@/lib/email-drafting";
-import { loadSettings } from "@/lib/settings-data";
+import { loadSettings, saveSettings } from "@/lib/settings-data";
+import { applicationTypeSchema, formAnswersSchema, answerRewriteSchema, answerRewritePrompt } from "@/lib/application-type";
+import { assessRequirements } from "@/lib/preparation/requirements";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { revalidatePath } from "next/cache";
@@ -9,8 +11,18 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { route } from "@/lib/route";
 import { ActionError } from "@/lib/action";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { startJob, cancelJob } from "@/lib/jobs/runner";
+import { startJob, cancelJob, findUnfinishedJobs } from "@/lib/jobs/runner";
+import { addDocumentsJob, documentsJobKey } from "@/lib/jobs/add-documents";
+import { answerLibrarySchema, submissionSchema } from "@/lib/application-tracking";
+import { isAiConfigured } from "@/lib/ai/config";
+import { loadTaskOptions } from "@/lib/ai/task-options";
+import { draftAnswers } from "@/lib/ai/tasks";
+import { extractedSchema } from "@/lib/application-data";
+import { readJson } from "@/lib/application-documents";
+import { loadProfile } from "@/lib/profile-data";
+import type { AIProvider } from "@/lib/ai";
 import {
   prepareApplicationJob,
   queuePreparation,
@@ -33,6 +45,24 @@ import { emailUnits } from "@/lib/application-email";
 import { getAiProvider } from "@/lib/ai";
 
 const applicationIdSchema = z.object({ applicationId: z.string().min(1) });
+async function configuredProvider() {
+  if (!(await isAiConfigured())) throw new ActionError("Choose an AI provider in Settings → AI provider first.");
+  return getAiProvider();
+}
+/** The LaTeX project's CLI as a provider for JSON tasks, through the worker's generate operation. */
+function cliProvider(project: Awaited<ReturnType<typeof loadProject>>): AIProvider {
+  return {
+    kind: "OPENAI",
+    model: project.model,
+    complete: async (request: { system: string; messages: { content: string }[]; schema?: z.ZodType }) => {
+      const prompt = [request.system, ...request.messages.map((message) => message.content)].join("\n\n");
+      const result = await workerOperation(`answers-${randomUUID()}`, { kind: "generate", provider: project.provider, model: project.model, effort: project.effort, schema: z.toJSONSchema(request.schema!), prompt });
+      return request.schema!.parse(result);
+    },
+    listModels: async () => [],
+    test: async () => { throw new ActionError("Test the CLI in Settings → LaTeX project."); },
+  } as AIProvider;
+}
 const errorResponse = (error: unknown) =>
   NextResponse.json(
     {
@@ -65,6 +95,10 @@ export const GET = route<RouteContext<"/api/preparation/[action]">>(
         select: {
           id: true,
           documentMode: true,
+          applicationType: true,
+          formAnswers: true,
+          submission: true,
+          _count: { select: { documents: { where: { kind: { not: "EMAIL" } } } } },
           emailDraftMode: true,
           packageProfileId: true,
           location: true, mode: true, salary: true, language: true, postingUrl: true, sentAt: true, createdAt: true,
@@ -72,6 +106,7 @@ export const GET = route<RouteContext<"/api/preparation/[action]">>(
           role: true,
           postingText: true,
           extracted: true,
+          match: true,
           deadline: true,
           status: true,
           title: true,
@@ -107,7 +142,8 @@ export const GET = route<RouteContext<"/api/preparation/[action]">>(
       return NextResponse.json({
         ...application,
         profiles,
-        globalEmailDraftMode: (await loadSettings()).emailDraftMode,
+        ...(await loadSettings().then(({ emailDraftMode, answerLibrary }) => ({ globalEmailDraftMode: emailDraftMode, answerLibrary }))),
+        writingDocuments: (await findUnfinishedJobs(documentsJobKey(id))).at(-1)?.id ?? null,
         cli: {
           provider: currentProject?.provider ?? project.provider,
           model: currentProject?.model ?? project.model,
@@ -267,6 +303,9 @@ export const POST = route<RouteContext<"/api/preparation/[action]">>(
           update: { value: JSON.stringify(project) },
         });
         revalidatePath("/resume");
+        revalidatePath("/settings");
+        revalidatePath("/new");
+        revalidatePath("/new/latex");
       } else if (action === "directories") {
         const data = z
           .object({ directory: z.string().min(1).optional() })
@@ -365,6 +404,7 @@ export const POST = route<RouteContext<"/api/preparation/[action]">>(
       } else if (action === "create") {
         const data = z
           .object({
+            applicationType: applicationTypeSchema.default("PHD"),
             posting: z.string().trim().min(1).max(100_000),
             emailDraftMode: emailDraftModeSchema.nullable().default(null),
             profileId: z.string().min(1),
@@ -381,6 +421,7 @@ export const POST = route<RouteContext<"/api/preparation/[action]">>(
         const application = await prisma.application.create({
           data: {
             documentMode: "LATEX",
+            applicationType: data.applicationType,
             emailDraftMode: data.emailDraftMode,
             packageProfileId: profile.id,
             postingText: data.posting,
@@ -448,6 +489,8 @@ export const POST = route<RouteContext<"/api/preparation/[action]">>(
         const run = await prisma.preparationRun.findUniqueOrThrow({
           where: { id: runId },
         });
+        if (run.kind === "followup-letter")
+          throw new ActionError("Write the follow-up letter again from Company contacts.");
         if ((run.snapshot as { restored?: boolean }).restored)
           throw new ActionError(
             "Start a fresh preparation after restoring an archive; imported history cannot resume host operations.",
@@ -532,6 +575,76 @@ export const POST = route<RouteContext<"/api/preparation/[action]">>(
           where: { applicationId_kind: { applicationId, kind: "EMAIL" } },
           data: { units, versions: { create: { units, cause: "REFINED" } } },
         });
+      } else if (action === "form-answers" || action === "rewrite-answer") {
+        const { applicationId } = applicationIdSchema.parse(input);
+        const application = await prisma.application.findUniqueOrThrow({ where: { id: applicationId } });
+        if (action === "form-answers") {
+          const { answers } = z.object({ answers: formAnswersSchema }).parse(input);
+          await prisma.application.update({ where: { id: applicationId }, data: { formAnswers: answers } });
+        } else {
+          const data = answerRewriteSchema.parse(input);
+          const prompt = answerRewritePrompt(data);
+          const schema = z.object({ answer: z.string().min(1).max(20000) });
+          if (application.documentMode === "LATEX") {
+            const project = await loadProject();
+            return NextResponse.json(schema.parse(await workerOperation(`answer-${randomUUID()}`, { kind: "generate", provider: project.provider, model: project.model, effort: project.effort, schema: z.toJSONSchema(schema), prompt })));
+          }
+          return NextResponse.json(await (await getAiProvider()).complete({ system: "Edit an application form answer without adding facts.", messages: [{ role: "user", content: prompt }], schema }));
+        }
+      } else if (action === "draft-answers") {
+        const { applicationId, questions } = z.object({ applicationId: z.string().min(1), questions: z.array(z.object({ id: z.string().min(1), question: z.string().trim().min(1).max(4000) })).min(1).max(100) }).parse(input);
+        const application = await prisma.application.findUniqueOrThrow({ where: { id: applicationId }, include: { facts: { select: { text: true } } } });
+        const provider = application.documentMode === "LATEX" ? cliProvider(await loadProject()) : await configuredProvider();
+        const [profile, settings, options] = await Promise.all([loadProfile(), loadSettings(), loadTaskOptions(applicationTypeSchema.catch("JOB").parse(application.applicationType))]);
+        const drafted = await draftAnswers(provider, {
+          profile,
+          extracted: readJson(extractedSchema, application.extracted),
+          posting: application.postingText,
+          facts: application.facts.map((fact) => fact.text),
+          library: settings.answerLibrary,
+          questions,
+        }, options);
+        return NextResponse.json({ answers: drafted.data });
+      } else if (action === "save-to-library") {
+        const { question, answer } = z.object({ question: z.string().trim().min(1).max(4000), answer: z.string().trim().min(1).max(20000) }).parse(input);
+        const { answerLibrary } = await loadSettings();
+        const same = (entry: { question: string }) => entry.question.trim().toLowerCase() === question.toLowerCase();
+        const library = answerLibrary.some(same)
+          ? answerLibrary.map((entry) => (same(entry) ? { ...entry, answer } : entry))
+          : [...answerLibrary, { id: randomUUID(), question, answer }];
+        await saveSettings({ answerLibrary: answerLibrarySchema.parse(library) });
+      } else if (action === "submission") {
+        const { applicationId, submission } = z.object({ applicationId: z.string().min(1), submission: submissionSchema }).parse(input);
+        await prisma.application.update({ where: { id: applicationId }, data: { submission } });
+      } else if (action === "write-documents") {
+        const { applicationId } = applicationIdSchema.parse(input);
+        const application = await prisma.application.findUniqueOrThrow({ where: { id: applicationId }, select: { documentMode: true, postingText: true } });
+        if (application.documentMode !== "NATIVE") throw new ActionError("LaTeX applications write documents through preparation.");
+        if (!application.postingText.trim()) throw new ActionError("Add the posting's text in Overview before writing documents.");
+        await configuredProvider();
+        const [unfinished] = await findUnfinishedJobs(documentsJobKey(applicationId));
+        return NextResponse.json({ jobId: unfinished?.id ?? (await startJob(addDocumentsJob, { applicationId }, { key: documentsJobKey(applicationId), applicationId })) });
+      } else if (action === "match") {
+        const { applicationId } = applicationIdSchema.parse(input);
+        if (await prisma.preparationRun.count({ where: { activeKey: applicationId } }))
+          throw new ActionError("Wait for preparation to finish before assessing requirements.");
+        const application = await prisma.application.findUniqueOrThrow({ where: { id: applicationId } });
+        const requirements = (application.extracted as { requirements?: unknown } | null)?.requirements;
+        if (!Array.isArray(requirements)) throw new ActionError("Read or prepare the posting before assessing requirements.");
+        const project = application.documentMode === "LATEX" ? await loadProject() : null;
+        const match = await assessRequirements(requirements, async (schema, prompt) => {
+          if (project) {
+            const result = await workerOperation(`match-${randomUUID()}`, { kind: "generate", provider: project.provider, model: project.model, effort: project.effort, schema: z.toJSONSchema(schema), prompt });
+            return schema.parse(result);
+          }
+          return (await getAiProvider()).complete({ system: "Assess requirements using only the supplied profile.", messages: [{ role: "user", content: prompt }], schema });
+        });
+        const current = await prisma.application.findUniqueOrThrow({ where: { id: applicationId } });
+        if (JSON.stringify(current.extracted) !== JSON.stringify(application.extracted)) throw new ActionError("Requirements changed during assessment. Try again.");
+        await prisma.application.update({ where: { id: applicationId }, data: { match: JSON.parse(JSON.stringify(match)) } });
+        revalidatePath("/applications");
+        revalidatePath(`/applications/${applicationId}`);
+        return NextResponse.json({ match });
       } else if (action === "overview") {
         const { applicationId, values } = z.object({ applicationId: z.string(), values: z.record(z.string(), z.unknown()) }).parse(input);
         if (await prisma.preparationRun.count({ where: { activeKey: applicationId } })) throw new ActionError("Cancel preparation before editing its inputs.");
@@ -553,7 +666,7 @@ export const POST = route<RouteContext<"/api/preparation/[action]">>(
         const deadline = core.deadline?.slice(0, 10) || null;
         edits.deadline = deadline;
         for (const key of Object.keys(edits)) if (edits[key] === "") edits[key] = null;
-        await prisma.application.update({ where: { id: applicationId }, data: { ...core, deadline: deadline ? new Date(`${deadline}T00:00:00Z`) : null, extracted: JSON.parse(JSON.stringify({ ...old, ...edits, manualMetadata: { ...(old.manualMetadata as object), ...edits } })) } });
+        await prisma.application.update({ where: { id: applicationId }, data: { ...core, ...(JSON.stringify(old.requirements) !== JSON.stringify(edits.requirements) || previous.postingText !== core.postingText ? { match: Prisma.DbNull } : {}), deadline: deadline ? new Date(`${deadline}T00:00:00Z`) : null, extracted: JSON.parse(JSON.stringify({ ...old, ...edits, manualMetadata: { ...(old.manualMetadata as object), ...edits } })) } });
       } else if (action === "metadata") {
         const {
           applicationId,

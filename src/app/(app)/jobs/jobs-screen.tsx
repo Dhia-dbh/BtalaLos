@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 
 import { ArbeitsagenturNote } from "@/components/arbeitsagentur-note";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
+import { AgentDiscovery } from "./agent-discovery";
+import { WebDiscovery } from "./web-discovery";
+import { SearchInterests } from "./search-interests";
 import { PageHeader } from "@/components/page-header";
 import { toast, toastResult } from "@/components/toast";
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -14,7 +19,7 @@ import {
   searchHref,
   searchRunHref,
   viewHref,
-  type JobSource,
+  type SearchSource,
   type JobsView,
   type PastSearchDay,
   type SearchProblem as Problem,
@@ -31,7 +36,11 @@ import { RemoteOnlyField, SearchFields, uncoveredCountry } from "./search-fields
 
 export type JobsScreenProps = {
   /** The source chosen in Settings; null while job search is off. */
-  source: JobSource | null;
+  source: SearchSource | null;
+  availableSources?: SearchSource[];
+  interests?: string;
+  /** The research agent's boards, by name (Settings → Job search). */
+  discoveryBoards?: string[];
   /** The Bundesagentur für Arbeit is chosen, but its note isn't accepted yet: it isn't searched until then (#223). */
   arbeitsagenturNote?: boolean;
   /** Score opens a Claude chat, which scores through the connector (#221). */
@@ -61,6 +70,9 @@ const SETTINGS_HREF = "/settings?section=jobs";
 /** Find jobs (E14-6, E14-7, E14-10): the search form and a kept search's postings, past searches, or the postings kept from them. */
 export function JobsScreen({
   source,
+  availableSources,
+  interests = "",
+  discoveryBoards = [],
   arbeitsagenturNote = false,
   scoreInClaude = false,
   countries,
@@ -94,7 +106,7 @@ export function JobsScreen({
             {clearing ? "Clearing…" : "Clear scores and search cache"}
           </Button>
         }
-        description={`Search ${source ? SOURCE_INFO[source].name : "job postings"} for postings near you, then start an application from the one you like.`}
+        description="Search selected sources and topics, inspect the evidence, then start an application."
       />
       <ViewTabs view={view} counts={counts} />
     </>
@@ -123,6 +135,8 @@ export function JobsScreen({
       <>
         {header}
         <NoSource />
+        <AgentDiscovery boards={discoveryBoards} initialKeywords={query.keywords} initialCountry={query.country} />
+        <WebDiscovery />
       </>
     );
   }
@@ -150,7 +164,10 @@ export function JobsScreen({
     <>
       {header}
       {arbeitsagenturNote && <ArbeitsagenturNote accepted={false} onAccept={acceptArbeitsagentur} className="mx-10 mb-5 max-w-[760px]" />}
-      <SearchForm source={source} countries={countries} query={query} pending={pending} onSearch={run} />
+      <SearchInterests initial={interests} />
+      <AgentDiscovery boards={discoveryBoards} initialKeywords={query.keywords} initialCountry={query.country} />
+      <WebDiscovery />
+      <SearchForm source={source} availableSources={availableSources ?? [source]} countries={countries} query={query} pending={pending} onSearch={run} />
       {/* Announces each new set of results; the list itself is replaced. */}
       <p role="status" className="sr-only">
         {pending ? "Searching…" : failed ? failed.problem.message : search ? `${search.postings.length} postings found.` : ""}
@@ -182,40 +199,47 @@ export function JobsScreen({
 
 function SearchForm({
   source,
+  availableSources,
   countries,
   query,
   pending,
   onSearch,
 }: {
-  source: JobSource;
+  source: SearchSource;
+  availableSources: SearchSource[];
   countries: readonly Country[];
   query: SearchQuery;
   pending: boolean;
   onSearch: (query: SearchQuery) => void;
 }) {
-  const [form, setForm] = useState(query);
+  const [form, setForm] = useState<SearchQuery>({ ...query, requireAllTerms: query.requireAllTerms ?? false });
+  const [alternativeText, setAlternativeText] = useState((query.alternatives ?? []).join("\n"));
   const [errors, setErrors] = useState<{ keywords?: string; country?: string }>({});
   // Back and forward change the URL's search; the form follows.
   const [shown, setShown] = useState(query);
   if (searchHref(query) !== searchHref(shown)) {
     setShown(query);
-    setForm(query);
+    setForm({ ...query, requireAllTerms: query.requireAllTerms ?? false });
+    setAlternativeText((query.alternatives ?? []).join("\n"));
     setErrors({});
   }
 
   const set = (patch: Partial<SearchQuery>) => setForm((current) => ({ ...current, ...patch }));
-  const uncovered = uncoveredCountry(source, form, countries);
+  const selectedSources = form.sources ?? [source];
+  const filterSource = selectedSources.length === 1 ? selectedSources[0] : null;
+  const uncovered = uncoveredCountry(filterSource, form, countries);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (pending) return;
+    const alternatives = alternativeText.split("\n").map((text) => text.trim()).filter(Boolean);
     const problems = {
-      keywords: form.keywords.trim() ? undefined : "Type what you're looking for.",
-      country: form.country ? uncovered : "Choose a country.",
+      keywords: alternatives.length > 2 ? "Use at most two alternative searches." : !form.keywords.trim() && !alternatives.length && (form.sources ?? [source]).includes("JSEARCH") ? "JSearch needs keywords; enter a topic or deselect JSearch." : undefined,
+      country: form.country ? uncovered : selectedSources.every((source) => source === "FREEHIRE") ? undefined : "Choose a country.",
     };
     setErrors(problems);
     if (problems.keywords || problems.country) return;
-    onSearch({ ...form, keywords: form.keywords.trim(), place: form.place.trim() });
+    onSearch({ ...form, alternatives, keywords: form.keywords.trim(), place: form.place.trim() });
   };
 
   return (
@@ -226,7 +250,13 @@ function SearchForm({
       onSubmit={submit}
       className="mx-10 mb-7 grid grid-cols-1 items-start gap-x-4 gap-y-4 rounded-panel border border-line-card bg-card p-6 sm:grid-cols-2 lg:grid-cols-[2fr_1.5fr_1.3fr_1fr_1fr]"
     >
-      <SearchFields value={form} onChange={set} source={source} countries={countries} errors={errors} />
+      <SearchFields value={form} onChange={set} source={filterSource} allowAllCountries={selectedSources.every((source) => source === "FREEHIRE")} countries={countries} errors={errors} />
+      <div className="flex flex-col gap-3 sm:col-span-2 lg:col-span-5">
+        <Textarea label="Alternative searches" rows={2} value={alternativeText} onChange={(event) => setAlternativeText(event.target.value)} hint="Up to two additional queries, one per line. Each runs separately with the same filters. Short topic queries usually retrieve more useful results than a long mixed keyword list." />
+        <fieldset className="flex flex-wrap gap-4"><legend className="mb-2 text-sm font-medium">Search sources</legend>{availableSources.map((selected) => <Checkbox key={selected} label={SOURCE_INFO[selected].name} checked={(form.sources ?? [source]).includes(selected)} onChange={(event) => { const sources = event.target.checked ? [...(form.sources ?? [source]), selected] : (form.sources ?? [source]).filter((entry) => entry !== selected); if (sources.length) set({ sources }); }} />)}</fieldset>
+        <p className="text-sm text-muted">Add source credentials in Settings → Job search. Each search or Show more requests one page per selected source and query: at most 24 requests. Results are merged by URL; source failures stay visible. Freehire supports city searches without a radius.</p>
+        {(form.sources ?? [source]).includes("FREEHIRE") && <Checkbox label="Require every keyword in Freehire" checked={Boolean(form.requireAllTerms)} onChange={(event) => set({ requireAllTerms: event.target.checked })} hint="Freehire otherwise drops trailing words when matches are sparse. Required words may occur anywhere in the posting; this is not exact-phrase matching." />}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-4 sm:col-span-2 lg:col-span-5">
         <RemoteOnlyField value={form} onChange={set} source={source} />
         <Button type="submit" aria-disabled={pending || undefined}>

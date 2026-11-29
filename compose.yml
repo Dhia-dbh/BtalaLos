@@ -31,6 +31,7 @@ services:
       DOSSIER_DATA_DIR: /app/data
       DOSSIER_WORKER_URL: ${DOSSIER_WORKER_URL:-}
       DOSSIER_WORKER_TOKEN: ${DOSSIER_WORKER_TOKEN:-}
+      DOSSIER_TRACKER_TOKEN: ${DOSSIER_TRACKER_TOKEN:-}
     ports:
       - "3000:3000"
     volumes:

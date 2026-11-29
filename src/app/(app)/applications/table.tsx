@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { Fragment } from "react";
 import { PackageFolderButton } from "@/components/preparation/folder-button";
 import { useRouter } from "next/navigation";
 
 import { StatusDot } from "@/components/ui/status-dot";
 import type { ApplicationStatus } from "@/generated/prisma/enums";
 import type { ApplicationRow } from "@/lib/applications-data";
-import { NATURAL_ORDER, type Sort, type SortKey } from "@/lib/applications-list";
+import { groupRowsByDay, NATURAL_ORDER, type Sort, type SortKey } from "@/lib/applications-list";
 import { cn } from "@/lib/cn";
 import { STATUSES } from "@/lib/status";
 
 import { RowMenu } from "./row-menu";
+import { ContactLinks } from "@/components/contact-links";
 
 const COLUMNS: { key: SortKey; label: string; className: string }[] = [
   { key: "role", label: "Role", className: "w-[34%]" },
@@ -36,12 +38,14 @@ function direction({ key, reversed }: Sort): "ascending" | "descending" {
  */
 export function Table({
   rows,
+  groupByDay = false,
   sort,
   onSort,
   onMove,
 }: {
   /** Already sorted by the server. */
   rows: ApplicationRow[];
+  groupByDay?: boolean;
   sort: Sort;
   onSort: (sort: Sort) => void;
   onMove: (row: ApplicationRow, to: ApplicationStatus) => void;
@@ -79,7 +83,10 @@ export function Table({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {(groupByDay ? groupRowsByDay(rows) : [{ day: "", rows }]).map((group) => (
+            <Fragment key={group.day}>
+              {group.day && <tr className="bg-track"><th colSpan={8} scope="rowgroup" className="px-5 py-3 text-sm font-medium"><time dateTime={group.day}>{group.day}</time></th></tr>}
+              {group.rows.map((row) => (
             <tr
               key={row.id}
               onClick={(event) => {
@@ -99,6 +106,7 @@ export function Table({
                   {row.company}
                   {row.archived && <span className="ml-2 rounded-[6px] bg-track px-1.5 text-xs">Archived</span>}
                 </span>
+                <ContactLinks data={row.contacts ?? null} className="-mb-1 -ml-1.5" />
               </td>
               <td className="py-3.5 pr-4">
                 <span className="flex items-center gap-2">
@@ -117,7 +125,7 @@ export function Table({
                   </select>
                 </span>
               </td>
-              <td className="py-3.5 pr-4 text-sm tabular-nums">{row.match ? `${row.match.hit}/${row.match.total}` : "Not matched"}</td>
+              <td className="py-3.5 pr-4 text-sm tabular-nums"><Link href={`/applications/${row.id}?tab=overview`} className="underline">{row.match ? `${row.match.hit}/${row.match.total}` : "Not matched"}</Link></td>
               <td className="truncate py-3.5 pr-4 text-sm text-muted">{row.location || "Not given"}</td>
               <td className="py-3.5 pr-4 text-sm text-muted">{row.sent ?? "Not sent"}</td>
               <td className="py-3.5 pr-4 text-sm text-muted">{row.deadline ?? "No deadline"}</td>
@@ -126,6 +134,8 @@ export function Table({
                 <RowMenu row={row} onMove={(to) => onMove(row, to)} />
               </td>
             </tr>
+              ))}
+            </Fragment>
           ))}
         </tbody>
       </table>

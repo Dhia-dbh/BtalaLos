@@ -4,15 +4,17 @@ import { z } from "zod";
 
 import { action, ActionError } from "@/lib/action";
 import { isAiConfigured, isAiUsable } from "@/lib/ai/config";
+import { AiError } from "@/lib/ai/errors";
 import { handOffFoundPosting, handsOffToClaude } from "@/lib/connector/handoff";
 import { clearJobSearchCache } from "@/lib/job-search/cache";
 import { loadJobSearchConfig } from "@/lib/job-search/config";
 import { fullText } from "@/lib/job-search/find";
-import { foundPostingSchema, JOB_SOURCES, searchQuerySchema } from "@/lib/job-search/search";
+import { foundPostingSchema, POSTING_SOURCES, postingKey, safeLink, searchQuerySchema } from "@/lib/job-search/search";
+import { discoverPostingsJob, discoveryInputSchema, DISCOVERY_JOB_KEY } from "@/lib/job-search/discover";
 import { findUnfinishedJobs, startJob } from "@/lib/jobs/runner";
 import { scoreJobKey, scorePostingJob } from "@/lib/jobs/score-posting";
 import { removeSearch, runSearch, showMoreFor } from "@/lib/posting-searches";
-import { dismissPosting, savePosting, storePosting, unmarkPosting } from "@/lib/postings";
+import { dismissPosting, openPosting, savePosting, storePosting, unmarkPosting } from "@/lib/postings";
 import { prisma } from "@/lib/prisma";
 import { saveSettings } from "@/lib/settings-data";
 
@@ -20,7 +22,7 @@ import { saveSettings } from "@/lib/settings-data";
 // Postings come back from the screen as the search gave them, checked
 // against the posting shape.
 
-const postingRef = z.object({ source: z.enum(JOB_SOURCES), externalId: z.string().min(1).max(500) });
+const postingRef = z.object({ source: z.enum(POSTING_SOURCES), externalId: z.string().min(1).max(500) });
 const searchId = z.string().min(1).max(100);
 
 /** "I understand" under the Bundesagentur für Arbeit's note (#223), for a BA choice made before it, or by DOSSIER_JOBS_SOURCE. */
@@ -88,7 +90,7 @@ export const restorePosting = action(postingRef.extend({ saved: z.boolean() }), 
 /**
  * "Score" (#208): how well a posting fits the profile, in the background; a
  * scoring under way is followed, not started again. With the Claude connector
- * on and no AI model of Dossier's own, a Claude chat scores it instead (#221).
+ * on and no AI model of Btalalos's own, a Claude chat scores it instead (#221).
  */
 export const startScoringPosting = action(z.object({ posting: foundPostingSchema }), async ({ posting }): Promise<{ jobId: string } | { handoff: string }> => {
   if (await handsOffToClaude(await isAiUsable())) return { handoff: await handOffFoundPosting(posting, "score") };
@@ -96,4 +98,60 @@ export const startScoringPosting = action(z.object({ posting: foundPostingSchema
   const key = scoreJobKey(posting);
   const [unfinished] = await findUnfinishedJobs(key);
   return { jobId: unfinished?.id ?? (await startJob(scorePostingJob, { posting }, { key })) };
+});
+
+/**
+ * "Open in Chrome": opens the postings as tabs in the shared Chrome, where
+ * the user's logins are, reusing a tab already on the page. They're kept as
+ * opened, so the tracker's submission report links back to them.
+ */
+export const openPostingsInChrome = action(z.object({ postings: z.array(foundPostingSchema).min(1).max(10) }), async ({ postings }, { toast }) => {
+  const urls = postings.map((posting) => safeLink(posting.url));
+  if (urls.some((url) => !url)) throw new ActionError("A posting without a link can't be opened. Leave it out and try again.");
+  const { hostBrowser } = await import("@/lib/browser/service");
+  let tabs: { opened: number; reused: number };
+  try {
+    tabs = await hostBrowser("open-tabs", { profile: "portals", urls }, AbortSignal.timeout(60_000));
+  } catch (error) {
+    if (error instanceof AiError) throw new ActionError(error.message);
+    throw error;
+  }
+  const stored = await Promise.all(postings.map(openPosting));
+  toast(tabs.reused ? `Opened ${tabs.opened} in Chrome; ${tabs.reused} already had a tab.` : postings.length === 1 ? "Opened in Chrome." : `Opened ${tabs.opened} tabs in Chrome.`);
+  return { postingIds: Object.fromEntries(postings.map((posting, index) => [postingKey(posting), stored[index].id])) };
+});
+
+/** "Score" on several selected postings: one background job each, as Score does. */
+export const scorePostings = action(z.object({ postings: z.array(foundPostingSchema).min(1).max(30) }), async ({ postings }) => {
+  if (!(await isAiConfigured())) throw new ActionError("Choose an AI provider in Settings → AI provider first.");
+  const jobIds: Record<string, string> = {};
+  for (const posting of postings) {
+    const key = scoreJobKey(posting);
+    const [unfinished] = await findUnfinishedJobs(key);
+    jobIds[postingKey(posting)] = unfinished?.id ?? (await startJob(scorePostingJob, { posting }, { key }));
+  }
+  return { jobIds };
+});
+
+/**
+ * "Ask the agent": the research agent searches the chosen boards in the
+ * background; a run under way is followed, not started again.
+ */
+export const startDiscovery = action(discoveryInputSchema, async (input) => {
+  const [unfinished] = await findUnfinishedJobs(DISCOVERY_JOB_KEY);
+  return { jobId: unfinished?.id ?? (await startJob(discoverPostingsJob, input, { key: DISCOVERY_JOB_KEY })) };
+});
+
+export const saveSearchInterests = action(z.object({ text: z.string().trim().max(6000) }), async ({ text }) => {
+  await prisma.$transaction(async (tx) => {
+    await saveSettings({ searchInterests: text }, tx);
+    await tx.postingScore.deleteMany();
+  });
+  return null;
+});
+
+export const discoverWebPostings = action(z.object({ query: z.string().trim().min(1).max(200), scope: z.enum(["research", "careers", "web"]) }), async ({ query, scope }) => {
+  const { searchWeb } = await import("@/lib/web-search");
+  const restriction = { research: "site:euraxess.ec.europa.eu/jobs", careers: "(site:boards.greenhouse.io OR site:job-boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com)", web: "" }[scope];
+  return searchWeb([query, restriction].filter(Boolean).join(" "));
 });

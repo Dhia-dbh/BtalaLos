@@ -8,7 +8,7 @@ import { createTestClient, resetDatabase } from "@/test/db";
 import { getSession } from "@/lib/auth/session";
 import { workerOperation } from "@/lib/preparation/worker";
 import { EMPTY_PROJECT } from "@/lib/preparation/types";
-import { loadDocumentMode } from "@/lib/preparation/data";
+import { loadDocumentMode, loadProject } from "@/lib/preparation/data";
 import { saveBytes } from "@/lib/preparation/storage";
 import { GET, POST } from "./route";
 
@@ -19,11 +19,14 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 vi.mock("@/lib/auth/session", () => ({ getSession: vi.fn() }));
+vi.mock("@/lib/ai/config", async (original) => ({ ...(await original<typeof import("@/lib/ai/config")>()), isAiConfigured: vi.fn(async () => true) }));
+vi.mock("@/lib/ai", async (original) => ({ ...(await original<typeof import("@/lib/ai")>()), getAiProvider: vi.fn(async () => ({})) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/jobs/runner", () => ({
   defineJob: <T>(value: T) => value,
   startJob: vi.fn(async () => "job1"),
   cancelJob: vi.fn(),
+  findUnfinishedJobs: vi.fn(async () => []),
 }));
 vi.mock("@/lib/preparation/worker", async (original) => ({
   ...(await original<typeof import("@/lib/preparation/worker")>()),
@@ -126,6 +129,7 @@ it("routes folder browsing and source discovery to the authenticated worker", as
   expect((await request("directories", {})).status).toBe(401);
 });
 it("validates project paths through the worker and stores the selected CLI settings", async () => {
+  const updated = { ...project, model: "updated-model", effort: "high" as const };
   expect((await request("config", project)).status).toBe(200);
   expect(revalidatePath).toHaveBeenCalledWith("/resume");
   expect(workerOperation).toHaveBeenCalledWith(
@@ -141,6 +145,11 @@ it("validates project paths through the worker and stores the selected CLI setti
         .value,
     ),
   ).toEqual(project);
+  expect((await request("config", updated)).status).toBe(200);
+  expect(await loadProject()).toEqual(updated);
+  for (const page of ["/settings", "/new", "/new/latex"])
+    expect(revalidatePath).toHaveBeenCalledWith(page);
+
   expect(
     (await request("config", { ...project, editablePaths: [] })).status,
   ).toBe(422);
@@ -353,4 +362,71 @@ it("saves overview columns and structured native overrides without changing docu
   expect(saved).toMatchObject({ company: "Institute", documentMode: "NATIVE", postingUrl: "https://example.org/job" });
   expect(saved.extracted).toMatchObject({ externalJobId: "W2935", requirements, manualMetadata: { externalJobId: "W2935" } });
   expect((await request("overview", { applicationId: application.id, values: { postingUrl: "javascript:bad" } })).status).toBe(422);
+});
+
+it("persists an explicit CLI assessment and rejects applications without extracted requirements", async () => {
+  await request("config", project);
+  const application = await db.application.create({ data: { documentMode: "LATEX", extracted: { requirements: ["Rust"] } } });
+  vi.mocked(workerOperation).mockResolvedValueOnce({ matches: [{ requirement: 0, skill: null, language: null, kind: "skill", years: null }] });
+  expect((await request("match", { applicationId: application.id })).status).toBe(200);
+  expect((await db.application.findUniqueOrThrow({ where: { id: application.id } })).match).toMatchObject({ items: [expect.objectContaining({ requirement: "Rust", result: "gap" })] });
+  const empty = await db.application.create({ data: {} });
+  expect((await request("match", { applicationId: empty.id })).status).toBe(422);
+});
+
+it("saves form answers for every application type and keeps them through export/import", async () => {
+  const application = await db.application.create({ data: { applicationType: "JOB" } });
+  const answers = [{ id: "q1", question: "Why us?", answer: "Relevant work." }];
+  expect((await request("form-answers", { applicationId: application.id, answers })).status).toBe(200);
+  expect((await db.application.findUniqueOrThrow({ where: { id: application.id } })).formAnswers).toEqual(answers);
+  const phd = await db.application.create({ data: {} });
+  expect((await request("form-answers", { applicationId: phd.id, answers })).status).toBe(200);
+  const { buildExport } = await import("@/lib/data-export");
+  const exported = await buildExport(db);
+  expect(exported.applications.find((entry) => entry.id === application.id)).toMatchObject({ applicationType: "JOB", formAnswers: answers });
+  const { importExport } = await import("@/lib/data-import");
+  await importExport(db, exported);
+  expect(await db.application.findUniqueOrThrow({ where: { id: application.id } })).toMatchObject({ applicationType: "JOB", formAnswers: answers });
+});
+
+it("persists the selected application type before starting preparation", async () => {
+  const profile = await db.applicationProfile.create({ data: { name: "Job", items: [{ role: "cv" }, { role: "letter" }] } });
+  const response = await request("create", { applicationType: "JOB", profileId: profile.id, posting: "Job posting", instructions: "" });
+  expect(response.status).toBe(200);
+  const { id } = await response.json();
+  expect((await db.application.findUniqueOrThrow({ where: { id } })).applicationType).toBe("JOB");
+});
+
+it("saves how an application was submitted and keeps it through export/import", async () => {
+  const application = await db.application.create({ data: { applicationType: "JOB" } });
+  const submission = { channel: "PORTAL", url: "https://jobs.example.com/apply", account: "me@example.com" };
+  expect((await request("submission", { applicationId: application.id, submission })).status).toBe(200);
+  expect((await request("submission", { applicationId: application.id, submission: { ...submission, url: "ftp://x" } })).status).toBe(422);
+  const { buildExport } = await import("@/lib/data-export");
+  const exported = await buildExport(db);
+  expect(exported.applications[0].submission).toEqual(submission);
+  const { importExport } = await import("@/lib/data-import");
+  await importExport(db, exported);
+  expect((await db.application.findUniqueOrThrow({ where: { id: application.id } })).submission).toEqual(submission);
+});
+
+it("saves standard answers, replacing one with the same question", async () => {
+  expect((await request("save-to-library", { question: "Notice period?", answer: "One month." })).status).toBe(200);
+  expect((await request("save-to-library", { question: " notice PERIOD? ", answer: "Three months." })).status).toBe(200);
+  expect((await request("save-to-library", { question: "Why us?", answer: "Your mission." })).status).toBe(200);
+  const { loadSettings } = await import("@/lib/settings-data");
+  expect((await loadSettings()).answerLibrary).toEqual([
+    { id: expect.any(String), question: "Notice period?", answer: "Three months." },
+    { id: expect.any(String), question: "Why us?", answer: "Your mission." },
+  ]);
+});
+
+it("writes documents for a tracked native application only when it has a posting", async () => {
+  const empty = await db.application.create({ data: { documentMode: "NATIVE" } });
+  expect(await (await request("write-documents", { applicationId: empty.id })).json()).toEqual({ error: "Add the posting's text in Overview before writing documents." });
+  const latex = await db.application.create({ data: { documentMode: "LATEX", postingText: "Posting" } });
+  expect((await request("write-documents", { applicationId: latex.id })).status).toBe(422);
+  const tracked = await db.application.create({ data: { documentMode: "NATIVE", postingText: "Posting" } });
+  const response = await request("write-documents", { applicationId: tracked.id });
+  expect(await response.json()).toEqual({ jobId: "job1" });
 });

@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import { DateFormat } from "@/generated/prisma/enums";
 
 import { DATE_FORMATS, formatDocumentDate, maxPages, pagesInWords, settingsFromRows, settingValue, type SettingsData } from "./settings";
+import { DEFAULT_FOLLOWUP_TEMPLATES } from "@/lib/preparation/followup-template";
+import { DEFAULT_DISCOVERY_BOARDS, DEFAULT_RESEARCH_AI, DEFAULT_TITLE_RULES } from "@/lib/research/types";
 
 const date = new Date(Date.UTC(2026, 8, 7));
 
@@ -31,6 +33,7 @@ describe("stored settings", () => {
   it("reads an empty table as the prototype's defaults", () => {
     expect(settingsFromRows([])).toEqual({
       ...DEFAULT_GENERATION_PROMPTS,
+      phdCvPageLimit: 1, phdLetterPageLimit: 2, searchInterests: "", answerLibrary: [], braveSearchKeyEnc: null, companyBoards: [], researchAfterApplying: true, contactRetentionDays: 0, startupPeopleRetentionDays: 0, draftRetentionDays: 14, researchAi: DEFAULT_RESEARCH_AI, discoveryBoards: DEFAULT_DISCOVERY_BOARDS, discoveryTitleRules: DEFAULT_TITLE_RULES, followupTemplates: DEFAULT_FOLLOWUP_TEMPLATES,
       emailDraftMode: "AUTO",
       browserEnabled: false,
       browserAi: { source: "cli", provider: "codex", baseUrl: "", model: "", effort: "medium" },

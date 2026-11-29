@@ -1,5 +1,6 @@
 import { generationTraceId } from "@/lib/generation-telemetry";
 import "server-only";
+import type { ApplicationType } from "@/lib/application-type";
 
 import { AgentCandidateStatus, ApplicationOrigin, type Tone } from "@/generated/prisma/enums";
 import { ActionError } from "@/lib/action";
@@ -14,7 +15,8 @@ import { logServerError } from "@/lib/log";
 import { describeTrim, fitResumeToPages } from "@/lib/page-limit";
 import { prisma } from "@/lib/prisma";
 import { loadProfile } from "@/lib/profile-data";
-import { maxPages } from "@/lib/settings";
+import type { ProfileData } from "@/lib/profile";
+import { maxPages, type SettingsData } from "@/lib/settings";
 import { loadSettings } from "@/lib/settings-data";
 
 // Creating an application from finished documents (E7-6), shared by New
@@ -53,6 +55,7 @@ export type ApplicationClaim =
   | { kind: "connector"; postingId: string | null };
 
 export type CreateApplicationInput = {
+  applicationType?: ApplicationType;
   reading: ApplicationReading;
   documents: WriteDocumentsResult;
   /** The match as shown, which the documents were written from. */
@@ -67,26 +70,54 @@ export type CreateApplicationInput = {
 
 const CLAIMED = "application:";
 
-/** Creates the application once; creating again with the same claim returns the one that exists. */
-export async function createApplicationFromDocuments({ reading, documents, match, details, postingUrl, tone, note, claim }: CreateApplicationInput): Promise<string> {
-  const [settings, profile] = await Promise.all([loadSettings(), loadProfile()]);
-  const { extracted, extractedWith, matchedWith } = reading;
-  const language = settings.docLanguage ?? extracted.language ?? "English";
-  // E8-11: every part of the letter is a unit. The AI wrote the recipient
-  // and greeting; the sender and signature come from the profile, and the
-  // date is written now, in the letter's language.
+/**
+ * The resume and the cover letter as Document rows in the base theme, each
+ * starting its history with the first draft (E8-10). E8-11: every part of the
+ * letter is a unit. The AI wrote the recipient and greeting; the sender and
+ * signature come from the profile, and the date is written now, in the
+ * letter's language.
+ */
+export function documentRows(
+  documents: WriteDocumentsResult,
+  { company, location, language }: { company: string; location: string; language: string },
+  settings: SettingsData,
+  profile: ProfileData,
+) {
   const letter = withFrame(
     documents.letter,
     newFrame({
       basics: profile.basics,
-      company: details.company,
-      location: details.location,
+      company,
+      location,
       date: calendarDay(),
       dateFormat: settings.dateFormat,
       lang: documentLanguage(language, documents.letter.map((unit) => unit.text).join(" ")).lang,
       labels: documentLabels(language),
     }),
   );
+  return [
+    {
+      kind: "RESUME" as const,
+      units: documents.resume,
+      themeId: settings.baseThemeId,
+      writtenWith: documents.resumeWith,
+      versions: { create: { units: documents.resume, cause: "WRITTEN" as const } },
+    },
+    {
+      kind: "COVER_LETTER" as const,
+      units: letter,
+      themeId: settings.baseThemeId,
+      writtenWith: documents.letterWith,
+      versions: { create: { units: letter, cause: "WRITTEN" as const } },
+    },
+  ];
+}
+
+/** Creates the application once; creating again with the same claim returns the one that exists. */
+export async function createApplicationFromDocuments({ reading, documents, match, details, postingUrl, tone, note, claim, applicationType = "PHD" }: CreateApplicationInput): Promise<string> {
+  const [settings, profile] = await Promise.all([loadSettings(), loadProfile()]);
+  const { extracted, extractedWith, matchedWith } = reading;
+  const language = settings.docLanguage ?? extracted.language ?? "English";
   const summary = tailoringSummary({
     profile,
     company: details.company,
@@ -121,6 +152,7 @@ export async function createApplicationFromDocuments({ reading, documents, match
 
     const application = await tx.application.create({
       data: {
+        applicationType,
         // An agent draft stays on the Agent screen until it's approved (#195).
         ...(claim.kind === "agent" ? { origin: ApplicationOrigin.AGENT, agentScore: claim.score, awaitingReview: true } : {}),
         title: details.title || [details.role, details.company].filter(Boolean).join(" · ") || "Untitled application",
@@ -140,25 +172,7 @@ export async function createApplicationFromDocuments({ reading, documents, match
         // "Anything I should know?" becomes the application's first fact (APP-15).
         ...(note.trim() ? { facts: { create: { text: note.trim() } } } : {}),
         language,
-        documents: {
-          create: [
-            // Each starts its history with the first draft (E8-10).
-            {
-              kind: "RESUME",
-              units: documents.resume,
-              themeId: settings.baseThemeId,
-              writtenWith: documents.resumeWith,
-              versions: { create: { units: documents.resume, cause: "WRITTEN" } },
-            },
-            {
-              kind: "COVER_LETTER",
-              units: letter,
-              themeId: settings.baseThemeId,
-              writtenWith: documents.letterWith,
-              versions: { create: { units: letter, cause: "WRITTEN" } },
-            },
-          ],
-        },
+        documents: { create: documentRows(documents, { company: details.company, location: details.location, language }, settings, profile) },
         messages: { create: { role: "AI", text: summaryText(summary) } },
       },
       select: { id: true },
@@ -191,7 +205,7 @@ export async function createApplicationFromDocuments({ reading, documents, match
   // trimmed, and the opening message says what was cut. A failure here
   // leaves the resume as written rather than failing the application.
   const limit = maxPages(settings.pageLimit);
-  if (limit) {
+  if (limit && applicationType !== "JOB") {
     try {
       const { trimmed, fits } = await fitResumeToPages(created.id, profile, limit);
       if (trimmed.length > 0 && settings.showDiff) {

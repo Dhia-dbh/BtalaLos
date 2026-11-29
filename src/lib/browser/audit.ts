@@ -2,7 +2,7 @@ import { checksum } from "@/lib/preparation/worker";
 import type { Observation, RunSnapshot } from "./types";
 
 export function pageHash(page: Observation) {
-  return checksum(JSON.stringify({ url: page.url, fields: page.fields.map(({ label, type, required, value, options, pageUrl }) => ({ label, type, required, value, options, pageUrl })), controls: page.controls.map(({ label, final }) => ({ label, final })) }));
+  return checksum(JSON.stringify({ url: page.url, fields: page.fields.map(({ label, type, required, value, options, pageUrl, fingerprint, group }) => ({ label, type, required, value, options, pageUrl, fingerprint, group })), controls: page.controls.map(({ label, final, fingerprint }) => ({ label, final, fingerprint })) }));
 }
 export function reviewHash(snapshot: RunSnapshot) {
   return checksum(JSON.stringify({ fields: snapshot.fields, artifacts: snapshot.artifacts, answers: snapshot.answers, mail: snapshot.mail, page: snapshot.observation ? pageHash(snapshot.observation) : null }));

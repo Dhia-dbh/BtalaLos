@@ -63,7 +63,7 @@ describe("JSearch search", () => {
         title: "Senior Product Designer, Payments",
         company: "Ledgerly",
         place: "Hamburg",
-        remote: false,
+        workMode: null, employmentType: "FULL_TIME", deadline: null,
         salary: "EUR 75,000–90,000 a year",
         postedAt: "2026-09-30T08:00:00.000Z",
         url: "https://careers.ledgerly.example/jobs/42",
@@ -77,7 +77,7 @@ describe("JSearch search", () => {
         title: "UX Researcher",
         company: "Northwind Studio",
         place: "Berlin, Germany",
-        remote: true,
+        workMode: "REMOTE", employmentType: null, deadline: null,
         salary: "",
         postedAt: new Date(1790582400 * 1000).toISOString(),
         url: "https://de.indeed.com/viewjob?jk=abc123&from=serp",
@@ -139,7 +139,7 @@ describe("JSearch search", () => {
     );
     const [first, second, third] = (await jsearch.search(query, ninja, null)).postings;
     expect(third).toMatchObject({ salary: "40.000–50.000 € im Jahr", place: "Beliebiger Ort" });
-    expect(first).toMatchObject({ url: "", salary: "€60K–€70K a year", remote: null, postedAt: null, via: "", complete: false });
+    expect(first).toMatchObject({ url: "", salary: "€60K–€70K a year", workMode: null, employmentType: null, deadline: null, postedAt: null, via: "", complete: false });
     expect(second).toMatchObject({ salary: "USD 50 an hour", title: "", company: "", place: "" });
   });
 

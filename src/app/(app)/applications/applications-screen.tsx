@@ -21,6 +21,7 @@ import { Table } from "./table";
 
 export type ApplicationsScreenProps = {
   params: ListParams;
+  timeZone?: string;
   /** The applications in view: filtered, searched and sorted. */
   rows: ApplicationRow[];
   /** How many each filter holds, before searching. */
@@ -30,6 +31,8 @@ export type ApplicationsScreenProps = {
   empty: boolean;
   /** Archived applications, hidden unless shown (E9-5). */
   archivedCount: number;
+  /** Drafts never sent are deleted after this many unchanged days; 0 keeps them. */
+  draftRetentionDays?: number;
 };
 
 const HINTS: Record<View, string> = {
@@ -45,7 +48,7 @@ const SEARCH_DELAY_MS = 250;
  * and filters. Every change goes into the URL and the server answers with
  * the matching applications.
  */
-export function ApplicationsScreen({ params, rows, counts, summary, empty, archivedCount }: ApplicationsScreenProps) {
+export function ApplicationsScreen({ params, rows, counts, summary, empty, archivedCount, timeZone, draftRetentionDays = 0 }: ApplicationsScreenProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState(params.q);
@@ -110,6 +113,9 @@ export function ApplicationsScreen({ params, rows, counts, summary, empty, archi
               value={params.view}
               onValueChange={(view) => go({ view })}
             />
+            <Link href="/track" className={buttonClassName("secondary", "md")}>
+              Track application
+            </Link>
             <Link href="/new?fresh=1" className={buttonClassName("primary", "md", "hover:text-on-primary")}>
               + New application
             </Link>
@@ -159,17 +165,30 @@ export function ApplicationsScreen({ params, rows, counts, summary, empty, archi
                 <span className="text-xs opacity-65">{archivedCount}</span>
               </button>
             )}
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={Boolean(params.groupByDay)} onChange={(event) => go({ groupByDay: event.target.checked })} />
+              Group by creation day{timeZone ? ` (${timeZone})` : ""}
+            </label>
             <span className="ml-auto text-meta text-muted">{HINTS[params.view]}</span>
           </div>
 
+          {params.groupByDay && <p className="px-10 pb-3 text-meta text-muted">Newest creation day first. Sorting applies within each day.</p>}
+          {draftRetentionDays > 0 && rows.some((row) => row.status === "DRAFT") && (
+            <p className="px-10 pb-3 text-meta text-muted">
+              Drafts never sent are deleted after {draftRetentionDays} days without changes.{" "}
+              <Link href="/settings?section=data" className="underline underline-offset-2 hover:text-ink">
+                Change in Settings
+              </Link>
+            </p>
+          )}
           <SearchFilters filters={params.fields ?? []} onChange={(fields) => go({ fields })} />
           <div className={cn("flex min-h-0 flex-1 flex-col motion-safe:transition-opacity", pending && "opacity-60")} aria-busy={pending || undefined}>
             {rows.length === 0 ? (
               <Nothing>{params.q ? `No applications match “${params.q}”.` : "Nothing in this view yet."}</Nothing>
             ) : board ? (
-              <Board rows={shown} statuses={statusesIn(params.filter)} onMove={move} />
+              <Board groupByDay={params.groupByDay} rows={shown} statuses={statusesIn(params.filter)} onMove={move} />
             ) : (
-              <Table rows={shown} sort={params.sort} onSort={(sort) => go({ sort })} onMove={move} />
+              <Table groupByDay={params.groupByDay} rows={shown} sort={params.sort} onSort={(sort) => go({ sort })} onMove={move} />
             )}
           </div>
         </>

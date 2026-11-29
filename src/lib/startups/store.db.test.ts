@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { loadSettings } from "@/lib/settings-data";
+import { loadSettings, saveSettings } from "@/lib/settings-data";
 import { createTestClient, resetDatabase } from "@/test/db";
 
 import { placeOf } from "./place";
@@ -191,7 +191,10 @@ describe("keeping startups (#222)", () => {
     const application = await prisma().application.create({ data: { title: "Linked" } });
     await prisma().startup.update({ where: { id: rows.Linked.id }, data: { applicationId: application.id } });
 
-    expect(await sweepStartups(now)).toEqual({ removed: 1, addressesDropped: 1 });
+    // People's addresses are kept unless Settings → Your data says otherwise.
+    expect(await sweepStartups(now)).toEqual({ removed: 1, addressesDropped: 0 });
+    await saveSettings({ startupPeopleRetentionDays: 14 });
+    expect(await sweepStartups(now)).toEqual({ removed: 0, addressesDropped: 1 });
     expect((await prisma().startup.findMany({ orderBy: { company: "asc" } })).map((row) => row.company)).toEqual(["Fresh", "Kept", "Linked"]);
     expect(await getStartup(rows.Kept.id)).toMatchObject({ emails: [{ email: "jobs@kept.io" }], peopleCheckedAt: null });
   });

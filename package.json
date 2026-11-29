@@ -1,5 +1,5 @@
 {
-  "name": "dossier.aien.me",
+  "name": "btalalos",
   "version": "1.10.0",
   "private": true,
   "license": "AGPL-3.0-only",
@@ -15,13 +15,18 @@
     "test:e2e": "playwright test",
     "hash-password": "tsx scripts/hash-password.ts",
     "codex:bridge": "node scripts/codex-bridge.mjs",
+    "claude:bridge": "node scripts/claude-bridge.mjs",
+    "tracker:install": "node scripts/tracker/install.mjs",
+    "tracker:browser": "node scripts/tracker/browser.mjs",
     "application:worker": "node scripts/application-worker.mjs",
     "application:host": "node scripts/application-host.mjs",
     "test:browser": "node --test scripts/browser.test.mjs",
     "test:application-host": "node --test scripts/application-host.test.mjs",
     "test:worker-container": "node --test scripts/worker-container.test.mjs",
     "test:application-worker": "node --test scripts/application-worker.test.mjs",
-    "test:codex-bridge": "node --test scripts/codex-bridge.test.mjs"
+    "test:codex-bridge": "node --test scripts/codex-bridge.test.mjs",
+    "test:claude-bridge": "node --test scripts/claude-bridge.test.mjs",
+    "test:tracker": "node --test scripts/tracker/install.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.128.0",

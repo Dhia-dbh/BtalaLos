@@ -42,7 +42,7 @@ describe.runIf(live.has("freehire"))("Freehire (live)", { timeout: 60_000 }, () 
     const search = { ...EMPTY_QUERY, keywords: "engineer", country: "de", remoteOnly: true };
     const page = await freehire.search(search, { key: null }, null);
     expect(page.postings.length).toBeGreaterThan(0);
-    expect(page.postings.every((posting) => posting.title && posting.complete && posting.remote)).toBe(true);
+    expect(page.postings.every((posting) => posting.title && posting.complete && posting.workMode === "REMOTE")).toBe(true);
     expect(page.postings[0].description.length).toBeGreaterThan(100);
     expect(page.next).toBe("offset:20");
     const second = await freehire.search(search, { key: null }, page.next);

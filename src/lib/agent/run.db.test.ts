@@ -80,7 +80,7 @@ const posting = (id: string, title: string, posted: string, extra: Partial<Found
   title,
   company: `Company ${id}`,
   place: "Rotterdam",
-  remote: false,
+  workMode: null, employmentType: null, deadline: null,
   salary: "",
   postedAt: posted,
   url: `https://jobs.example/${id}?utm_source=x`,

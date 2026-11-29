@@ -1,3 +1,4 @@
+import { applicationTypeSchema, type ApplicationType } from "@/lib/application-type";
 import { emailDraftDecision, emailDraftModeSchema, submissionMethodSchema, SUBMISSION_CLASSIFICATION_RULE, type EmailDraftMode } from "@/lib/email-drafting";
 import { recordGenerationCall, type TokenUsage } from "@/lib/generation-telemetry";
 import "server-only";
@@ -11,7 +12,7 @@ import { renderPdf } from "@/lib/pdf/render";
 import { defineJob, startJob, type JobContext } from "@/lib/jobs/runner";
 import { writeEmailJob } from "@/lib/jobs/write-email";
 import { loadFactTexts, loadProfile } from "@/lib/profile-data";
-import { DEFAULT_GENERATION_PROMPTS, LATEX_DOCUMENT_RULES, LATEX_EMAIL_RULES, type GenerationPrompts } from "@/lib/generation-prompts";
+import { DEFAULT_GENERATION_PROMPTS, generationPrompts, promptsForApplication, LATEX_DOCUMENT_RULES, LATEX_EMAIL_RULES, type GenerationPrompts } from "@/lib/generation-prompts";
 import { loadSettings } from "@/lib/settings-data";
 import { loadProject } from "./data";
 import {
@@ -28,6 +29,7 @@ import {
 import { checksum, workerOperation } from "./worker";
 import { saveBytes, verifiedBytes } from "./storage";
 import { applicationLinks, verifyApplicationRoute } from "./application-route";
+import { assessRequirements } from "./requirements";
 import { changedCvHeading } from "./cv-headings";
 
 const json = (value: unknown) =>
@@ -42,6 +44,7 @@ type Source = {
   name: string;
 };
 type Snapshot = {
+  applicationType?: ApplicationType;
   emailDraftMode?: EmailDraftMode;
   mode: "NATIVE" | "LATEX";
   project: Project;
@@ -51,6 +54,8 @@ type Snapshot = {
   postingUrl?: string;
   instructions: string;
   otherRelevantInformation?: string[];
+  pageLimits?: { cv: number; letter: number };
+  sourceContext?: Record<string, string>;
   prompts?: Pick<GenerationPrompts, "latexCvPrompt" | "latexLetterPrompt" | "latexEmailPrompt" | "routingPrompt">;
   company: string;
   role: string;
@@ -152,9 +157,11 @@ export async function queuePreparation(
   );
   const [otherRelevantInformation, settings] = await Promise.all([loadFactTexts(null), loadSettings()]);
   const snapshot: Snapshot = {
+    applicationType: application.applicationType as ApplicationType,
     emailDraftMode: application.emailDraftMode ? emailDraftModeSchema.parse(application.emailDraftMode) : settings.emailDraftMode,
     otherRelevantInformation,
-    prompts: { latexCvPrompt: settings.latexCvPrompt, latexLetterPrompt: settings.latexLetterPrompt, latexEmailPrompt: settings.latexEmailPrompt, routingPrompt: settings.routingPrompt },
+    pageLimits: application.applicationType === "JOB" ? { cv: 0, letter: 1 } : { cv: settings.phdCvPageLimit, letter: settings.phdLetterPageLimit },
+    prompts: promptsForApplication(generationPrompts(settings), applicationTypeSchema.parse(application.applicationType)),
     mode: application.documentMode,
     project,
     items,
@@ -200,14 +207,17 @@ export async function queuePreparation(
     const inspected = await workerOperation<{
       commit: string;
       files: Record<string, string>;
+      readOnlyFiles?: Record<string, string>;
     }>(`inspect-${applicationId}-${Date.now()}`, {
       kind: "inspect",
       ...project,
+      contextPaths: application.applicationType === "JOB" ? project.jobContextPaths ?? [] : project.phdContextPaths ?? [],
       baseRef: "master",
       ...(prior && !(prior.manifest as { restored?: boolean }).restored
         ? { applicationId }
         : {}),
     });
+    snapshot.sourceContext = inspected.readOnlyFiles ?? {};
     snapshot.files = inspected.files;
     snapshot.commit = inspected.commit;
     if (prior && !(prior.manifest as { restored?: boolean }).restored) {
@@ -271,7 +281,7 @@ export async function recoverPreparations() {
     data: {
       status: "FAILED",
       activeKey: null,
-      error: "Dossier restarted. Review saved files, then retry explicitly.",
+      error: "Btalalos restarted. Review saved files, then retry explicitly.",
       finishedAt: new Date(),
     },
   });
@@ -285,20 +295,15 @@ export const prepareApplicationJob = defineJob({
   },
 });
 
-async function runPreparation(
-  runId: string,
+/**
+ * A preparation run's recorded steps and what they do on the worker: CLI
+ * generation, compiling and stored files. Shared by the application package
+ * and the follow-up letter (src/lib/preparation/followup.ts).
+ */
+export function preparationTools(
+  { runId, applicationId, project, steps }: { runId: string; applicationId: string; project: Pick<Project, "provider" | "model" | "effort">; steps: Step[] },
   context: JobContext,
-): Promise<{ packageId: string }> {
-  const run = await prisma.preparationRun.findUniqueOrThrow({
-    where: { id: runId },
-  });
-  const snapshot = run.snapshot as unknown as Snapshot;
-  const applicationId = run.applicationId;
-  const steps = run.steps as unknown as Step[];
-  await prisma.preparationRun.update({
-    where: { id: runId },
-    data: { status: "RUNNING", error: null, finishedAt: null },
-  });
+) {
   async function step<T>(name: string, work: () => Promise<T>): Promise<T> {
     context.signal.throwIfAborted();
     let entry = steps.find((item) => item.name === name);
@@ -352,9 +357,9 @@ async function runPreparation(
     entry.request ??= {
       prompt,
       schema: z.toJSONSchema(schema),
-      provider: snapshot.project.provider,
-      model: snapshot.project.model,
-      effort: snapshot.project.effort,
+      provider: project.provider,
+      model: project.model,
+      effort: project.effort,
     };
     await prisma.preparationRun.update({
       where: { id: runId },
@@ -416,6 +421,24 @@ async function runPreparation(
       );
       return { id: saved.id, pages: result.pages, text: result.text ?? "" };
     });
+  return { step, operation, generate, artifact, pdfArtifact };
+}
+
+async function runPreparation(
+  runId: string,
+  context: JobContext,
+): Promise<{ packageId: string }> {
+  const run = await prisma.preparationRun.findUniqueOrThrow({
+    where: { id: runId },
+  });
+  const snapshot = run.snapshot as unknown as Snapshot;
+  const applicationId = run.applicationId;
+  const steps = run.steps as unknown as Step[];
+  await prisma.preparationRun.update({
+    where: { id: runId },
+    data: { status: "RUNNING", error: null, finishedAt: null },
+  });
+  const { step, operation, generate, artifact, pdfArtifact } = preparationTools({ runId, applicationId, project: snapshot.project, steps }, context);
   try {
     let cv: { id: string; pages?: number; text?: string },
       letter: { id: string; pages?: number; text?: string };
@@ -493,15 +516,27 @@ async function runPreparation(
         });
         return result;
       });
+      const requirements = analysis.requirements;
+      await step("Match requirements", async () => {
+        const match = await assessRequirements(requirements, (schema, prompt) => generate("requirements", schema, prompt));
+        await prisma.application.update({ where: { id: applicationId }, data: { match: json(match) } });
+        return match;
+      });
+      const contextFiles = Object.fromEntries(Object.entries(snapshot.sourceContext ?? {}).filter(([path]) => path.endsWith(".tex") && !snapshot.project.editablePaths.includes(path)));
+      const templatePaths = Object.entries(snapshot.sourceContext ?? {}).filter(([, content]) => content.includes("\\begin{document}") && content.includes("\\end{document}")).map(([path]) => path);
+      let selectedTemplate: string | undefined;
       await step("Create Git worktree", () =>
         operation("worktree", {
           kind: "worktree",
           repository: snapshot.project.repository,
           applicationId,
           commit: snapshot.commit,
+          contextFiles,
+          editablePaths: snapshot.project.editablePaths,
         }),
       );
-      let files = snapshot.files!;
+      const limits = snapshot.pageLimits ?? { cv: 1, letter: 1 };
+      let files = { ...contextFiles, ...snapshot.files! };
       const edit = async (
         name: string,
         instruction: string,
@@ -513,10 +548,14 @@ async function runPreparation(
         const replacements = await step(`${name}: generate`, () =>
           generate(
             name,
-            z.object({ files: z.array(z.object({ path: z.enum(allowed as [string, ...string[]]), content: z.string().max(1_048_576) })).length(allowed.length) }),
-            `${LATEX_DOCUMENT_RULES}\nCV INSTRUCTIONS:\n${snapshot.prompts?.latexCvPrompt ?? DEFAULT_GENERATION_PROMPTS.latexCvPrompt}\nMOTIVATION LETTER INSTRUCTIONS:\n${snapshot.prompts?.latexLetterPrompt ?? DEFAULT_GENERATION_PROMPTS.latexLetterPrompt}\nAPPLICATION INSTRUCTIONS:\n${instruction}\nJOB DATA:\n${JSON.stringify(analysis)}\nPOSTING:\n${snapshot.posting}\nOTHER RELEVANT INFORMATION:\n${JSON.stringify(snapshot.otherRelevantInformation)}\nSELECTED CONTEXT:\n${JSON.stringify(contextText)}\nMASTER CV REFERENCE:\n${JSON.stringify(snapshot.masterCv ?? files[snapshot.project.cvPath])}\nSOURCE FILES:\n${JSON.stringify(Object.fromEntries(allowed.map((file) => [file, files[file]])))}`,
+            z.object({ files: z.array(z.object({ path: z.enum(allowed as [string, ...string[]]), content: z.string().max(1_048_576) })).length(allowed.length), ...(templatePaths.length && allowed.includes(snapshot.project.letterPath) ? { templatePath: z.enum(templatePaths as [string, ...string[]]) } : {}) }),
+            `${LATEX_DOCUMENT_RULES}\nTEMPLATE SELECTION:\n${templatePaths.length ? `Choose exactly one of these finished letters: ${JSON.stringify(templatePaths)}. ${selectedTemplate ? `Retain the already selected template: ${selectedTemplate}.` : "Select the most relevant letter for this application."} Return its path as templatePath. Preserve its appropriate paragraphs.` : "Use the existing letter source."}\nDOCUMENT LIMITS:\n${snapshot.applicationType === "JOB" ? "Keep the CV unchanged; the letter may use at most one page." : `CV: at most ${limits.cv} pages. Letter: at most ${limits.letter} pages. Preserve the selected letter length within this limit.`}\nREAD-ONLY SOURCE CONTEXT:\n${JSON.stringify(snapshot.sourceContext ?? {})}\nCV INSTRUCTIONS:\n${snapshot.prompts?.latexCvPrompt ?? DEFAULT_GENERATION_PROMPTS.latexCvPrompt}\nMOTIVATION LETTER INSTRUCTIONS:\n${snapshot.prompts?.latexLetterPrompt ?? DEFAULT_GENERATION_PROMPTS.latexLetterPrompt}\nAPPLICATION INSTRUCTIONS:\n${instruction}\nJOB DATA:\n${JSON.stringify(analysis)}\nPOSTING:\n${snapshot.posting}\nOTHER RELEVANT INFORMATION:\n${JSON.stringify(snapshot.otherRelevantInformation)}\nSELECTED CONTEXT:\n${JSON.stringify(contextText)}\nMASTER CV REFERENCE:\n${JSON.stringify(snapshot.masterCv ?? files[snapshot.project.cvPath])}\nSOURCE FILES:\n${JSON.stringify(Object.fromEntries(allowed.map((file) => [file, files[file]])))}`,
           ),
         );
+        if ("templatePath" in replacements && typeof replacements.templatePath === "string") {
+          if (selectedTemplate && selectedTemplate !== replacements.templatePath) throw new ActionError("The letter template changed during shortening. Start a fresh revision to select another template.");
+          selectedTemplate = replacements.templatePath;
+        }
         const applied = await step(`${name}: apply`, async () => {
           const cv = replacements.files.find((file) => file.path === snapshot.project.cvPath);
           if (cv) {
@@ -544,9 +583,9 @@ async function runPreparation(
         files = { ...files, ...applied.files };
       };
       await edit(
-        "Tailor CV and letter",
-        snapshot.instructions,
-        snapshot.project.editablePaths,
+        snapshot.applicationType === "JOB" ? "Write letter" : "Tailor CV and letter",
+        snapshot.applicationType === "JOB" ? `Keep the CV unchanged. Write only the cover letter. ${snapshot.instructions}` : snapshot.instructions,
+        snapshot.applicationType === "JOB" ? [snapshot.project.letterPath] : snapshot.project.editablePaths,
       );
       const compile = (role: "cv" | "letter", round: number) =>
         pdfArtifact(`Compile ${role}: round ${round}`, role, () =>
@@ -566,32 +605,38 @@ async function runPreparation(
             ),
           }),
         );
-      cv = await compile("cv", 0);
+      cv = snapshot.applicationType === "JOB"
+        ? await pdfArtifact("Compile unchanged CV", "cv", () => operation("base-cv", { kind: "base-resume", repository: snapshot.project.repository, baseRef: snapshot.commit, entrypoint: snapshot.project.cvPath, engine: snapshot.project.engine }))
+        : await compile("cv", 0);
       letter = await compile("letter", 0);
       for (
         let round = 1;
-        round <= 2 && (cv.pages! > 1 || letter.pages! > 1);
+        round <= 2 && ((snapshot.applicationType !== "JOB" && cv.pages! > limits.cv) || letter.pages! > limits.letter);
         round++
       ) {
         const allowed = [
-          cv.pages! > 1 ? snapshot.project.cvPath : null,
-          letter.pages! > 1 ? snapshot.project.letterPath : null,
+          snapshot.applicationType !== "JOB" && cv.pages! > limits.cv ? snapshot.project.cvPath : null,
+          letter.pages! > limits.letter ? snapshot.project.letterPath : null,
         ].filter((file): file is string => file !== null);
         await edit(
           `Shorten: round ${round}`,
-          `Shorten only overflowing content to fit ONE page. CV has ${cv.pages} pages; letter has ${letter.pages} pages. Keep verified facts and layout. ${snapshot.instructions}`,
+          `Shorten only overflowing content. CV has ${cv.pages} pages (maximum ${limits.cv}); letter has ${letter.pages} pages (maximum ${limits.letter}). Keep verified facts and layout. ${snapshot.instructions}`,
           allowed,
         );
-        if (cv.pages! > 1) cv = await compile("cv", round);
-        if (letter.pages! > 1) letter = await compile("letter", round);
+        if (snapshot.applicationType !== "JOB" && cv.pages! > limits.cv) cv = await compile("cv", round);
+        if (letter.pages! > limits.letter) letter = await compile("letter", round);
       }
-      await step("Validate one-page limits", async () => {
-        if (cv.pages !== 1 || letter.pages !== 1)
+      await step("Validate document page limits", async () => {
+        if ((snapshot.applicationType !== "JOB" && cv.pages! > limits.cv) || letter.pages! > limits.letter)
           throw new ActionError(
-            "CV or letter still exceeds one page after two shortening rounds. Review the sources and start a fresh revision.",
+            `CV or letter exceeds the configured limit (CV: ${limits.cv}, letter: ${limits.letter}) after two shortening rounds. Review the sources and start a fresh revision.`,
           );
         return true;
       });
+      if (selectedTemplate) {
+        const comparison = await step("Compare letter with selected template", () => operation<{ diff: string }>("template-diff", { kind: "compare-template", before: snapshot.sourceContext![selectedTemplate!], after: files[snapshot.project.letterPath] }));
+        await artifact("template-diff", Buffer.from(comparison.diff), { templatePath: selectedTemplate });
+      }
       await step("Commit CV and letter", () =>
         operation("commit", {
           kind: "commit",

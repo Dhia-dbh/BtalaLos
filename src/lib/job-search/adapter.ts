@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { FoundPosting, JobSource, JSearchHost, SearchPage, SearchQuery } from "./search";
+import type { CompanyBoard, FoundPosting, JobSource, JSearchHost, SearchPage, SearchQuery } from "./search";
 
 // What every job source implements (E14-1). Adapters turn a source's own
 // request and answer into the shared query and posting shapes, and every
@@ -14,6 +14,14 @@ export type SourceCredentials = {
   ADZUNA: { appId: string; key: string };
   FREEHIRE: { key: string | null };
   ARBEITSAGENTUR: Record<string, never>;
+  ARBEITNOW: Record<string, never>;
+  REMOTIVE: Record<string, never>;
+  JOBICY: Record<string, never>;
+  REMOTEOK: Record<string, never>;
+  WEWORKREMOTELY: Record<string, never>;
+  /** The watchlist from Settings → Job search. */
+  COMPANY_BOARDS: { boards: CompanyBoard[] };
+  AGENT: Record<string, never>;
 };
 
 export type RequestContext = {

@@ -1,3 +1,4 @@
+import { userTimeZone } from "@/lib/time-zone";
 import type { Metadata } from "next";
 
 import { listSummary, resolveListParams, statusesIn } from "@/lib/applications-list";
@@ -12,7 +13,8 @@ export const metadata: Metadata = { title: "Applications" };
 /** Every application, on a board or in a table, with search and filters (PRD §6.6). */
 export default async function ApplicationsPage({ searchParams }: PageProps<"/applications">) {
   // The URL wins; without it, the view, filter and sort last used (LST-7).
-  const params = resolveListParams(await searchParams, await loadSettings());
+  const settings = await loadSettings();
+  const params = resolveListParams(await searchParams, settings);
 
   const [all, searched, archived] = await Promise.all([
     loadApplicationRows({ archived: params.archived, sort: params.sort }),
@@ -30,11 +32,13 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
   return (
     <ApplicationsScreen
       params={params}
+      timeZone={new Intl.DateTimeFormat("en", { timeZone: await userTimeZone() }).resolvedOptions().timeZone}
       rows={found.filter((row) => statusesIn(params.filter).includes(row.status))}
       counts={counts}
       summary={listSummary(current.map((row) => row.status))}
       empty={current.length === 0 && all.length === 0 && archived === 0}
       archivedCount={archived}
+      draftRetentionDays={settings.draftRetentionDays}
     />
   );
 }

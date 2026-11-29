@@ -4,7 +4,7 @@ import { PostingSource } from "@/generated/prisma/enums";
 import { JOB_SOURCES, type FoundPosting } from "@/lib/job-search/search";
 import { createTestClient, resetDatabase } from "@/test/db";
 
-import { countPostings, dismissPosting, foundFromPosting, listPostings, postingStates, savePosting, storePosting, unmarkPosting } from "./postings";
+import { countPostings, dismissPosting, foundFromPosting, listPostings, openPosting, postingStates, savePosting, storePosting, unmarkPosting } from "./postings";
 
 const db = vi.hoisted(() => ({ client: undefined as ReturnType<typeof createTestClient> | undefined }));
 vi.mock("@/lib/prisma", async () => {
@@ -20,7 +20,7 @@ const found: FoundPosting = {
   title: "UX Researcher",
   company: "Northwind Studio",
   place: "Berlin",
-  remote: true,
+  workMode: "REMOTE", employmentType: null, deadline: null,
   salary: "",
   postedAt: "2026-09-28T00:00:00.000Z",
   url: "https://www.linkedin.com/jobs/view/123?trackingId=abc&refId=x",
@@ -34,8 +34,8 @@ beforeEach(() => resetDatabase(prisma()));
 afterAll(() => prisma().$disconnect());
 
 describe("postings", () => {
-  it("lists the same sources as the schema's enum", () => {
-    expect([...JOB_SOURCES].sort()).toEqual(Object.values(PostingSource).sort());
+  it("searches every source in the schema's enum but the research agent's", () => {
+    expect([...JOB_SOURCES, PostingSource.AGENT].sort()).toEqual(Object.values(PostingSource).sort());
   });
 
   it("saves a posting with everything the screen needs, and reads it back in the same shape", async () => {
@@ -109,18 +109,30 @@ describe("the Saved and Dismissed views (E14-7)", () => {
 });
 
 describe("postingStates", () => {
-  it("says which results are saved, dismissed or applied to", async () => {
+  it("says which results are saved, dismissed, opened or applied to", async () => {
     const other = { ...found, externalId: "job-2", url: "https://jobs.example/2" };
     const third = { ...found, externalId: "job-3", url: "https://jobs.example/3" };
+    const fourth = { ...found, externalId: "job-4", url: "https://jobs.example/4" };
     const application = await prisma().application.create({ data: { title: "From Find jobs" } });
     await savePosting(found);
     await dismissPosting(other);
+    await openPosting(fourth);
     await prisma().posting.update({ where: { source_externalId: ref }, data: { applicationId: application.id } });
 
-    const states = await postingStates([found, other, third]);
-    expect(states.get("JSEARCH:job-1")).toEqual({ postingId: expect.any(String), saved: true, dismissed: false, applicationId: application.id, score: null });
-    expect(states.get("JSEARCH:job-2")).toEqual({ postingId: expect.any(String), saved: false, dismissed: true, applicationId: null, score: null });
-    expect(states.get("JSEARCH:job-3")).toEqual({ postingId: null, saved: false, dismissed: false, applicationId: null, score: null });
+    const states = await postingStates([found, other, third, fourth]);
+    expect(states.get("JSEARCH:job-1")).toEqual({ postingId: expect.any(String), saved: true, dismissed: false, opened: false, applicationId: application.id, applied: false, score: null });
+    expect(states.get("JSEARCH:job-2")).toEqual({ postingId: expect.any(String), saved: false, dismissed: true, opened: false, applicationId: null, applied: false, score: null });
+    expect(states.get("JSEARCH:job-3")).toEqual({ postingId: null, saved: false, dismissed: false, opened: false, applicationId: null, applied: false, score: null });
+    expect(states.get("JSEARCH:job-4")).toMatchObject({ opened: true, applicationId: null });
+    await prisma().application.update({ where: { id: application.id }, data: { status: "SENT", sentAt: new Date() } });
+    expect((await postingStates([found])).get("JSEARCH:job-1")).toMatchObject({ applicationId: application.id, applied: true });
+  });
+
+  it("keeps an opened posting when it's taken out of Saved", async () => {
+    await openPosting(found);
+    await savePosting(found);
+    await unmarkPosting(ref, "saved");
+    expect(await prisma().posting.findUnique({ where: { source_externalId: ref } })).not.toBeNull();
   });
 
   it("counts applications made from the same link before Find jobs, ignoring tracking", async () => {

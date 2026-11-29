@@ -40,14 +40,14 @@ const posting = (id: string, score: PostingFit | null = null): ShownPosting => (
   title: `Designer ${id}`,
   company: "Ledgerly",
   place: "Amsterdam",
-  remote: false,
+  workMode: null, employmentType: null, deadline: null,
   salary: "",
   postedAt: null,
   url: `https://jobs.example/${id}`,
   via: "",
   description: "The whole posting.",
   complete: true,
-  state: { postingId: "row", saved: true, dismissed: false, applicationId: null, score },
+  state: { postingId: "row", saved: true, dismissed: false, opened: false, applicationId: null, applied: false, score },
 });
 const open = (postings: ShownPosting[]) => render(<PostingResults mode="saved" postings={postings} today="2026-10-20T10:00:00.000Z" />);
 
@@ -139,7 +139,7 @@ describe("Score in Claude (#221)", () => {
     windowOpen.mockRestore();
   });
 
-  it("closes the waiting tab when Dossier scores it after all", async () => {
+  it("closes the waiting tab when Btalalos scores it after all", async () => {
     const user = userEvent.setup();
     const tab = { closed: false, opener: {}, location: { href: "about:blank" }, close: vi.fn() };
     const windowOpen = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);

@@ -31,6 +31,10 @@ export async function register() {
     const { startAgentSchedule } = await import("@/lib/agent/schedule");
     startAgentSchedule();
 
+    // Company research after applications are sent, one at a time.
+    const { startCompanyResearchSchedule } = await import("@/lib/company-research/job");
+    startCompanyResearchSchedule();
+
     // Startups' daily refresh, once it was refreshed by hand and while the screen is in use (#222).
     const { startStartupsSchedule } = await import("@/lib/startups/schedule");
     startStartupsSchedule();

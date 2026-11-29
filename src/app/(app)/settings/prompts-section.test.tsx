@@ -6,7 +6,7 @@ import { DEFAULT_GENERATION_PROMPTS } from "@/lib/generation-prompts";
 import { saveGenerationPrompt } from "./actions";
 import { PromptsSection } from "./prompts-section";
 
-vi.mock("./actions", () => ({ saveGenerationPrompt: vi.fn(async () => ({ ok: true, data: null })) }));
+vi.mock("./actions", () => ({ saveGenerationPrompt: vi.fn(async () => ({ ok: true, data: null })), savePhdPageLimits: vi.fn(async () => ({ ok: true, data: null })) }));
 vi.mock("@/components/toast", () => ({ toast: vi.fn() }));
 
 const props = { initial: DEFAULT_GENERATION_PROMPTS, initialMode: "NATIVE" as const, nativeRules: "Native rules", latexRules: "LaTeX rules" };
@@ -35,6 +35,17 @@ describe("generation prompts", () => {
     await user.click(screen.getAllByRole("button", { name: "Restore default" })[0]);
     fireEvent.blur(screen.getByLabelText("CV prompt"));
     await waitFor(() => expect(saveGenerationPrompt).toHaveBeenLastCalledWith({ key: "latexCvPrompt", text: DEFAULT_GENERATION_PROMPTS.latexCvPrompt }));
+  });
+
+  it("edits job prompts without overwriting customized PhD prompts", async () => {
+    const user = userEvent.setup();
+    render(<PromptsSection {...props} initial={{ ...props.initial, letterPrompt: "My preserved PhD instructions" }} />);
+    await user.click(screen.getByRole("radio", { name: "Job" }));
+    fireEvent.change(screen.getByLabelText("Motivation letter prompt"), { target: { value: "My job instructions" } });
+    fireEvent.blur(screen.getByLabelText("Motivation letter prompt"));
+    await waitFor(() => expect(saveGenerationPrompt).toHaveBeenCalledWith({ key: "jobLetterPrompt", text: "My job instructions" }));
+    await user.click(screen.getByRole("radio", { name: "PhD" }));
+    expect(screen.getByLabelText("Motivation letter prompt")).toHaveValue("My preserved PhD instructions");
   });
 
   it("keeps unsaved text visible when saving fails", async () => {

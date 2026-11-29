@@ -12,6 +12,7 @@ import { checkForUpdatesDaily, updateNotice } from "@/lib/update-check";
 import { askForUsagePing, notePageLoad, USAGE_PING_HOST } from "@/lib/usage-ping";
 import { appVersion } from "@/lib/version";
 
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { Sidebar } from "./sidebar";
 import { UsagePingDialog } from "./usage-ping-dialog";
 
@@ -60,7 +61,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           tabIndex={-1}
           className="relative flex min-w-0 flex-1 flex-col rounded-b-panel border border-t-0 border-line-card bg-surface focus:outline-none"
         >
-          {children}
+          <TooltipProvider>{children}</TooltipProvider>
         </main>
       </div>
       {/* Asked once, until answered (#172); nothing is sent before a yes. */}

@@ -42,7 +42,13 @@ const globalForSweep = globalThis as unknown as { jobSweepTimer?: ReturnType<typ
 /** Sweeps now and every 15 minutes, once per process (dev reloads keep the timer they have). */
 export function startJobSweep(): void {
   if (globalForSweep.jobSweepTimer) return;
-  const sweep = () => void sweepFinishedJobs().catch((error: unknown) => logServerError("job sweep", error));
+  const sweep = () => {
+    void sweepFinishedJobs().catch((error: unknown) => logServerError("job sweep", error));
+    // Found contacts and unsent drafts, as Settings → Your data says.
+    void import("@/lib/data-retention")
+      .then(({ sweepContacts, sweepUnsentDrafts }) => Promise.all([sweepContacts(), sweepUnsentDrafts()]))
+      .catch((error: unknown) => logServerError("retention sweep", error));
+  };
   globalForSweep.jobSweepTimer = setInterval(sweep, EVERY_MS);
   // Don't keep the process alive just for this.
   globalForSweep.jobSweepTimer.unref?.();

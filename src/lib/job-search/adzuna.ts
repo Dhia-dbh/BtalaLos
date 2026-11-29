@@ -8,7 +8,7 @@ import type { JobSourceAdapter, RequestContext, SourceCredentials } from "./adap
 import { jobSearchError } from "./errors";
 import { requestJson } from "./http";
 import { POSTED_WITHIN, safeLink, type FoundPosting, type SearchPage, type SearchQuery } from "./search";
-import { plainText } from "./text";
+import { employmentTypeOf, plainText } from "./text";
 
 // Adzuna (E14-2): its own job index in 19 countries, free with an app ID
 // and key (about 250 calls a day). It only sends the start of each posting,
@@ -38,6 +38,8 @@ const resultSchema = z.object({
   salary_min: maybeNumber,
   salary_max: maybeNumber,
   salary_is_predicted: z.union([z.string(), z.number(), z.boolean()]).nullish().catch(null),
+  contract_time: z.string().nullish().catch(null),
+  contract_type: z.string().nullish().catch(null),
 });
 type Result = z.output<typeof resultSchema>;
 
@@ -60,7 +62,9 @@ export function postingFromResult(result: Result, country: string): FoundPosting
     title: plainText(result.title).slice(0, 500),
     company: plainText(result.company?.display_name).slice(0, 300),
     place: plainText(result.location?.display_name).slice(0, 300),
-    remote: null,
+    workMode: null,
+    employmentType: result.contract_type === "contract" ? "CONTRACT" : employmentTypeOf(result.contract_time),
+    deadline: null,
     salary: salaryOf(result, country).slice(0, 200),
     postedAt: Number.isNaN(created) ? null : new Date(created).toISOString(),
     url: safeLink(result.redirect_url).slice(0, 2000),
@@ -101,7 +105,7 @@ async function searchPage(query: SearchQuery, credentials: SourceCredentials["AD
     postings.push(postingFromResult(result.data, query.country));
   }
   const total = answer.data.count ?? 0;
-  return { postings, next: page * PAGE_SIZE < total && answer.data.results.length > 0 ? `page:${page + 1}` : null };
+  return { postings, total, next: page * PAGE_SIZE < total && answer.data.results.length > 0 ? `page:${page + 1}` : null };
 }
 
 export const adzuna: JobSourceAdapter<"ADZUNA"> = {

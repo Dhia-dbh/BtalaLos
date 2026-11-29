@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { linkKey, type FoundPosting } from "@/lib/job-search/search";
+import { deadlineDate, linkKey, type FoundPosting } from "@/lib/job-search/search";
 
 // The job agent's candidates (E16): postings it found and scored. A dismissed
 // one stays, so the posting never comes back, but keeps only what dedupe
@@ -37,7 +37,9 @@ export function candidateData(posting: FoundPosting, score: { score: number; rea
     title: posting.title,
     company: posting.company,
     place: posting.place,
-    remote: posting.remote,
+    workMode: posting.workMode,
+    employmentType: posting.employmentType,
+    deadline: deadlineDate(posting.deadline),
     salary: posting.salary,
     postedAt: posting.postedAt ? new Date(posting.postedAt) : null,
     url: posting.url,
@@ -57,7 +59,9 @@ export function candidateData(posting: FoundPosting, score: { score: number; rea
  */
 export const DISMISSED_TRIM = {
   place: "",
-  remote: null,
+  workMode: null,
+  employmentType: null,
+  deadline: null,
   salary: "",
   postedAt: null,
   url: "",

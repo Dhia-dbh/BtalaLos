@@ -14,6 +14,7 @@ const nothingSaved = {
   adzunaKeyEnc: null,
   freehireKeyEnc: null,
   arbeitsagenturAcceptedAt: null,
+  companyBoards: [],
 };
 const ACCEPTED = "2026-10-23T09:00:00.000Z";
 const noEnv = {};
@@ -57,6 +58,7 @@ describe("resolveJobSearchConfig", () => {
       adzunaKeyEnc: encryptSecret(JOB_SOURCE_KEY, "adz-saved"),
       freehireKeyEnc: null,
       arbeitsagenturAcceptedAt: null,
+  companyBoards: [],
     };
     const config = resolveJobSearchConfig(saved, { DOSSIER_JOBS_SOURCE: "jsearch", DOSSIER_JSEARCH_KEY: "ak_env", DOSSIER_JSEARCH_HOST: "rapidapi" });
     expect(config).toMatchObject({
@@ -104,7 +106,7 @@ describe("the Bundesagentur für Arbeit (#223)", () => {
     const waiting = resolveJobSearchConfig(chosen, noEnv);
     expect(waiting).toMatchObject({ source: "ARBEITSAGENTUR", arbeitsagentur: { offered: true, acceptedAt: null } });
     expect(() => credentialsFor(waiting, "ARBEITSAGENTUR")).toThrow(
-      expect.objectContaining({ problem: "not-accepted", message: "Read the note about Bundesagentur für Arbeit and tick “I understand” before Dossier searches it." }),
+      expect.objectContaining({ problem: "not-accepted", message: "Read the note about Bundesagentur für Arbeit and tick “I understand” before Btalalos searches it." }),
     );
     const accepted = resolveJobSearchConfig({ ...chosen, arbeitsagenturAcceptedAt: ACCEPTED }, noEnv);
     expect(credentialsFor(accepted, "ARBEITSAGENTUR")).toEqual({});
