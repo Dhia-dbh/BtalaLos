@@ -300,7 +300,7 @@ function StartupCard({ startup: initial, headline, aiReady, today }: { startup: 
               {info.name} · {info.kind}
             </span>
           </div>
-          <p className="text-sm text-pretty">{startup.summary}</p>
+          <p className="text-sm text-pretty [overflow-wrap:anywhere]">{startup.summary}</p>
           <p className="text-meta text-muted">{[startup.location, startup.remote && !/remote/i.test(startup.location) ? "Remote" : "", startup.stage, posted].filter(Boolean).join(" · ")}</p>
         </div>
       </div>
@@ -308,7 +308,7 @@ function StartupCard({ startup: initial, headline, aiReady, today }: { startup: 
       {startup.roles.length > 0 && (
         <ul aria-label="Roles" className="flex flex-wrap gap-1.5">
           {startup.roles.map((role) => (
-            <li key={role} className="rounded-full border border-line-field bg-input px-2.5 py-1 text-xs">
+            <li key={role} className="max-w-full rounded-full border border-line-field bg-input px-2.5 py-1 text-xs [overflow-wrap:anywhere]">
               {role}
             </li>
           ))}
