@@ -16,13 +16,14 @@ import { RowMenu } from "./row-menu";
 import { ContactLinks } from "@/components/contact-links";
 
 const COLUMNS: { key: SortKey; label: string; className: string }[] = [
-  { key: "role", label: "Role", className: "w-[34%]" },
-  { key: "status", label: "Status", className: "w-[168px]" },
-  { key: "match", label: "Match", className: "w-[76px]" },
-  { key: "location", label: "Location", className: "w-[18%]" },
-  { key: "sent", label: "Sent", className: "w-[88px]" },
-  { key: "deadline", label: "Deadline", className: "w-[118px]" },
-  { key: "updated", label: "Updated", className: "w-[118px]" },
+  // Role takes what the others leave.
+  { key: "role", label: "Role", className: "" },
+  { key: "status", label: "Status", className: "w-[136px]" },
+  { key: "match", label: "Match", className: "w-[100px]" },
+  { key: "location", label: "Location", className: "w-[15%]" },
+  { key: "sent", label: "Sent", className: "w-[72px]" },
+  { key: "deadline", label: "Deadline", className: "w-[108px]" },
+  { key: "updated", label: "Updated", className: "w-[104px]" },
 ];
 
 /** A column's direction as `aria-sort` names it. */
@@ -54,7 +55,7 @@ export function Table({
   return (
     // Relative, so screen-reader-only text is clipped with the table.
     <div className="relative mx-page mb-16 overflow-x-auto rounded-panel border border-line-card bg-card">
-      <table className="w-full min-w-[940px] table-fixed border-collapse text-left">
+      <table className="w-full min-w-[860px] table-fixed border-collapse text-left">
         <thead>
           <tr className="border-b border-line">
             {COLUMNS.map((column) => {
@@ -77,7 +78,7 @@ export function Table({
                 </th>
               );
             })}
-            <th scope="col" className="w-12 pr-3">
+            <th scope="col" className="w-[76px] pr-3">
               <span className="sr-only">Actions</span>
             </th>
           </tr>
@@ -96,19 +97,23 @@ export function Table({
               }}
               className="cursor-pointer border-b border-line last:border-b-0 hover:bg-hover"
             >
-              <td className="py-3.5 pr-4 pl-5">
-                {row.packageId && <PackageFolderButton applicationId={row.id} />}
-                {row.preparation && <span className="mb-1 block text-meta text-muted">Preparation: {row.preparation.toLowerCase()}</span>}
-                <Link href={`/applications/${row.id}`} className="block truncate text-field font-medium text-ink">
+              <td className="py-3 pr-4 pl-5">
+                <Link href={`/applications/${row.id}`} className="block truncate text-field font-semibold text-ink">
                   {row.role}
                 </Link>
-                <span className="block truncate text-meta text-muted">
-                  {row.company}
-                  {row.archived && <span className="ml-2 rounded-[6px] bg-track px-1.5 text-xs">Archived</span>}
+                <span className="flex min-w-0 items-center gap-2 text-meta text-muted">
+                  <span className="truncate">{row.company}</span>
+                  {row.archived && <span className="shrink-0 rounded-[6px] bg-track px-1.5 text-xs">Archived</span>}
+                  {/* Only a preparation that isn't ready needs a word here; a failed one needs action. */}
+                  {row.preparation && row.preparation !== "READY" && (
+                    <span className={cn("shrink-0 rounded-[6px] px-1.5 text-xs", row.preparation === "FAILED" ? "bg-danger-surface text-error" : "bg-track text-ink")}>
+                      Preparation {row.preparation.toLowerCase()}
+                    </span>
+                  )}
+                  <ContactLinks data={row.contacts ?? null} className="-my-1" />
                 </span>
-                <ContactLinks data={row.contacts ?? null} className="-mb-1 -ml-1.5" />
               </td>
-              <td className="py-3.5 pr-4">
+              <td className="py-3 pr-4">
                 <span className="flex items-center gap-2">
                   <StatusDot status={row.status} />
                   <select
@@ -125,13 +130,20 @@ export function Table({
                   </select>
                 </span>
               </td>
-              <td className="py-3.5 pr-4 text-sm tabular-nums"><Link href={`/applications/${row.id}?tab=overview`} className="underline">{row.match ? `${row.match.hit}/${row.match.total}` : "Not matched"}</Link></td>
-              <td className="truncate py-3.5 pr-4 text-sm text-muted">{row.location || "Not given"}</td>
-              <td className="py-3.5 pr-4 text-sm text-muted">{row.sent ?? "Not sent"}</td>
-              <td className="py-3.5 pr-4 text-sm text-muted">{row.deadline ?? "No deadline"}</td>
-              <td className="py-3.5 pr-4 text-sm text-muted">{row.updated}</td>
-              <td className="py-3.5 pr-3 text-right">
-                <RowMenu row={row} onMove={(to) => onMove(row, to)} />
+              <td className="py-3 pr-4 text-sm tabular-nums">
+                <Link href={`/applications/${row.id}?tab=overview`} className={cn("underline-offset-3 hover:underline", row.match ? "font-medium text-ink" : "whitespace-nowrap text-muted")}>
+                  {row.match ? `${row.match.hit}/${row.match.total}` : "Not matched"}
+                </Link>
+              </td>
+              <td className="truncate py-3 pr-4 text-sm text-muted">{row.location || "Not given"}</td>
+              <td className="py-3 pr-4 text-sm text-muted">{row.sent ?? "Not sent"}</td>
+              <td className="py-3 pr-4 text-sm text-muted">{row.deadline ?? "No deadline"}</td>
+              <td className="py-3 pr-4 text-sm text-muted">{row.updated}</td>
+              <td className="py-3 pr-3">
+                <span className="flex items-center justify-end">
+                  {row.packageId && <PackageFolderButton applicationId={row.id} />}
+                  <RowMenu row={row} onMove={(to) => onMove(row, to)} />
+                </span>
               </td>
             </tr>
               ))}
