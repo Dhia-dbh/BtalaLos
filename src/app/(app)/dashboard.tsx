@@ -8,6 +8,7 @@ import type { ApplicationStatus } from "@/generated/prisma/enums";
 import { DASHBOARD_PERIODS, DEFAULT_QUIET_DAYS, type DashboardFigures, type DashboardPeriod } from "@/lib/dashboard";
 import type { DayPeriod } from "@/lib/greeting";
 import { STATUSES } from "@/lib/status";
+import { cn } from "@/lib/cn";
 
 import { ActivityChart } from "./activity-chart";
 import { FunnelChart } from "./funnel-chart";
@@ -170,12 +171,13 @@ function WhereThingsStand({ byStatus }: { byStatus: Record<ApplicationStatus, nu
 /** "Worth a look" (DSH-5): offers, drafts, quiet applications and interviews. */
 function WorthALook({ items, quietDays }: { items: DashboardFigures["attention"]; quietDays: number }) {
   return (
-    <section aria-labelledby="attention-heading" className={`${card} px-7 pt-[26px] pb-3.5`}>
+    // Things that need action carry Airmail's chevron edge; all caught up, it's a plain card.
+    <section aria-labelledby="attention-heading" className={cn(items.length > 0 ? "flex flex-col rounded-panel airmail-edge" : card, "px-7 pt-[26px] pb-3.5")}>
       <div className="flex items-baseline justify-between gap-3 pb-3">
         <h2 id="attention-heading" className="text-[15px] font-medium">
           Worth a look
         </h2>
-        {items.length > 0 && <span className="text-meta text-muted">{plural(items.length, "thing", "things")}</span>}
+        {items.length > 0 && <span className="rounded-full bg-live px-2 text-xs leading-5 font-semibold text-on-live">{plural(items.length, "thing", "things")}</span>}
       </div>
       {items.length === 0 ? (
         <p className="border-t border-line py-5 text-sm text-muted">All caught up. Nice.</p>
