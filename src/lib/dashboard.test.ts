@@ -104,8 +104,8 @@ describe("dashboardFigures (E9-6)", () => {
       ["soon", "Still a draft, and applications close 3 Oct.", "Finish"],
       ["late", "Still a draft, and applications close 15 Oct.", "Finish"],
       ["no-deadline", "Still a draft. Ready when you are.", "Finish"],
-      ["quiet-14", "No news for 14 days. A short, friendly follow-up could help.", "Open"],
-      ["quiet-9", "No news for 9 days. A short, friendly follow-up could help.", "Open"],
+      ["quiet-14", "No news for 14 days.", "Follow up"],
+      ["quiet-9", "No news for 9 days.", "Follow up"],
       ["interview", "You're interviewing. Add the next interview's date and it shows up here.", "Open"],
     ]);
   });

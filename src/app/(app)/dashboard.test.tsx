@@ -37,12 +37,12 @@ const props = { figures, firstName: "Jane", period: "afternoon" as const, empty:
 afterEach(() => vi.useRealTimers());
 
 describe("the dashboard (E9-7)", () => {
-  it("greets by the local time and sums up the search", () => {
+  it("greets by the local time, with the funnel's numbers and no summary sentence", () => {
     vi.useFakeTimers({ now: new Date(2026, 8, 28, 9), toFake: ["Date"] });
     render(<Dashboard {...props} />);
     expect(screen.getByRole("heading", { level: 1, name: "Good morning, Jane" })).toBeInTheDocument();
-    expect(screen.getByText("You've sent 7 applications and heard back from 5. That's a solid run. Keep it going.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "+ New application" })).toHaveAttribute("href", "/new?fresh=1");
+    expect(screen.queryByText(/You've sent/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "New application" })).toHaveAttribute("href", "/new?fresh=1");
     expect(document.cookie).toMatch(/dossier-tz=/);
   });
 
@@ -51,10 +51,8 @@ describe("the dashboard (E9-7)", () => {
     expect(screen.getByText("Nothing sent yet. Your first application is only a paste away.")).toBeInTheDocument();
   });
 
-  it("says which period the summary covers (E9-8)", () => {
-    const { rerender } = render(<Dashboard {...props} range="30d" />);
-    expect(screen.getByText("In the last 30 days you've sent 7 applications and heard back from 5. That's a solid run. Keep it going.")).toBeInTheDocument();
-    rerender(<Dashboard {...props} range="90d" figures={{ ...figures, sent: 0, heardBack: 0, heardBackPercent: null }} />);
+  it("says which period has nothing sent (E9-8)", () => {
+    render(<Dashboard {...props} range="90d" figures={{ ...figures, sent: 0, heardBack: 0, heardBackPercent: null }} />);
     expect(screen.getByText("Nothing sent in the last 90 days. Your next application is only a paste away.")).toBeInTheDocument();
   });
 
@@ -86,7 +84,18 @@ describe("the dashboard (E9-7)", () => {
     expect(within(attention).getByText("2 things")).toBeInTheDocument();
     const [offer] = within(attention).getAllByRole("link");
     expect(offer).toHaveAttribute("href", "/applications/oaken");
-    expect(offer).toHaveTextContent("Oaken Studio, Design Systems LeadAn offer is waiting on your decision.Review →");
+    expect(offer).toHaveTextContent("Oaken Studio, Design Systems LeadAn offer is waiting on your decision.Review");
+  });
+
+  it("folds all but the first five into one line", () => {
+    const many = Array.from({ length: 7 }, (_, index) => ({ ...figures.attention[0], id: `app-${index}`, company: `Company ${index}` }));
+    render(<Dashboard {...props} figures={{ ...figures, attention: many }} />);
+    const attention = screen.getByRole("region", { name: "Worth a look" });
+    expect(within(attention).getByText("7 things")).toBeInTheDocument();
+    const more = attention.querySelector("details")!;
+    expect(more).not.toHaveAttribute("open");
+    expect(more.querySelector("summary")).toHaveTextContent("2 more · ShowHide");
+    expect(more.querySelectorAll("li")).toHaveLength(2);
   });
 
   it("flags an interview today or tomorrow (E9-9)", () => {

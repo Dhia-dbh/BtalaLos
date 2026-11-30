@@ -46,7 +46,7 @@ describe("loadDashboard against the demo seed (E9-6)", () => {
       "Oaken Studio: An offer is waiting on your decision.",
       "Brightline Transit: Still a draft, and applications close 3 Oct.",
       "Ledgerly: Still a draft, and applications close 15 Oct.",
-      "Kestrel Maps: No news for 7 days. A short, friendly follow-up could help.",
+      "Kestrel Maps: No news for 7 days.",
     ]);
     expect(figures.attention[0].soon).toBe(true);
   });

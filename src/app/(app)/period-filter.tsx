@@ -24,7 +24,8 @@ export function PeriodFilter({ period, children }: { period: DashboardPeriod; ch
   const [shown, show] = useOptimistic(period);
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 px-page pb-5">
+      {/* The figures it scopes start a section of their own, a little further down. */}
+      <div className="flex flex-wrap items-center gap-3 pt-4">
         <span id="period-label" className="text-meta text-muted">
           Showing
         </span>

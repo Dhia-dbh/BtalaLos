@@ -4,7 +4,8 @@ import { cn } from "@/lib/cn";
 
 export type Count = {
   label: string;
-  value: number;
+  /** A number, or a figure already in words, such as "40%". */
+  value: number | string;
   /** Needs the user's action while above 0: the number turns airmail red (Red Means Act). */
   live?: boolean;
 };
@@ -19,7 +20,9 @@ export function CountStrip({ counts, className, ...props }: ComponentProps<"dl">
       {counts.map(({ label, value, live = false }) => (
         <div key={label} className="flex items-baseline gap-1">
           <dt>{label}</dt>
-          <dd className={cn("order-first text-section tabular-nums", live && value > 0 ? "text-live" : "text-ink")}>{value.toLocaleString("en")}</dd>
+          <dd className={cn("order-first text-section tabular-nums", live && typeof value === "number" && value > 0 ? "text-live" : "text-ink")}>
+            {typeof value === "number" ? value.toLocaleString("en") : value}
+          </dd>
         </div>
       ))}
     </dl>

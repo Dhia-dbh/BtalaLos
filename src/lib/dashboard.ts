@@ -50,7 +50,7 @@ export type AttentionItem = {
   role: string;
   status: ApplicationStatus;
   reason: string;
-  action: "Review" | "Finish" | "Open" | "Answer";
+  action: "Review" | "Finish" | "Open" | "Answer" | "Follow up";
   /** Where the item links to, when not the application's first tab. */
   tab?: "conversation";
   /** An interview today or tomorrow (E9-9). */
@@ -253,7 +253,7 @@ function worthALook(
     )
     .sort((a, b) => silence(b) - silence(a))
     .map((application) =>
-      item(application, `No news for ${silence(application)} days. A short, friendly follow-up could help.`, "Open"),
+      item(application, `No news for ${silence(application)} days.`, "Follow up"),
     );
 
   // Interviews by their date (E9-9, decided 29 September 2026).

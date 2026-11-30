@@ -1,6 +1,8 @@
+import { ArrowRight, Plus } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { CountStrip } from "@/components/count-strip";
 import { PageHeader } from "@/components/page-header";
 import { buttonClassName } from "@/components/ui/button";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -19,7 +21,11 @@ import { QuietDays } from "./quiet-days";
 const card = "flex flex-col rounded-panel border border-line-card bg-card";
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-/** The dashboard (DSH-1 to DSH-6): the funnel, where things stand, what's worth a look, and the calendar. */
+/**
+ * The dashboard (DSH-1 to DSH-6). Tracking first: what's worth a look and the
+ * calendar lead; the funnel, where things stand and the weeks follow, under
+ * the time filter that scopes them.
+ */
 export function Dashboard({
   figures,
   firstName,
@@ -43,16 +49,16 @@ export function Dashboard({
   calendar?: ReactNode;
   documentMode?: "NATIVE" | "LATEX";
 }) {
-  const { sent, heardBack } = figures;
-  // The summary follows the time filter, so it says which period it covers.
+  const { sent } = figures;
+  // Only an empty period needs words; the funnel's numbers say the rest.
   const within = range === "all" ? null : DASHBOARD_PERIODS.find((entry) => entry.value === range)?.label.toLowerCase();
   return (
     <>
       <PageHeader
         title={<Greeting name={firstName} serverPeriod={period} />}
         description={
-          sent > 0
-            ? `${within ? `In the ${within} you've` : "You've"} sent ${plural(sent, "application", "applications")} and heard back from ${heardBack}. That's a solid run. Keep it going.`
+          empty || sent > 0
+            ? undefined
             : within
               ? `Nothing sent in the ${within}. Your next application is only a paste away.`
               : "Nothing sent yet. Your first application is only a paste away."
@@ -63,44 +69,30 @@ export function Dashboard({
               Track application
             </Link>
             <Link href="/new?fresh=1" className={buttonClassName("primary", "md", "hover:text-on-primary")}>
-              + New application
+              <Plus size={16} aria-hidden />
+              New application
             </Link>
           </>
         }
       />
 
-      {empty ? (
-        <Columns calendar={calendar}>
-          <Welcome latex={documentMode === "LATEX"} />
-        </Columns>
-      ) : (
-        <PeriodFilter period={range}>
-          <Columns calendar={calendar}>
-            <PeriodScoped className="grid max-w-[1200px] grid-cols-[repeat(auto-fit,minmax(min(100%,380px),1fr))] items-start gap-5">
+      <div className="@container flex flex-col gap-5 px-page pb-[72px]">
+        {/* Now: what needs action, beside the calendar where there's room for both. */}
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 @min-[860px]:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
+          {empty ? <Welcome latex={documentMode === "LATEX"} /> : <WorthALook items={figures.attention} quietDays={quietDays} />}
+          {calendar && <div className="min-w-0">{calendar}</div>}
+        </div>
+        {!empty && (
+          <PeriodFilter period={range}>
+            <PeriodScoped className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 @min-[860px]:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
               <Funnel figures={figures} />
               <ActivityChart weeks={figures.weeks} />
               <WhereThingsStand byStatus={figures.byStatus} />
-              <WorthALook items={figures.attention} quietDays={quietDays} />
             </PeriodScoped>
-          </Columns>
-        </PeriodFilter>
-      )}
-    </>
-  );
-}
-
-/**
- * The cards, with the calendar beside them where there's room for both.
- * Where there isn't, it comes after them, as wide as one card.
- */
-function Columns({ calendar, children }: { calendar?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="@container px-page pb-[72px]">
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 @min-[1240px]:grid-cols-[minmax(0,1200px)_400px]">
-        {children}
-        {calendar && <div className="min-w-0 @min-[780px]:max-w-[calc(50%-10px)] @min-[1240px]:max-w-none">{calendar}</div>}
+          </PeriodFilter>
+        )}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -108,7 +100,7 @@ function Columns({ calendar, children }: { calendar?: ReactNode; children: React
 function Funnel({ figures }: { figures: DashboardFigures }) {
   const { funnel, sent, heardBackPercent, reachedInterview } = figures;
   return (
-    <section aria-labelledby="funnel-heading" className={`${card} col-span-full gap-6 p-7`}>
+    <section aria-labelledby="funnel-heading" className={`${card} col-span-full gap-6 p-5 sm:p-7`}>
       <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h2 id="funnel-heading" className="font-display text-section">
@@ -116,23 +108,16 @@ function Funnel({ figures }: { figures: DashboardFigures }) {
           </h2>
           <p className="text-control text-muted">How far each application you&apos;ve sent has made it, and where the ones that stopped are now.</p>
         </div>
-        <dl className="flex gap-7">
-          <Figure value={String(sent)} label="sent" />
-          <Figure value={heardBackPercent === null ? "None yet" : `${heardBackPercent}%`} label="heard back" />
-          <Figure value={String(reachedInterview)} label="reached interview" />
-        </dl>
+        <CountStrip
+          counts={[
+            { label: "sent", value: sent },
+            { label: "heard back", value: heardBackPercent === null ? "None yet" : `${heardBackPercent}%` },
+            { label: "reached interview", value: reachedInterview },
+          ]}
+        />
       </div>
       <FunnelChart funnel={funnel} />
     </section>
-  );
-}
-
-function Figure({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="flex flex-col-reverse gap-0.5">
-      <dt className="text-label text-muted">{label}</dt>
-      <dd className="font-display font-semibold text-[32px] leading-none tabular-nums">{value}</dd>
-    </div>
   );
 }
 
@@ -140,7 +125,7 @@ function Figure({ value, label }: { value: string; label: string }) {
 function WhereThingsStand({ byStatus }: { byStatus: Record<ApplicationStatus, number> }) {
   const present = STATUSES.filter(({ value }) => byStatus[value] > 0);
   return (
-    <section aria-labelledby="standing-heading" className={`${card} gap-[18px] px-7 py-[26px]`}>
+    <section aria-labelledby="standing-heading" className={`${card} gap-[18px] px-5 py-[26px] sm:px-7`}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="standing-heading" className="text-[15px] font-medium">
           Where things stand
@@ -168,11 +153,15 @@ function WhereThingsStand({ byStatus }: { byStatus: Record<ApplicationStatus, nu
   );
 }
 
-/** "Worth a look" (DSH-5): offers, drafts, quiet applications and interviews. */
+/** How many of "Worth a look" show before the rest fold into "6 more · Show"; it keeps the list beside the calendar. */
+const FIRST_ITEMS = 5;
+
+/** "Worth a look" (DSH-5): offers, drafts, quiet applications and interviews, the most urgent first. */
 function WorthALook({ items, quietDays }: { items: DashboardFigures["attention"]; quietDays: number }) {
+  const rest = items.slice(FIRST_ITEMS);
   return (
     // Things that need action carry Airmail's chevron edge; all caught up, it's a plain card.
-    <section aria-labelledby="attention-heading" className={cn(items.length > 0 ? "flex flex-col rounded-panel airmail-edge" : card, "px-7 pt-[26px] pb-3.5")}>
+    <section aria-labelledby="attention-heading" className={cn(items.length > 0 ? "flex flex-col rounded-panel airmail-edge" : card, "px-5 pt-[26px] pb-3.5 sm:px-7")}>
       <div className="flex items-baseline justify-between gap-3 pb-3">
         <h2 id="attention-heading" className="text-[15px] font-medium">
           Worth a look
@@ -182,26 +171,47 @@ function WorthALook({ items, quietDays }: { items: DashboardFigures["attention"]
       {items.length === 0 ? (
         <p className="border-t border-line py-5 text-sm text-muted">All caught up. Nice.</p>
       ) : (
-        <ul>
-          {items.map((item) => (
-            <li key={item.id} className="-mx-2.5 border-t border-line">
-              <Link href={`/applications/${item.id}${item.tab ? `?tab=${item.tab}` : ""}`} className="flex items-start gap-3 rounded-control px-2.5 py-[13px] text-ink hover:bg-hover">
-                <StatusDot status={item.status} className="mt-1.5" />
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-field font-medium">
-                    {[item.company, item.role].filter(Boolean).join(", ")}
-                    {item.soon && <span className="ml-2 rounded-[6px] bg-warning-surface px-2 py-[3px] align-[1px] text-xs font-normal text-warning">Soon</span>}
-                  </span>
-                  <span className="text-meta leading-[1.45] text-muted">{item.reason}</span>
-                </span>
-                <span className="mt-px flex-none text-meta text-muted">{item.action} →</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <>
+          <AttentionList items={items.slice(0, FIRST_ITEMS)} />
+          {rest.length > 0 && (
+            <details className="group">
+              <summary className="-mx-2.5 cursor-pointer list-none rounded-control border-t border-line px-2.5 py-3 text-meta text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+                <span className="font-medium text-ink tabular-nums">{rest.length}</span> more ·{" "}
+                <span className="underline underline-offset-3 group-open:hidden">Show</span>
+                <span className="hidden underline underline-offset-3 group-open:inline">Hide</span>
+              </summary>
+              <AttentionList items={rest} />
+            </details>
+          )}
+        </>
       )}
       <QuietDays days={quietDays} />
     </section>
+  );
+}
+
+function AttentionList({ items }: { items: DashboardFigures["attention"] }) {
+  return (
+    <ul>
+      {items.map((item) => (
+        <li key={item.id} className="-mx-2.5 border-t border-line">
+          <Link href={`/applications/${item.id}${item.tab ? `?tab=${item.tab}` : ""}`} className="flex items-start gap-3 rounded-control px-2.5 py-[13px] text-ink hover:bg-hover">
+            <StatusDot status={item.status} className="mt-1.5" />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-field font-medium">
+                {[item.company, item.role].filter(Boolean).join(", ")}
+                {item.soon && <span className="ml-2 rounded-[6px] bg-warning-surface px-2 py-[3px] align-[1px] text-xs font-normal text-warning">Soon</span>}
+              </span>
+              <span className="text-meta leading-[1.45] text-muted">{item.reason}</span>
+            </span>
+            <span className="mt-px flex flex-none items-center gap-1 text-meta text-muted">
+              {item.action}
+              <ArrowRight size={13} aria-hidden />
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -218,7 +228,8 @@ function Welcome({ latex }: { latex: boolean }) {
           {latex ? "Configure LaTeX project" : "Fill in your profile"}
         </Link>
         <Link href="/new?fresh=1" className={buttonClassName("primary", "md", "hover:text-on-primary")}>
-          + New application
+          <Plus size={16} aria-hidden />
+          New application
         </Link>
       </div>
     </Panel>
@@ -226,5 +237,5 @@ function Welcome({ latex }: { latex: boolean }) {
 }
 
 function Panel({ children }: { children: ReactNode }) {
-  return <div className={`${card} max-w-[640px] items-start gap-3 p-7`}>{children}</div>;
+  return <div className={`${card} max-w-[640px] items-start gap-3 p-5 sm:p-7`}>{children}</div>;
 }
