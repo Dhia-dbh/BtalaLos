@@ -1,0 +1,1066 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T15:16:10+00:00",
+  "title": "Design System: Btalalos",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Shell Paper",
+        "canonical": "light-dark(#e2e8f1, #0e1320)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#24272b",
+          "#41454c",
+          "#61666e",
+          "#848a92",
+          "#aaaeb5",
+          "#ced1d6",
+          "#eceff2"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Onionskin",
+        "canonical": "light-dark(#eef2f7, #141a2a)",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#252729",
+          "#424549",
+          "#63666b",
+          "#86898e",
+          "#abaeb2",
+          "#cfd1d4",
+          "#edeef0"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Sheet White",
+        "canonical": "light-dark(#ffffff, #1a2133)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Preview Canvas",
+        "canonical": "light-dark(#dbe2ec, #0b0f1a)",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#23272b",
+          "#40454d",
+          "#61676f",
+          "#838a93",
+          "#a9aeb6",
+          "#cdd1d7",
+          "#eceff2"
+        ]
+      },
+      "input": {
+        "role": "neutral",
+        "displayName": "Field White",
+        "canonical": "light-dark(#ffffff, #111726)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "sidebar": {
+        "role": "secondary",
+        "displayName": "Rail Blue",
+        "canonical": "light-dark(#1d3f8f, #1b3272)",
+        "tonalRamp": [
+          "#030920",
+          "#0f2351",
+          "#203f88",
+          "#3c61b5",
+          "#5d86dd",
+          "#89adf7",
+          "#b7d1ff",
+          "#deefff"
+        ]
+      },
+      "on-rail": {
+        "role": "secondary",
+        "displayName": "On Rail",
+        "canonical": "light-dark(#ffffff, #e9eef8)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "on-rail-muted": {
+        "role": "secondary",
+        "displayName": "On Rail Muted",
+        "canonical": "light-dark(#c9d5f0, #a9b7d8)",
+        "tonalRamp": [
+          "#080b11",
+          "#212633",
+          "#3c4559",
+          "#5c667d",
+          "#7e89a2",
+          "#a4aec3",
+          "#cad1e0",
+          "#eaeef8"
+        ]
+      },
+      "rail-active": {
+        "role": "secondary",
+        "displayName": "Rail Active Tab",
+        "canonical": "light-dark(#ffffff, #e9eef8)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "on-rail-active": {
+        "role": "secondary",
+        "displayName": "On Rail Active",
+        "canonical": "light-dark(#1d3f8f, #1b3272)",
+        "tonalRamp": [
+          "#030920",
+          "#0f2351",
+          "#203f88",
+          "#3c61b5",
+          "#5d86dd",
+          "#89adf7",
+          "#b7d1ff",
+          "#deefff"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Navy Ink",
+        "canonical": "light-dark(#14213d, #e9eef8)",
+        "tonalRamp": [
+          "#070b14",
+          "#1d2638",
+          "#374561",
+          "#566687",
+          "#7889ac",
+          "#9faecc",
+          "#c6d1e7",
+          "#e8effc"
+        ]
+      },
+      "document": {
+        "role": "neutral",
+        "displayName": "Document Ink",
+        "canonical": "light-dark(#1e2a47, #dbe2ef)",
+        "tonalRamp": [
+          "#070b14",
+          "#1e2638",
+          "#384461",
+          "#576687",
+          "#7989ac",
+          "#a0aecc",
+          "#c7d1e7",
+          "#e8effc"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "light-dark(#4b587a, #a6b1c8)",
+        "tonalRamp": [
+          "#080b14",
+          "#1f2639",
+          "#394462",
+          "#586588",
+          "#7a88ad",
+          "#a1aecd",
+          "#c8d1e7",
+          "#e8eefd"
+        ]
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Faint",
+        "canonical": "light-dark(#9aa6bd, #5b6782)",
+        "tonalRamp": [
+          "#080b11",
+          "#212632",
+          "#3c4557",
+          "#5b667b",
+          "#7e89a0",
+          "#a4aec2",
+          "#cad1df",
+          "#eaeff7"
+        ]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Airmail Blue",
+        "canonical": "light-dark(#1d3f8f, #a9c1ff)",
+        "tonalRamp": [
+          "#030920",
+          "#0f2351",
+          "#203f88",
+          "#3c61b5",
+          "#5d86dd",
+          "#89adf7",
+          "#b7d1ff",
+          "#deefff"
+        ]
+      },
+      "primary-hover": {
+        "role": "primary",
+        "displayName": "Airmail Blue Deep",
+        "canonical": "light-dark(#16326f, #c4d4ff)",
+        "tonalRamp": [
+          "#040a1c",
+          "#132549",
+          "#27427b",
+          "#4464a6",
+          "#6588cd",
+          "#8faee9",
+          "#bcd2fb",
+          "#e1efff"
+        ]
+      },
+      "on-primary": {
+        "role": "primary",
+        "displayName": "On Airmail Blue",
+        "canonical": "light-dark(#ffffff, #0d1838)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "primary-text": {
+        "role": "primary",
+        "displayName": "Chosen Blue Text",
+        "canonical": "light-dark(#1d3f8f, #c4d4ff)",
+        "tonalRamp": [
+          "#030920",
+          "#0f2351",
+          "#203f88",
+          "#3c61b5",
+          "#5d86dd",
+          "#89adf7",
+          "#b7d1ff",
+          "#deefff"
+        ]
+      },
+      "focus": {
+        "role": "primary",
+        "displayName": "Focus Blue",
+        "canonical": "light-dark(#1d3f8f, #a9c1ff)",
+        "tonalRamp": [
+          "#030920",
+          "#0f2351",
+          "#203f88",
+          "#3c61b5",
+          "#5d86dd",
+          "#89adf7",
+          "#b7d1ff",
+          "#deefff"
+        ]
+      },
+      "live": {
+        "role": "tertiary",
+        "displayName": "Airmail Red",
+        "canonical": "light-dark(#c8102e, #ff6b7d)",
+        "tonalRamp": [
+          "#220000",
+          "#560003",
+          "#910008",
+          "#c10028",
+          "#ec414b",
+          "#ff7b7b",
+          "#ffb2ae",
+          "#ffdcd8"
+        ]
+      },
+      "on-live": {
+        "role": "tertiary",
+        "displayName": "On Airmail Red",
+        "canonical": "light-dark(#ffffff, #2a0008)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "inverse": {
+        "role": "neutral",
+        "displayName": "Navy Chip",
+        "canonical": "light-dark(#14213d, #2a3550)",
+        "tonalRamp": [
+          "#070b14",
+          "#1d2638",
+          "#374561",
+          "#566687",
+          "#7889ac",
+          "#9faecc",
+          "#c6d1e7",
+          "#e8effc"
+        ]
+      },
+      "on-inverse": {
+        "role": "neutral",
+        "displayName": "On Navy Chip",
+        "canonical": "light-dark(#ffffff, #e9eef8)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Divider Hairline",
+        "canonical": "light-dark(rgb(20 33 61 / 0.09), rgb(233 238 248 / 0.08))",
+        "tonalRamp": [
+          "#070b14",
+          "#1d2638",
+          "#374561",
+          "#566687",
+          "#7889ac",
+          "#9faecc",
+          "#c6d1e7",
+          "#e8effc"
+        ]
+      },
+      "line-card": {
+        "role": "neutral",
+        "displayName": "Card Hairline",
+        "canonical": "light-dark(rgb(20 33 61 / 0.12), rgb(233 238 248 / 0.1))",
+        "tonalRamp": [
+          "#070b14",
+          "#1d2638",
+          "#374561",
+          "#566687",
+          "#7889ac",
+          "#9faecc",
+          "#c6d1e7",
+          "#e8effc"
+        ]
+      },
+      "line-field": {
+        "role": "neutral",
+        "displayName": "Chip Hairline",
+        "canonical": "light-dark(rgb(20 33 61 / 0.16), rgb(233 238 248 / 0.14))",
+        "tonalRamp": [
+          "#070b14",
+          "#1d2638",
+          "#374561",
+          "#566687",
+          "#7889ac",
+          "#9faecc",
+          "#c6d1e7",
+          "#e8effc"
+        ]
+      },
+      "line-input": {
+        "role": "neutral",
+        "displayName": "Field Border",
+        "canonical": "light-dark(rgb(20 33 61 / 0.48), rgb(233 238 248 / 0.4))",
+        "tonalRamp": [
+          "#070b14",
+          "#1d2638",
+          "#374561",
+          "#566687",
+          "#7889ac",
+          "#9faecc",
+          "#c6d1e7",
+          "#e8effc"
+        ]
+      },
+      "line-control": {
+        "role": "neutral",
+        "displayName": "Button Hairline",
+        "canonical": "light-dark(rgb(20 33 61 / 0.2), rgb(233 238 248 / 0.16))",
+        "tonalRamp": [
+          "#070b14",
+          "#1d2638",
+          "#374561",
+          "#566687",
+          "#7889ac",
+          "#9faecc",
+          "#c6d1e7",
+          "#e8effc"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "light-dark(rgb(20 33 61 / 0.26), rgb(233 238 248 / 0.26))",
+        "tonalRamp": [
+          "#070b14",
+          "#1d2638",
+          "#374561",
+          "#566687",
+          "#7889ac",
+          "#9faecc",
+          "#c6d1e7",
+          "#e8effc"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Hover Wash",
+        "canonical": "light-dark(rgb(29 63 143 / 0.06), rgb(169 193 255 / 0.08))",
+        "tonalRamp": [
+          "#030920",
+          "#0f2351",
+          "#203f88",
+          "#3c61b5",
+          "#5d86dd",
+          "#89adf7",
+          "#b7d1ff",
+          "#deefff"
+        ]
+      },
+      "selected": {
+        "role": "neutral",
+        "displayName": "Selected Tint",
+        "canonical": "light-dark(rgb(29 63 143 / 0.09), rgb(169 193 255 / 0.13))",
+        "tonalRamp": [
+          "#030920",
+          "#0f2351",
+          "#203f88",
+          "#3c61b5",
+          "#5d86dd",
+          "#89adf7",
+          "#b7d1ff",
+          "#deefff"
+        ]
+      },
+      "track": {
+        "role": "neutral",
+        "displayName": "Track Tint",
+        "canonical": "light-dark(rgb(20 33 61 / 0.07), rgb(233 238 248 / 0.08))",
+        "tonalRamp": [
+          "#070b14",
+          "#1d2638",
+          "#374561",
+          "#566687",
+          "#7889ac",
+          "#9faecc",
+          "#c6d1e7",
+          "#e8effc"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Danger Text",
+        "canonical": "light-dark(#b0122b, #ff7a8a)",
+        "tonalRamp": [
+          "#200001",
+          "#520008",
+          "#8a0015",
+          "#b92032",
+          "#e44d54",
+          "#ff8282",
+          "#ffb5b2",
+          "#ffdedb"
+        ]
+      },
+      "error": {
+        "role": "tertiary",
+        "displayName": "Error Text",
+        "canonical": "light-dark(#b0122b, #ff7a8a)",
+        "tonalRamp": [
+          "#200001",
+          "#520008",
+          "#8a0015",
+          "#b92032",
+          "#e44d54",
+          "#ff8282",
+          "#ffb5b2",
+          "#ffdedb"
+        ]
+      },
+      "danger-fill": {
+        "role": "tertiary",
+        "displayName": "Danger Fill",
+        "canonical": "light-dark(#c8102e, #d42a45)",
+        "tonalRamp": [
+          "#220000",
+          "#560003",
+          "#910008",
+          "#c10028",
+          "#ec414b",
+          "#ff7b7b",
+          "#ffb2ae",
+          "#ffdcd8"
+        ]
+      },
+      "danger-surface": {
+        "role": "tertiary",
+        "displayName": "Danger Surface",
+        "canonical": "light-dark(oklch(0.97 0.015 18), rgb(255 107 125 / 0.12))",
+        "tonalRamp": [
+          "#0d0a0a",
+          "#2b2525",
+          "#4c4242",
+          "#6f6363",
+          "#928686",
+          "#b6abab",
+          "#d7cfcf",
+          "#f2eded"
+        ]
+      },
+      "danger-line": {
+        "role": "tertiary",
+        "displayName": "Danger Hairline",
+        "canonical": "light-dark(oklch(0.82 0.07 18), rgb(255 107 125 / 0.38))",
+        "tonalRamp": [
+          "#140707",
+          "#391d1e",
+          "#633638",
+          "#8a5557",
+          "#b07879",
+          "#d0a0a0",
+          "#eac7c7",
+          "#ffe8e8"
+        ]
+      },
+      "warning": {
+        "role": "tertiary",
+        "displayName": "Warning Ochre",
+        "canonical": "light-dark(#6b4f00, #f2c94c)",
+        "tonalRamp": [
+          "#110a00",
+          "#332400",
+          "#5a4000",
+          "#7e611d",
+          "#a38544",
+          "#c4ab76",
+          "#e1cfab",
+          "#f9edd7"
+        ]
+      },
+      "warning-surface": {
+        "role": "tertiary",
+        "displayName": "Warning Surface",
+        "canonical": "light-dark(oklch(0.95 0.05 90), rgb(242 201 76 / 0.13))",
+        "tonalRamp": [
+          "#0e0b04",
+          "#2c2614",
+          "#4e4427",
+          "#716544",
+          "#948866",
+          "#b8ad91",
+          "#d8d1bc",
+          "#f3eee1"
+        ]
+      },
+      "success": {
+        "role": "tertiary",
+        "displayName": "Success Green",
+        "canonical": "light-dark(#1f7a4a, #6ee7a0)",
+        "tonalRamp": [
+          "#001005",
+          "#003016",
+          "#00552b",
+          "#1d7949",
+          "#489d6b",
+          "#7cc094",
+          "#b0debf",
+          "#daf7e3"
+        ]
+      },
+      "status-draft": {
+        "role": "tertiary",
+        "displayName": "Status Draft",
+        "canonical": "light-dark(#9aa6bd, #6b7894)",
+        "tonalRamp": [
+          "#080b11",
+          "#212632",
+          "#3c4557",
+          "#5b667b",
+          "#7e89a0",
+          "#a4aec2",
+          "#cad1df",
+          "#eaeff7"
+        ]
+      },
+      "status-sent": {
+        "role": "tertiary",
+        "displayName": "Status Sent",
+        "canonical": "light-dark(#1d3f8f, #7f9fe8)",
+        "tonalRamp": [
+          "#030920",
+          "#0f2351",
+          "#203f88",
+          "#3c61b5",
+          "#5d86dd",
+          "#89adf7",
+          "#b7d1ff",
+          "#deefff"
+        ]
+      },
+      "status-screening": {
+        "role": "tertiary",
+        "displayName": "Status Screening",
+        "canonical": "oklch(0.6 0.1 220)",
+        "tonalRamp": [
+          "#000e15",
+          "#002d3b",
+          "#004f66",
+          "#00738d",
+          "#3097b2",
+          "#6ebbd2",
+          "#a8daeb",
+          "#d5f5ff"
+        ]
+      },
+      "status-interview": {
+        "role": "tertiary",
+        "displayName": "Status Interview",
+        "canonical": "oklch(0.58 0.12 290)",
+        "tonalRamp": [
+          "#0b071c",
+          "#271e49",
+          "#46377b",
+          "#6658a6",
+          "#897bcd",
+          "#ada3e9",
+          "#d0cafc",
+          "#edeaff"
+        ]
+      },
+      "status-offer": {
+        "role": "tertiary",
+        "displayName": "Status Offer",
+        "canonical": "oklch(0.68 0.12 80)",
+        "tonalRamp": [
+          "#140800",
+          "#392000",
+          "#633b00",
+          "#8a5c00",
+          "#af8020",
+          "#cfa762",
+          "#e9cd9f",
+          "#feeccf"
+        ]
+      },
+      "status-accepted": {
+        "role": "tertiary",
+        "displayName": "Status Accepted",
+        "canonical": "light-dark(#1f7a4a, #4fbf7f)",
+        "tonalRamp": [
+          "#001005",
+          "#003016",
+          "#00552b",
+          "#1d7949",
+          "#489d6b",
+          "#7cc094",
+          "#b0debf",
+          "#daf7e3"
+        ]
+      },
+      "status-rejected": {
+        "role": "tertiary",
+        "displayName": "Status Rejected",
+        "canonical": "light-dark(#a3283f, #e0697e)",
+        "tonalRamp": [
+          "#1d0104",
+          "#4c0515",
+          "#810e2a",
+          "#ae3347",
+          "#d75969",
+          "#f58993",
+          "#ffb9be",
+          "#ffe0e2"
+        ]
+      },
+      "status-declined": {
+        "role": "tertiary",
+        "displayName": "Status Declined",
+        "canonical": "light-dark(#6b7590, #8f99b0)",
+        "tonalRamp": [
+          "#080b12",
+          "#212634",
+          "#3c445b",
+          "#5c6580",
+          "#7e89a4",
+          "#a4aec6",
+          "#cad1e2",
+          "#eaeef9"
+        ]
+      },
+      "score-top": {
+        "role": "tertiary",
+        "displayName": "Score Over 85",
+        "canonical": "light-dark(#17703f, #4ade80)",
+        "tonalRamp": [
+          "#001004",
+          "#003015",
+          "#005429",
+          "#237847",
+          "#4b9d69",
+          "#7ec093",
+          "#b1debe",
+          "#dbf7e2"
+        ]
+      },
+      "score-good": {
+        "role": "tertiary",
+        "displayName": "Score 75 to 85",
+        "canonical": "light-dark(#3a8a58, #86d39f)",
+        "tonalRamp": [
+          "#001004",
+          "#003015",
+          "#00542a",
+          "#257847",
+          "#4d9c69",
+          "#7fbf93",
+          "#b2debe",
+          "#dbf7e3"
+        ]
+      },
+      "score-fair": {
+        "role": "tertiary",
+        "displayName": "Score 65 to 74",
+        "canonical": "light-dark(#a87d00, #f2c94c)",
+        "tonalRamp": [
+          "#140900",
+          "#382100",
+          "#613d00",
+          "#875e00",
+          "#ad810d",
+          "#cda85c",
+          "#e7ce9b",
+          "#fdedcd"
+        ]
+      },
+      "score-low": {
+        "role": "tertiary",
+        "displayName": "Score 60 to 64",
+        "canonical": "light-dark(#c25e00, #fb9a4b)",
+        "tonalRamp": [
+          "#1b0300",
+          "#481100",
+          "#7b2400",
+          "#a64400",
+          "#cf691a",
+          "#ec965f",
+          "#ffc29d",
+          "#ffe5ce"
+        ]
+      },
+      "score-poor": {
+        "role": "tertiary",
+        "displayName": "Score Under 60",
+        "canonical": "light-dark(#a3283f, #f08a9a)",
+        "tonalRamp": [
+          "#1d0104",
+          "#4c0515",
+          "#810e2a",
+          "#ae3347",
+          "#d75969",
+          "#f58993",
+          "#ffb9be",
+          "#ffe0e2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The page title in the sticky page bar; one per screen."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section and sheet titles, and the numbers in the count strip."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Dashboard panel and settings card headings; an arbitrary value without a token yet."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text, table cells, md and lg buttons; card titles at 500, table roles at 600."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Secondary lines: company and place, searched time, count-strip words, hidden lines."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Small buttons, segmented options, compact rows."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, column headers, tooltips, chips and count pills."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Keys, commands, file name patterns and tokens in Settings; never prose or numbers."
+      }
+    },
+    "shadows": [
+      {
+        "name": "control",
+        "value": "0 1px 3px light-dark(rgb(20 33 61 / 0.08), rgb(0 0 0 / 0.3))",
+        "purpose": "Text fields, secondary buttons, outline icon buttons."
+      },
+      {
+        "name": "cta",
+        "value": "0 1px 3px light-dark(rgb(20 33 61 / 0.14), rgb(0 0 0 / 0.4))",
+        "purpose": "Primary buttons."
+      },
+      {
+        "name": "raised",
+        "value": "0 1px 2px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.5))",
+        "purpose": "The selected option of a segmented control."
+      },
+      {
+        "name": "menu",
+        "value": "0 8px 32px light-dark(rgb(20 33 61 / 0.16), rgb(0 0 0 / 0.55))",
+        "purpose": "Menus, tooltips, the posting selection bar, the phone sheet."
+      },
+      {
+        "name": "dialog",
+        "value": "0 8px 32px light-dark(rgb(20 33 61 / 0.16), rgb(0 0 0 / 0.5))",
+        "purpose": "Dialogs."
+      },
+      {
+        "name": "toast",
+        "value": "0 8px 32px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.55))",
+        "purpose": "Toasts."
+      }
+    ],
+    "motion": [
+      {
+        "name": "toast-in",
+        "value": "160ms ease-out; from opacity 0, translateY(8px)",
+        "purpose": "Toasts rising in; motion-safe only."
+      },
+      {
+        "name": "bar-in",
+        "value": "200ms cubic-bezier(0.23, 1, 0.32, 1); from opacity 0, translateY(8px)",
+        "purpose": "The selection bar rising into view; reduced motion gets fade-in."
+      },
+      {
+        "name": "fade-in",
+        "value": "160ms ease-out; from opacity 0",
+        "purpose": "Tooltips, the phone sheet's backdrop, the reduced-motion fallback."
+      },
+      {
+        "name": "skeleton-in",
+        "value": "200ms ease-out 150ms both; from opacity 0",
+        "purpose": "Loading skeletons, after a pause; opacity only."
+      },
+      {
+        "name": "rail-width",
+        "value": "width 200ms (Tailwind default ease)",
+        "purpose": "The rail collapsing to icons and expanding; motion-safe only."
+      },
+      {
+        "name": "tooltip-delay",
+        "value": "300ms open, 400ms skip",
+        "purpose": "Tooltips open after 300ms; neighbours open at once for 400ms after."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px",
+        "purpose": "Page gutter grows from 16px to 40px; search form goes to two columns."
+      },
+      {
+        "name": "md",
+        "value": "768px",
+        "purpose": "Below it the rail becomes a top bar and a sheet."
+      },
+      {
+        "name": "lg",
+        "value": "1024px",
+        "purpose": "Posting list and open posting side by side; one-row search form."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one action that moves things forward in a region, such as Search or Start application.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Start application <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 6px 12px; border: none; border-radius: var(--radius-control, 8px); background: var(--color-primary, #1d3f8f); color: var(--color-on-primary, #ffffff); font: 600 14px/1.43 Geist, Helvetica, Arial, sans-serif; box-shadow: 0 1px 3px rgb(20 33 61 / 0.14); cursor: pointer; transition: background-color 150ms; } .ds-btn-primary:hover { background: var(--color-primary-hover, #16326f); } .ds-btn-primary:active { background: var(--color-primary-hover, #16326f); } .ds-btn-primary:focus-visible { outline: 2px solid var(--color-focus, #1d3f8f); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Field-white with a hairline: Track, Edit, Try again, and tool toggles that take a blue border while open.",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">Track <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 6px 12px; border: 1px solid var(--color-line-control, rgb(20 33 61 / 0.2)); border-radius: var(--radius-control, 8px); background: var(--color-input, #ffffff); color: var(--color-ink, #14213d); font: 500 14px/1.43 Geist, Helvetica, Arial, sans-serif; box-shadow: 0 1px 3px rgb(20 33 61 / 0.08); cursor: pointer; transition: background-color 150ms, border-color 150ms; } .ds-btn-secondary:hover { border-color: var(--color-line-strong, rgb(20 33 61 / 0.26)); background: var(--color-hover, rgb(29 63 143 / 0.06)); } .ds-btn-secondary[aria-expanded=\"true\"] { border-color: var(--color-primary, #1d3f8f); background: var(--color-selected, rgb(29 63 143 / 0.09)); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--color-focus, #1d3f8f); outline-offset: 2px; }"
+    },
+    {
+      "name": "Icon Button",
+      "kind": "button",
+      "refersTo": "icon-button-sm",
+      "description": "Per-item actions (Save, Open, Score, Dismiss): outline 30px or 34px, label as accessible name and tooltip; pressed takes the selected tint.",
+      "html": "<span class=\"ds-icon-row\"><button class=\"ds-icon-btn\" type=\"button\" aria-label=\"Save\" title=\"Save for later\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z\"/></svg></button><button class=\"ds-icon-btn\" type=\"button\" aria-label=\"Saved\" aria-pressed=\"true\" title=\"Saved. Click to remove\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z\"/></svg></button><button class=\"ds-icon-btn\" type=\"button\" aria-label=\"Score\" title=\"Score against your profile\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m12 14 4-4\"/><path d=\"M3.34 19a10 10 0 1 1 17.32 0\"/></svg></button></span>",
+      "css": ".ds-icon-row { display: inline-flex; gap: 6px; } .ds-icon-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--color-line-control, rgb(20 33 61 / 0.2)); border-radius: var(--radius-control, 8px); background: var(--color-input, #ffffff); color: var(--color-ink, #14213d); box-shadow: 0 1px 3px rgb(20 33 61 / 0.08); cursor: pointer; transition: background-color 150ms, border-color 150ms; } .ds-icon-btn:hover { border-color: var(--color-line-strong, rgb(20 33 61 / 0.26)); background: var(--color-hover, rgb(29 63 143 / 0.06)); } .ds-icon-btn[aria-pressed=\"true\"] { background: var(--color-selected, rgb(29 63 143 / 0.09)); color: var(--color-primary-text, #1d3f8f); } .ds-icon-btn:focus-visible { outline: 2px solid var(--color-focus, #1d3f8f); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "40px field with a 3:1 border, label above at 12px medium, hint below in muted.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-field-label\" for=\"ds-what\">What</label><input class=\"ds-input\" id=\"ds-what\" placeholder=\"Role, skill or company\" value=\"Software Engineer\"><p class=\"ds-field-hint\">Short topics find more than long keyword lists.</p></div>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 7px; max-width: 280px; font-family: Geist, Helvetica, Arial, sans-serif; } .ds-field-label { font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--color-ink, #14213d); } .ds-field-hint { margin: 0; font-size: 12px; line-height: 1.4; color: var(--color-muted, #4b587a); } .ds-input { height: 40px; padding: 0 12px; border: 1px solid var(--color-line-input, rgb(20 33 61 / 0.48)); border-radius: var(--radius-control, 8px); background: var(--color-input, #ffffff); color: var(--color-ink, #14213d); font: 400 14px/1.45 Geist, Helvetica, Arial, sans-serif; box-shadow: 0 1px 3px rgb(20 33 61 / 0.08); } .ds-input::placeholder { color: var(--color-muted, #4b587a); opacity: 1; } .ds-input:focus { border-color: var(--color-primary, #1d3f8f); } .ds-input:focus-visible { outline: 2px solid var(--color-focus, #1d3f8f); outline-offset: 2px; } .ds-input[aria-invalid=\"true\"] { border-color: var(--color-error, #b0122b); }"
+    },
+    {
+      "name": "Rail Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "The airmail-blue rail: muted white items, the current section as a white tab, red counts only for waiting items.",
+      "html": "<nav class=\"ds-rail\" aria-label=\"Main\"><a class=\"ds-rail-item\" href=\"#\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/></svg><span>Dashboard</span></a><a class=\"ds-rail-item\" href=\"#\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"/><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/></svg><span>Inbox</span><span class=\"ds-live-count\">3<span class=\"ds-sr\"> waiting</span></span></a><div class=\"ds-rail-group\">Job search</div><a class=\"ds-rail-item\" href=\"#\" aria-current=\"page\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><span>Find jobs</span></a></nav>",
+      "css": ".ds-rail { display: flex; flex-direction: column; gap: 2px; width: 244px; padding: 8px; background: var(--color-sidebar, #1d3f8f); color: var(--color-on-rail, #ffffff); font-family: Geist, Helvetica, Arial, sans-serif; } .ds-rail-item { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--radius-control, 8px); color: var(--color-on-rail-muted, #c9d5f0); font-size: 14px; font-weight: 500; line-height: 1.43; text-decoration: none; transition: background-color 150ms, color 150ms; } .ds-rail-item:hover { background: rgb(255 255 255 / 0.1); color: var(--color-on-rail, #ffffff); } .ds-rail-item[aria-current=\"page\"] { background: var(--color-rail-active, #ffffff); color: var(--color-on-rail-active, #1d3f8f); font-weight: 600; } .ds-rail-item:focus-visible { outline: 2px solid var(--color-on-rail, #ffffff); outline-offset: 2px; } .ds-rail-group { margin: 6px 0 4px; padding: 4px 12px; font-size: 12px; font-weight: 500; color: var(--color-on-rail-muted, #c9d5f0); } .ds-live-count { margin-left: auto; padding: 0 6px; border-radius: 9999px; background: var(--color-live, #c8102e); color: var(--color-on-live, #ffffff); font-size: 11px; font-weight: 600; line-height: 18px; } .ds-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }"
+    },
+    {
+      "name": "View Tabs",
+      "kind": "nav",
+      "refersTo": "view-tab-active",
+      "description": "Underlined page tabs under the page bar, each with a muted count.",
+      "html": "<nav class=\"ds-tabs\" aria-label=\"Find jobs views\"><a href=\"#\" class=\"ds-tab\" aria-current=\"page\">Search</a><a href=\"#\" class=\"ds-tab\">Past searches <span>22</span></a><a href=\"#\" class=\"ds-tab\">Saved <span>1</span></a><a href=\"#\" class=\"ds-tab\">Filtered <span>16</span></a></nav>",
+      "css": ".ds-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--color-line-card, rgb(20 33 61 / 0.12)); font-family: Geist, Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; } .ds-tab { display: flex; align-items: baseline; gap: 6px; margin-bottom: -1px; padding: 10px 12px; border-bottom: 2px solid transparent; color: var(--color-muted, #4b587a); font-size: 14px; text-decoration: none; white-space: nowrap; } .ds-tab span { font-size: 12px; color: var(--color-muted, #4b587a); } .ds-tab:hover { border-bottom-color: var(--color-line-strong, rgb(20 33 61 / 0.26)); color: var(--color-ink, #14213d); } .ds-tab[aria-current=\"page\"] { border-bottom-color: var(--color-primary, #1d3f8f); color: var(--color-ink, #14213d); font-weight: 600; } .ds-tab:focus-visible { outline: 2px solid var(--color-focus, #1d3f8f); outline-offset: 2px; }"
+    },
+    {
+      "name": "Posting Card",
+      "kind": "card",
+      "refersTo": "posting-card",
+      "description": "A posting on a white sheet with the score ring in the top-right stamp corner; the unscored card keeps the slot for a dashed Score button.",
+      "html": "<ul class=\"ds-postings\"><li><button class=\"ds-posting\" type=\"button\" aria-pressed=\"true\"><span class=\"ds-posting-body\"><span class=\"ds-posting-title\">Software Engineer</span><span class=\"ds-posting-meta\">Sansaone · Berlin, Germany</span><span class=\"ds-chips\"><span class=\"ds-chip\">On-site</span></span><span class=\"ds-posting-foot\">1 week ago · via linkedin</span></span><span class=\"ds-ring\" role=\"img\" aria-label=\"Score 78 of 100\"><svg viewBox=\"0 0 44 44\" aria-hidden=\"true\"><circle cx=\"22\" cy=\"22\" r=\"21\" fill=\"none\" stroke-width=\"1\" class=\"ds-ring-rule\"/><circle cx=\"22\" cy=\"22\" r=\"16.5\" fill=\"none\" stroke-width=\"3.5\" class=\"ds-ring-track\"/><circle cx=\"22\" cy=\"22\" r=\"16.5\" fill=\"none\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke=\"var(--color-score-good, #3a8a58)\" stroke-dasharray=\"103.67\" stroke-dashoffset=\"22.81\"/></svg><span>78</span></span></button></li><li><button class=\"ds-posting\" type=\"button\" aria-pressed=\"false\"><span class=\"ds-posting-body\"><span class=\"ds-posting-title\">Data Engineer</span><span class=\"ds-posting-meta\">Freehire · Remote</span><span class=\"ds-posting-foot\">3 days ago · via torre</span></span><span class=\"ds-score-slot\" title=\"Score against your profile\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m12 14 4-4\"/><path d=\"M3.34 19a10 10 0 1 1 17.32 0\"/></svg></span></button></li></ul>",
+      "css": ".ds-postings { display: flex; flex-direction: column; gap: 8px; max-width: 360px; margin: 0; padding: 0; list-style: none; font-family: Geist, Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; } .ds-posting { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 14px 16px 14px 44px; border: 1px solid var(--color-line-card, rgb(20 33 61 / 0.12)); border-radius: var(--radius-card, 12px); background: var(--color-card, #ffffff); color: var(--color-ink, #14213d); text-align: left; cursor: pointer; transition: border-color 150ms; } .ds-posting:hover { border-color: var(--color-line-strong, rgb(20 33 61 / 0.26)); } .ds-posting[aria-pressed=\"true\"] { border-color: var(--color-primary, #1d3f8f); background: var(--color-selected, rgb(29 63 143 / 0.09)); box-shadow: 0 0 0 1px var(--color-primary, #1d3f8f); } .ds-posting:focus-visible { outline: 2px solid var(--color-focus, #1d3f8f); outline-offset: 2px; } .ds-posting-body { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; } .ds-posting-title { font-size: 14px; font-weight: 500; line-height: 1.45; } .ds-posting-meta { font-size: 13px; line-height: 1.45; color: var(--color-muted, #4b587a); } .ds-posting-foot { font-size: 12px; color: var(--color-muted, #4b587a); } .ds-chips { display: flex; gap: 6px; } .ds-chip { padding: 1px 8px; border: 1px solid var(--color-line-card, rgb(20 33 61 / 0.12)); border-radius: 9999px; font-size: 12px; color: var(--color-ink, #14213d); } .ds-ring { position: relative; display: grid; flex: none; place-items: center; width: 44px; height: 44px; } .ds-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); } .ds-ring-rule { stroke: var(--color-line-strong, rgb(20 33 61 / 0.26)); } .ds-ring-track { stroke: var(--color-track, rgb(20 33 61 / 0.07)); } .ds-ring > span { font-size: 14px; font-weight: 600; color: var(--color-ink, #14213d); } .ds-score-slot { display: grid; flex: none; place-items: center; width: 34px; height: 34px; margin: 5px; border: 1px dashed var(--color-line-control, rgb(20 33 61 / 0.2)); border-radius: var(--radius-control, 8px); background: var(--color-input, #ffffff); color: var(--color-ink, #14213d); }"
+    },
+    {
+      "name": "Airmail Edge Panel",
+      "kind": "custom",
+      "refersTo": "sheet",
+      "description": "Worth a look: the red-and-blue chevron border, only while the panel holds something to act on, with a red count.",
+      "html": "<section class=\"ds-airmail\" aria-labelledby=\"ds-attention\"><div class=\"ds-airmail-head\"><h2 id=\"ds-attention\">Worth a look</h2><span class=\"ds-airmail-count\">2 things</span></div><ul><li><span class=\"ds-dot\"></span><span class=\"ds-airmail-item\"><span>Sansaone, Software Engineer</span><span>Sent 14 days ago with no reply.</span></span><span class=\"ds-airmail-action\">Follow up</span></li><li><span class=\"ds-dot\"></span><span class=\"ds-airmail-item\"><span>Proxym, Data Engineer</span><span>Draft ready to send.</span></span><span class=\"ds-airmail-action\">Review</span></li></ul></section>",
+      "css": ".ds-airmail { max-width: 520px; padding: 26px 28px 14px; border: 4px solid transparent; border-radius: var(--radius-panel, 12px); background: linear-gradient(var(--color-card, #ffffff), var(--color-card, #ffffff)) padding-box, repeating-linear-gradient(-45deg, var(--color-live, #c8102e) 0 9px, var(--color-card, #ffffff) 9px 13px, var(--color-primary, #1d3f8f) 13px 22px, var(--color-card, #ffffff) 22px 26px) border-box; color: var(--color-ink, #14213d); font-family: Geist, Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; } .ds-airmail-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 12px; } .ds-airmail h2 { margin: 0; font-size: 15px; font-weight: 500; } .ds-airmail-count { padding: 0 8px; border-radius: 9999px; background: var(--color-live, #c8102e); color: var(--color-on-live, #ffffff); font-size: 12px; font-weight: 600; line-height: 20px; } .ds-airmail ul { margin: 0; padding: 0; list-style: none; } .ds-airmail li { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; border-top: 1px solid var(--color-line, rgb(20 33 61 / 0.09)); } .ds-dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 9999px; background: var(--color-status-sent, #1d3f8f); flex: none; } .ds-airmail-item { display: flex; flex: 1; flex-direction: column; gap: 2px; } .ds-airmail-item > span:first-child { font-size: 14px; font-weight: 500; } .ds-airmail-item > span:last-child, .ds-airmail-action { font-size: 13px; line-height: 1.45; color: var(--color-muted, #4b587a); }"
+    },
+    {
+      "name": "Count Strip",
+      "kind": "custom",
+      "refersTo": "source-count",
+      "description": "Numbers over prose: figures first in 19px, muted words, one hidden line, per-source pills with a failed one in danger.",
+      "html": "<div class=\"ds-strip\"><div class=\"ds-strip-row\"><dl><div><dt>postings</dt><dd>295</dd></div><div><dt>scored</dt><dd>26</dd></div><div><dt>unscored</dt><dd>269</dd></div></dl><a href=\"#\" class=\"ds-hidden-line\"><b>16</b> below 65 · <u>Show</u></a><span class=\"ds-searched\">Searched yesterday at 20:35 <button type=\"button\" class=\"ds-ghost\" aria-label=\"Search again\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg></button></span></div><ul class=\"ds-sources\" aria-label=\"Postings by source\"><li class=\"ds-source\">Jobicy <b>100</b></li><li class=\"ds-source\">Freehire <b>50</b> / 12,422</li><li class=\"ds-source ds-source-empty\">Remotive <b>0</b></li><li class=\"ds-source ds-source-failed\">Adzuna <b>0</b></li></ul></div>",
+      "css": ".ds-strip { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--color-line, rgb(20 33 61 / 0.09)); color: var(--color-muted, #4b587a); font: 400 13px/1.45 Geist, Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; } .ds-strip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; } .ds-strip dl { display: flex; gap: 16px; margin: 0; } .ds-strip dl div { display: flex; align-items: baseline; gap: 4px; } .ds-strip dd { order: -1; margin: 0; color: var(--color-ink, #14213d); font-size: 19px; font-weight: 650; letter-spacing: -0.01em; } .ds-hidden-line { color: var(--color-muted, #4b587a); text-decoration: none; line-height: 24px; } .ds-hidden-line:hover { color: var(--color-ink, #14213d); } .ds-hidden-line b { color: var(--color-ink, #14213d); font-weight: 500; } .ds-hidden-line u { text-underline-offset: 3px; } .ds-hidden-line:focus-visible { outline: 2px solid var(--color-focus, #1d3f8f); outline-offset: 2px; } .ds-searched { display: flex; align-items: center; gap: 4px; margin-left: auto; } .ds-ghost { display: inline-grid; place-items: center; width: 30px; height: 30px; border: none; border-radius: var(--radius-control, 8px); background: transparent; color: var(--color-muted, #4b587a); cursor: pointer; } .ds-ghost:hover { background: var(--color-hover, rgb(29 63 143 / 0.06)); color: var(--color-ink, #14213d); } .ds-ghost:focus-visible { outline: 2px solid var(--color-focus, #1d3f8f); outline-offset: 2px; } .ds-sources { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; } .ds-source { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 1px solid var(--color-line-card, rgb(20 33 61 / 0.12)); border-radius: 9999px; font-size: 12px; color: var(--color-muted, #4b587a); } .ds-source b { color: var(--color-ink, #14213d); font-weight: 500; } .ds-source-empty { border-style: dashed; border-color: var(--color-line-strong, rgb(20 33 61 / 0.26)); } .ds-source-empty b { color: var(--color-muted, #4b587a); } .ds-source-failed { border-color: var(--color-danger-line, oklch(0.82 0.07 18)); background: var(--color-danger-surface, oklch(0.97 0.015 18)); color: var(--color-error, #b0122b); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Airmail",
+    "overview": "Every application is a letter in transit: posted, in the air, or answered. The interface is a postal desk. An airmail-blue rail with white type holds the sections. Each screen is a pale-blue onionskin panel inset in a slightly deeper shell, and the work sits on white sheets written in navy ink. The one loud colour is airmail red, and it appears only when something needs the user: a red count on the rail, a red count on the dashboard, and the envelope's red-and-blue chevron border around the panel that is waiting for action.\n\nThe system is built for a desk first: compact, dense and scannable, with numbers ahead of words. Counts, scores and dates carry the information. Explanations sit behind an info icon's tooltip or a collapsed section. Hierarchy comes from weight and from ink against muted ink, not from many sizes or decoration. One face, Geist, does everything, and every figure is tabular so columns and counts line up.\n\nTwo looks are rejected outright: the category default (a grey SaaS grid with one blue accent) and the warm-cream, serif look that Airmail replaced.",
+    "keyCharacteristics": [
+      "Airmail-blue rail, onionskin panel, white sheets, navy ink.",
+      "Airmail red only for what needs action; the chevron edge is the one signature.",
+      "Geist throughout, five main sizes, rank carried by weight; tabular figures everywhere.",
+      "Hairlines and tonal steps for structure; small shadows only on controls and floating layers.",
+      "The score sits in the card's top-right corner, which acts as the stamp corner.",
+      "Every colour is a light and dark pair; every text colour meets 4.5:1 in both schemes.",
+      "Motion is short (160 to 200 ms), eases out, and sits behind `motion-safe`."
+    ],
+    "rules": [
+      {
+        "name": "The Red Means Act Rule",
+        "body": "Airmail red marks only what needs the user's action now: a waiting count, a panel with items to act on, a failure to fix. If nothing has to be done, nothing on the screen is red.",
+        "section": "colors"
+      },
+      {
+        "name": "The Paired Colour Rule",
+        "body": "Every new colour is a `light-dark()` pair in `globals.css`, and its text meets 4.5:1 on every surface in both schemes. Three mid-tone status colours (`status-screening`, `status-interview`, `status-offer`) are single values because they read on both schemes, and they are the only exceptions.",
+        "section": "colors"
+      },
+      {
+        "name": "The Rail Context Rule",
+        "body": "Inside the `rail` utility, the usual tokens remap: `ink`, `muted`, `hover`, `line`, `focus` and `primary` take their rail values. A primary button in the rail is therefore a white tab with rail-blue text. Never give rail children colours of their own.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Face Rule",
+        "body": "Geist sets every word of the UI, and titles are Geist at 650 or 700. A serif or a second sans never enters the interface. The resume and letter themes have their own fonts, which stay inside the documents.",
+        "section": "typography"
+      },
+      {
+        "name": "The Rank by Weight Rule",
+        "body": "To make something stand out, raise its weight or move it from muted to ink before adding a size. The main ramp is 12, 13, 14, 19 and 28px.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "`body` sets `font-variant-numeric: tabular-nums`, so every count, score, date and money figure lines up. Do not turn it off.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Sheet Rule",
+        "body": "Cards, panels, the posting list and tables sit flat, separated by a `line-card` hairline. A sheet never gets a shadow just to stand out. If it needs attention, it gets the chevron edge, and only when the user has to act.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** take every colour, radius and type size from the tokens in `src/app/globals.css` through their utilities (`bg-card`, `text-muted`, `border-line-card`, `rounded-control`, `text-title`). Add new colours as `light-dark()` pairs that hold 4.5:1 for text in both schemes.",
+      "**Do** start every signed-in screen with `PageHeader`, which provides the sticky page bar, the section icon and the 28px title. Keep content inside the `px-page` and `mx-page` gutters (16px on phones, 40px from 640px).",
+      "**Do** put a posting's score in the card's top-right 44px corner: the score ring when scored, a dashed-outline Score icon button when not.",
+      "**Do** make repeated per-item actions `IconButton`s, each with a `label` that serves as both the accessible name and the tooltip.",
+      "**Do** show hidden items as one line, \"N hidden · Show\", with the count in ink medium.",
+      "**Do** lead statistics with the number (19px, weight 650, ink, tabular), followed by a muted word. Put explanations in an info-icon tooltip.",
+      "**Do** keep one airmail-blue primary action per region, such as Start application, Search or Open in Chrome.",
+      "**Do** fade closed and dismissed items (60% opacity, grayscale) instead of removing them silently.",
+      "**Do** draw icons with lucide line icons, `aria-hidden`, at 15 to 17px in controls and 26px in the page bar.",
+      "**Do** put every movement behind `motion-safe:` and keep it at 200ms or less, easing out. Reduced motion gets a fade."
+    ],
+    "donts": [
+      "**Don't** use airmail red (`live`) for brand, decoration or emphasis that asks for no action.",
+      "**Don't** put the chevron edge on a static or informational panel, or keep it on a panel once nothing is waiting there.",
+      "**Don't** bring back the warm-cream ground or serif titles. Airmail replaced that look.",
+      "**Don't** fall back to the category default either: a grey grid with a single blue accent.",
+      "**Don't** use a serif or a second sans in the UI. Plex Mono is only for code-like values.",
+      "**Don't** add a type size when a weight or an ink change would do.",
+      "**Don't** colour items inside the rail by hand. The `rail` utility remaps the tokens.",
+      "**Don't** give a resting card or panel a shadow. Shadows belong to controls and floating layers.",
+      "**Don't** use `faint` for text people need to read."
+    ]
+  }
+}

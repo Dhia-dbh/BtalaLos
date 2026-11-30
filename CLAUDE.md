@@ -40,6 +40,8 @@ Verification on 2026-11-21, dev container, working tree:
 
 Verification on 2026-11-29 (company follow-up, working tree): `typecheck` and `test` pass (1990 passed, 31 skipped), `test:application-worker` passes on the host, `build` passes, and `e2e/accessibility.spec.ts` passes (79). `git`, `latexmk`, `texlive-latex-recommended`, Poppler and PyMuPDF were installed in the running `app` container by hand (lost when it's recreated), so the preparation `*.db.test.ts` ran.
 
+Verification on 2026-11-30 (branch `ui-overhaul`, Airmail UI): `typecheck` passes; `test` passes (2012 passed, 31 skipped) when run alone (two concurrent runs collide on the `_test` DB); `lint` fails only on the git-ignored `data/` file. axe (WCAG 2.2 AA, serious/critical) on Dashboard, Applications, Find jobs, Inbox, Settings, Startups, Agent, Profile and Track in both schemes: clean except one target-size note on Find jobs' Show more (layout shift from `content-visibility`). Every main screen fits 375px. Not run: `build`, `test:e2e`.
+
 ## Directory map
 
 - `src/app/(app)/` — signed-in screens: dashboard, applications, new (+ `new/latex`), track (no-document applications), jobs, agent, startups, inbox, profile, resume, settings, preparation, automation.
@@ -116,4 +118,5 @@ Verification on 2026-11-29 (company follow-up, working tree): `typecheck` and `t
 - `docs/ai/modules/data.md` — Prisma models, settings, export/import, backups.
 - `docs/ai/modules/ui.md` — routes, components, UI conventions.
 - `docs/ai/skills.md` — design and UX skills in `.claude/skills/` (sources, pins, when to use each).
+- `PRODUCT.md` and `DESIGN.md` — product brief and the Airmail visual system (tokens, named rules, components); `.impeccable/surfaces/` holds per-screen direction contracts. `docs/ui-audit.md` — UI audit and Vercel review findings.
 - Human docs: `DEVELOPMENT.md`, `docs/application-preparation.md`, `docs/container-worker.md`, `docs/installation.md`, `docs/browser-automation.md`, `docs/codex-cli.md`, `docs/claude-cli.md`, `docs/application-tracker.md`.
