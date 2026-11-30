@@ -4,6 +4,26 @@ Last updated: 2026-11-30, branch `ui-overhaul`. Method: Impeccable `audit` (code
 
 Delete any finding you disagree with before fixing starts.
 
+## Status after the overhaul (2026-11-30)
+
+Every screen had a pass, one commit per screen on `ui-overhaul`. Final check: axe (WCAG 2.2 AA, serious/critical) is clean on Dashboard, Applications (board and table), Track, Find jobs, Agent, Startups, Inbox, Profile, Resume, Settings, New LaTeX application, Preparation, Automation and an application's page, in both schemes; none of them scrolls sideways at 375 px. Full `test` passes (2015, 31 skipped); `typecheck` passes; `lint` fails only on the git-ignored `data/` file.
+
+- **Find jobs**: the findings below were worked through in commits 7378ee3 to 7d7c770: mobile shell, count strip, per-source counts, compact search form, icon actions, confirmed clearing, clamped places, Markdown posting text, ring colours with dark variants, a tab bar, and one score component. The finish review's last verdict was "ship" for the items it scored, not for the whole screen.
+- **Dashboard**: what needs action (Worth a look, calendar) comes first; the time filter scopes only the figures under it; five follow-ups show and the rest fold into "6 more · Show"; quiet rows say "No news for 32 days." with Follow up.
+- **Applications**: a count strip instead of a sentence, one toolbar, filter chips, and table rows that stack on phones.
+- **Application page**: package actions in their card, Edit email among the email's actions, drawn chevrons, tabs that scroll on phones.
+- **Inbox**: one panel to connect Gmail; Needs an answer carries the airmail edge and a red count while replies wait.
+- **Startups and Agent**: the score ring in the card's corner; per-card actions are icon buttons in one row.
+- **Track, New application, Preparation, Automation**: forms on the page gutter, options two to a row, row tools as icons, no duplicated titles.
+- **Across the app**: lucide icons instead of text glyphs; titles and dialog titles on the type ramp; cards pad 20 px on phones.
+
+Open:
+
+- Impeccable's detector still reports 18 items: white paper and print colours in the document CSS and themes (intended), the browser `theme-color`, and 11 px count badges in the rail, the unit toolbar and the theme picker.
+- Preparation's document Delete runs without a confirmation.
+- Some "Who is hiring?" startups carry their whole pitch in the location; the card clamps it to two lines, and the parser could split it.
+- Find jobs' view and tool state isn't in the URL.
+
 ## Find jobs (`/jobs`)
 
 ### Health score
@@ -77,8 +97,8 @@ Fixed:
 - `globals.css`: `touch-action: manipulation` and a themed tap highlight on controls.
 - `layout.tsx`: `theme-color` matches the rail's top bar.
 
+Fixed later in the overhaul: the search placeholders end with "…" and the fields have `name` and `autocomplete`; posting text renders headings, bold and bullets.
+
 Open:
 
-- `search-fields.tsx`: placeholders "City or region" and "Job title, skill or company" don't end with "…"; search inputs have no `name`/`autocomplete`.
-- `posting-results.tsx`: posting text shows raw Markdown (`**About**`).
 - `jobs-screen.tsx`: view and tool state (open tool panel, More options) isn't in the URL.

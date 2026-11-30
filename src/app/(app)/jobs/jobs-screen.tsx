@@ -394,14 +394,15 @@ function ViewTabs({ view, counts }: { view: JobsView; counts: Counts }) {
     { view: "filtered", label: "Filtered", href: viewHref("filtered"), count: counts.filtered },
   ] as const;
   return (
-    <nav aria-label="Find jobs views" className="mx-page mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line-card [scrollbar-width:none]">
+    // The line is an inset shadow: the scroll box would clip the active tab's border where it overlapped a real one.
+    <nav aria-label="Find jobs views" className="mx-page mb-5 flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-line-card)] [scrollbar-width:none]">
       {tabs.map((tab) => (
         <Link
           key={tab.view}
           href={tab.href}
           aria-current={tab.view === view ? "page" : undefined}
           className={cn(
-            "-mb-px flex shrink-0 items-baseline gap-1.5 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap",
+            "flex shrink-0 items-baseline gap-1.5 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap",
             tab.view === view ? "border-primary font-semibold text-ink hover:text-ink" : "border-transparent text-muted hover:border-line-strong hover:text-ink",
           )}
         >

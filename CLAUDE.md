@@ -42,6 +42,8 @@ Verification on 2026-11-29 (company follow-up, working tree): `typecheck` and `t
 
 Verification on 2026-11-30 (branch `ui-overhaul`, Airmail UI): `typecheck` passes; `test` passes (2012 passed, 31 skipped) when run alone (two concurrent runs collide on the `_test` DB); `lint` fails only on the git-ignored `data/` file. axe (WCAG 2.2 AA, serious/critical) on Dashboard, Applications, Find jobs, Inbox, Settings, Startups, Agent, Profile and Track in both schemes: clean except one target-size note on Find jobs' Show more (layout shift from `content-visibility`). Every main screen fits 375px. Not run: `build`, `test:e2e`.
 
+Verification at the end of the overhaul (2026-11-30, branch `ui-overhaul`): `typecheck` passes; `test` passes (2015 passed, 31 skipped) when run alone; `lint` fails only on the git-ignored `data/` file (plus one existing unused-variable warning in `library.tsx`). axe (WCAG 2.2 AA, serious/critical) is clean on 15 screens in both schemes, and none scrolls sideways at 375px. e2e specs were updated to the new button names (no glyphs: "Read the posting", "Create application", "Read my resume") but not run. Not run: `build`, `test:e2e`.
+
 ## Directory map
 
 - `src/app/(app)/` — signed-in screens: dashboard, applications, new (+ `new/latex`), track (no-document applications), jobs, agent, startups, inbox, profile, resume, settings, preparation, automation.
