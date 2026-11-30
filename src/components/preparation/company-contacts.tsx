@@ -94,7 +94,7 @@ export function CompanyContacts({ applicationId }: { applicationId: string }) {
     <Card className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="font-serif text-section">Company contacts</h3>
+          <h3 className="font-display text-section">Company contacts</h3>
           <p className="text-meta text-muted">
             {researching
               ? "The research agent is looking up the company and its people…"

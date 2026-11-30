@@ -107,7 +107,7 @@ export function TrackApplication({ aiReady, fromPosting }: { aiReady: boolean; f
       <PageHeader title="Track application" description="Record an application you fill in on the employer's site. No CV or letter is written; you can write them later from the application if the portal asks for them." />
       <div className="mx-auto grid w-full max-w-3xl gap-5 px-page pb-12">
         <Card className="flex flex-col gap-4">
-          <h2 className="font-serif text-section">Posting</h2>
+          <h2 className="font-display text-section">Posting</h2>
           <div className="flex flex-wrap items-end gap-3">
             <Input className="min-w-0 flex-1" label="Link to the posting" type="url" value={postingUrl} maxLength={2000} onChange={(event) => setPostingUrl(event.target.value)} />
             <Button variant="secondary" disabled={busy !== null || !postingUrl.trim()} onClick={() => void fetchText()}>{busy === "fetch" ? "Fetching…" : "Fetch text"}</Button>
@@ -122,7 +122,7 @@ export function TrackApplication({ aiReady, fromPosting }: { aiReady: boolean; f
         </Card>
 
         <Card className="flex flex-col gap-4">
-          <h2 className="font-serif text-section">Details</h2>
+          <h2 className="font-display text-section">Details</h2>
           <Select label="Application type" value={applicationType} onChange={(event) => setApplicationType(event.target.value as ApplicationType)}>
             <option value="JOB">Job</option>
             <option value="PHD">PhD</option>
@@ -136,7 +136,7 @@ export function TrackApplication({ aiReady, fromPosting }: { aiReady: boolean; f
         </Card>
 
         <Card className="flex flex-col gap-4">
-          <h2 className="font-serif text-section">Submission</h2>
+          <h2 className="font-display text-section">Submission</h2>
           <Select label="Submitted through" value={submission.channel} onChange={(event) => setSubmission({ ...submission, channel: event.target.value as Submission["channel"] })}>
             {SUBMISSION_CHANNELS.map((channel) => <option key={channel.value} value={channel.value}>{channel.label}</option>)}
           </Select>

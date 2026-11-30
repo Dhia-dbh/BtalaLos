@@ -35,7 +35,7 @@ export function ResearchSettings({ initial }: { initial: { ai: ResearchAi; board
   };
   return (
     <Card className="mt-5 flex flex-col gap-3">
-      <h2 className="font-serif text-section">Research agent</h2>
+      <h2 className="font-display text-section">Research agent</h2>
       <p className="text-sm text-muted">
         Claude Code or Codex on the host, with web search and page reading only: no commands, files or LinkedIn pages. It searches the boards below when you ask it in Find jobs, and looks up the company and its people after you apply. It never sees your profile. It uses your CLI subscription.
       </p>

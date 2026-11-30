@@ -69,7 +69,7 @@ export function PreparationLibrary({
         .
       </p>
       <Card className="flex flex-col gap-4">
-        <h2 className="font-serif text-section">Supporting documents</h2>
+        <h2 className="font-display text-section">Supporting documents</h2>
         <p className="text-sm text-muted">
           Upload PDFs once. Replacements create a new version; earlier packages
           keep their original files.
@@ -200,7 +200,7 @@ export function PreparationLibrary({
         </ul>
       </Card>
       <Card className="flex flex-col gap-4">
-        <h2 className="font-serif text-section">Job profiles</h2>
+        <h2 className="font-display text-section">Job profiles</h2>
         <Select
           label="Edit a profile"
           value={profileId}

@@ -63,7 +63,7 @@ export function SidebarFrame({
 
   return (
     <CollapsedContext value={{ collapsed, expand: () => change(false) }}>
-      <div className="flex items-center justify-between gap-3 border-b border-line bg-sidebar py-2 pr-2 pl-4 md:hidden">
+      <div className="rail flex items-center justify-between gap-3 border-b border-line py-2 pr-2 pl-4 md:hidden">
         <div className="flex min-w-0 items-center gap-2">{brand}</div>
         <button
           type="button"
@@ -84,7 +84,7 @@ export function SidebarFrame({
           if (event.key === "Escape" && menuOpen) setMenuOpen(false);
         }}
         className={cn(
-          "group/sidebar sticky top-0 flex h-screen shrink-0 flex-col self-start overflow-x-hidden overflow-y-auto border-r border-line bg-sidebar motion-safe:transition-[width] motion-safe:duration-200",
+          "group/sidebar rail sticky top-0 flex h-screen shrink-0 flex-col self-start overflow-x-hidden overflow-y-auto motion-safe:transition-[width] motion-safe:duration-200",
           "max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-[min(300px,85vw)] max-md:shadow-menu",
           !menuOpen && "max-md:hidden",
           collapsed ? "w-12" : "w-[260px]",

@@ -30,7 +30,7 @@ export function FollowupTemplatesSettings({ initial }: { initial: FollowupTempla
   };
   return (
     <Card className="mt-5 flex flex-col gap-3">
-      <h2 className="font-serif text-section">Follow-up letters</h2>
+      <h2 className="font-display text-section">Follow-up letters</h2>
       <p className="text-sm text-muted">
         After an application is sent, Company contacts can write a letter for that employer. It starts from the branch below for the kind of application, the first rule that fits, on a new branch of its own. Where none fits, you pick the branch.
       </p>

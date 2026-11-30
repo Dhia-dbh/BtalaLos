@@ -110,7 +110,7 @@ function Funnel({ figures }: { figures: DashboardFigures }) {
     <section aria-labelledby="funnel-heading" className={`${card} col-span-full gap-6 p-7`}>
       <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h2 id="funnel-heading" className="font-serif text-section">
+          <h2 id="funnel-heading" className="font-display text-section">
             Your funnel
           </h2>
           <p className="text-control text-muted">How far each application you&apos;ve sent has made it, and where the ones that stopped are now.</p>
@@ -130,7 +130,7 @@ function Figure({ value, label }: { value: string; label: string }) {
   return (
     <div className="flex flex-col-reverse gap-0.5">
       <dt className="text-label text-muted">{label}</dt>
-      <dd className="font-serif text-[32px] leading-none tabular-nums">{value}</dd>
+      <dd className="font-display font-semibold text-[32px] leading-none tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -207,7 +207,7 @@ function WorthALook({ items, quietDays }: { items: DashboardFigures["attention"]
 function Welcome({ latex }: { latex: boolean }) {
   return (
     <Panel>
-      <h2 className="font-serif text-section">Welcome to Btalalos</h2>
+      <h2 className="font-display text-section">Welcome to Btalalos</h2>
       <p className="text-sm text-muted">
         {latex ? "Configure your existing LaTeX project and an ordered job profile in Settings. Then paste a posting to create an application branch and compile your tailored documents." : "Start with your profile: your roles, skills and education are what every tailored resume and cover letter is built from. Then paste a job posting, and your funnel and next steps will show up here."}
       </p>

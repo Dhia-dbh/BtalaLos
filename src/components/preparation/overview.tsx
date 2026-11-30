@@ -37,7 +37,7 @@ export function Overview({ applicationId }: { applicationId: string }) {
   if (!saved) return <p role={error ? "alert" : "status"} className="p-6">{error || "Loading overview…"}</p>;
   const values = draft ?? saved;
   return <section className="mx-auto grid w-full max-w-3xl gap-4 p-6" aria-label="Job overview">
-    <div className="flex justify-between"><h2 className="font-serif text-section">Overview</h2>{!draft && <Button disabled={Boolean(saved.active)} onClick={() => setDraft(structuredClone(saved))}>Edit details</Button>}</div>
+    <div className="flex justify-between"><h2 className="font-display text-section">Overview</h2>{!draft && <Button disabled={Boolean(saved.active)} onClick={() => setDraft(structuredClone(saved))}>Edit details</Button>}</div>
     <p className="text-sm">Application type: {saved.applicationType === "JOB" ? "Job — base CV retained" : "PhD — CV and letter tailored"}</p>
     {tracking && <SubmissionRecord applicationId={applicationId} initial={tracking.submission} />}
     {tracking && Boolean(saved.native) && tracking.documents === 0 && <WriteDocuments applicationId={applicationId} initialJob={tracking.writing} />}

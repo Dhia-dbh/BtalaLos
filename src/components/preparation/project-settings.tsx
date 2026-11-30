@@ -58,7 +58,7 @@ export function ProjectSettings({
   return (
     <>
       <Card className="flex flex-col gap-4">
-        <h2 className="font-serif text-section">Application documents</h2>
+        <h2 className="font-display text-section">Application documents</h2>
         <Select
           label="Default document mode"
           value={mode}
@@ -84,7 +84,7 @@ export function ProjectSettings({
         </Link>
       </Card>
       <Card className="flex flex-col gap-5">
-        <h2 className="font-serif text-section">LaTeX project</h2>
+        <h2 className="font-display text-section">LaTeX project</h2>
         <p className="text-sm text-muted">
           Choose an existing Git repository on the worker computer. Each
           application gets a separate branch and worktree. Commit the selected

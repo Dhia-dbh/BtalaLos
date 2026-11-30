@@ -42,7 +42,7 @@ export function NavLinks({ counts }: { counts?: Record<string, number> } = {}) {
                   "flex items-center gap-1.5 rounded-control px-3 py-1.5 text-sm font-medium hover:bg-hover hover:text-ink motion-safe:transition-colors",
                   collapsed && "relative justify-center px-1.5",
                   // One or the other: cn() doesn't merge, so both would leave the CSS order to pick.
-                  active ? "bg-hover text-ink" : "text-muted",
+                  active ? "bg-rail-active font-semibold text-on-rail-active hover:bg-rail-active hover:text-on-rail-active" : "text-muted",
                 )}
               >
                 <Icon size={16} aria-hidden="true" className="shrink-0" />
@@ -50,7 +50,7 @@ export function NavLinks({ counts }: { counts?: Record<string, number> } = {}) {
                 {counts?.[href] ? (
                   <span
                     className={cn(
-                      "ml-auto rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-on-primary",
+                      "ml-auto rounded-full bg-live px-1.5 text-[11px] leading-[18px] font-semibold text-on-live",
                       collapsed && "absolute ml-0 translate-x-2.5 -translate-y-2",
                     )}
                   >

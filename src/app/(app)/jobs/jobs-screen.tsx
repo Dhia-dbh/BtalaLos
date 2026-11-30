@@ -353,19 +353,19 @@ function ViewTabs({ view, counts }: { view: JobsView; counts: Counts }) {
     { view: "filtered", label: "Filtered", href: viewHref("filtered"), count: counts.filtered },
   ] as const;
   return (
-    <nav aria-label="Find jobs views" className="flex flex-wrap gap-1.5 px-page pb-[18px]">
+    <nav aria-label="Find jobs views" className="mx-page mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line-card [scrollbar-width:none]">
       {tabs.map((tab) => (
         <Link
           key={tab.view}
           href={tab.href}
           aria-current={tab.view === view ? "page" : undefined}
           className={cn(
-            "flex items-baseline gap-1.5 rounded-control border px-3 py-2 text-control",
-            tab.view === view ? "border-primary bg-selected font-medium text-primary-text hover:text-primary-text" : "border-line-field bg-card text-ink hover:border-line-strong hover:bg-hover hover:text-ink",
+            "-mb-px flex shrink-0 items-baseline gap-1.5 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap",
+            tab.view === view ? "border-primary font-semibold text-ink hover:text-ink" : "border-transparent text-muted hover:border-line-strong hover:text-ink",
           )}
         >
           {tab.label}
-          {tab.count !== null && <span className="text-xs opacity-65">{tab.count}</span>}
+          {tab.count !== null && <span className="text-xs font-normal text-muted">{tab.count}</span>}
         </Link>
       ))}
     </nav>
@@ -376,7 +376,7 @@ function ViewTabs({ view, counts }: { view: JobsView; counts: Counts }) {
 function NoSource() {
   return (
     <div className="mx-page mb-16 flex max-w-[640px] flex-col items-start gap-3 rounded-panel border border-line-card bg-card px-7 py-7">
-      <h2 className="font-serif text-section">Choose where to search</h2>
+      <h2 className="font-display text-section">Choose where to search</h2>
       <p className="text-sm text-muted">
         Find jobs searches one job source for you, such as JSearch (LinkedIn, Indeed and more) or Adzuna. Pick one in Settings. Until then,
         nothing is sent anywhere.
@@ -392,7 +392,7 @@ function NoSource() {
 function SearchProblem({ problem, message, onRetry }: { problem: Problem["problem"]; message: string; onRetry: () => void }) {
   const toSettings = problem === "no-key" || problem === "key" || problem === "country" || problem === "changed" || problem === "off";
   return (
-    <div role="alert" className="mx-page mb-16 flex max-w-[640px] flex-col items-start gap-3 rounded-panel border border-line-card bg-card px-7 py-6">
+    <div role="alert" className="mx-page mb-16 flex max-w-[640px] airmail-edge flex-col items-start gap-3 rounded-panel px-7 py-6">
       <p className="text-sm">{message}</p>
       {toSettings ? (
         <Link href={SETTINGS_HREF} className={buttonClassName("secondary", "sm")}>

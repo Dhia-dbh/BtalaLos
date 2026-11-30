@@ -58,7 +58,7 @@ export function ClaudeProfileSection({ initial }: { initial: string | null }) {
 
   return (
     <Card className="mt-5 flex flex-col gap-3">
-      <h2 className="font-serif text-section">Claude profile</h2>
+      <h2 className="font-display text-section">Claude profile</h2>
       <p className="text-sm text-muted">
         The Claude Code account the host uses wherever Btalalos runs Claude: preparation, research, browser AI and the Claude bridge. Each profile is a config directory, ~/.claude or ~/.claude-&lt;name&gt;.
       </p>

@@ -31,7 +31,7 @@ export function BrowserSettings({ initial, keySet, email, lastSkipped }: { initi
       <p className="text-meta text-muted">Review mode fills and advances through portal pages, then pauses for your approval here. Portals may save intermediate steps. Login and verification are completed in the host browser.</p>
     </Card>
     <Card className="flex flex-col gap-4">
-      <h2 className="font-serif text-section">Browser AI</h2>
+      <h2 className="font-display text-section">Browser AI</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <Select label="AI source" value={settings.browserAi.source} onChange={(event) => updateAi({ source: event.target.value as "cli" | "provider", provider: event.target.value === "cli" ? "codex" : "LOCAL", model: "", effort: "default" })}><option value="cli">Host coding CLI</option><option value="provider">AI provider or local model</option></Select>
         <Select label="Browser provider" value={settings.browserAi.provider} onChange={(event) => updateAi({ provider: event.target.value as BrowserSettingsView["browserAi"]["provider"], model: "", effort: "default" })}>
@@ -45,7 +45,7 @@ export function BrowserSettings({ initial, keySet, email, lastSkipped }: { initi
       <p className="text-meta text-muted">These settings are independent of document preparation. To reuse a document model, select the same provider and model explicitly.</p>
     </Card>
     <Card className="flex flex-col gap-4">
-      <h2 className="font-serif text-section">Gmail</h2>
+      <h2 className="font-display text-section">Gmail</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <Select label="Gmail backend" value={settings.gmailBackend} onChange={(event) => setSettings({ ...settings, gmailBackend: event.target.value as "api" | "browser" })}><option value="api">Gmail API</option><option value="browser">Playwright browser</option></Select>
         <Select label="Email reading" value={settings.gmailReadingMode} onChange={(event) => setSettings({ ...settings, gmailReadingMode: event.target.value as "manual" | "scheduled" })}><option value="manual">Manual only</option><option value="scheduled">Scheduled</option></Select>
@@ -60,7 +60,7 @@ export function BrowserSettings({ initial, keySet, email, lastSkipped }: { initi
       <p className="text-meta text-muted">Verified browser account: {email || "Not connected"}</p>
     </Card>
     <Card className="flex flex-col gap-4">
-      <h2 className="font-serif text-section">Exclude emails</h2>
+      <h2 className="font-display text-section">Exclude emails</h2>
       <p className="text-meta text-muted">One phrase per line. Any match ignores the message in Btalalos before AI reading. Matches ignore letter case. Gmail messages are left unchanged.</p>
       {settings.gmailFilters.map((filter, index) => <div key={filter.id} className="flex flex-col gap-3 rounded-panel border border-line p-4">
         <Select label={`Filter ${index + 1}: look in`} value={filter.target} onChange={(event) => setSettings({ ...settings, gmailFilters: settings.gmailFilters.map((entry) => entry.id === filter.id ? { ...entry, target: event.target.value as "subject" | "body" | "both" } : entry) })}><option value="subject">Subject</option><option value="body">Body</option><option value="both">Subject and body</option></Select>
@@ -72,7 +72,7 @@ export function BrowserSettings({ initial, keySet, email, lastSkipped }: { initi
     </Card>
     <p role="status" className="text-sm text-muted">{dirty ? "Unsaved automation changes. Save settings to apply them." : "Automation settings saved. Changes apply to new runs."}</p>
     <Button disabled={busy || !dirty} onClick={() => void work(async () => { const next = { ...settings, gmailFilters: settings.gmailFilters.map((filter) => ({ ...filter, phrases: filter.phrases.map((phrase) => phrase.trim()).filter(Boolean) })) }; await browserRequest("settings", { ...next, ...(apiKey ? { apiKey } : {}), clearKey }); setSettings(next); setSaved(JSON.stringify(next)); setApiKey(""); setClearKey(false); toast("Browser and mail settings saved."); })}>{busy ? "Working…" : "Save settings"}</Button>
-    <Card className="flex flex-col gap-4"><h2 className="font-serif text-section">Host browsers</h2><p className="text-sm text-muted">Open the dedicated browser, sign in yourself, then connect Playwright. Gmail must use English. The browser opens on the computer running Btalalos.</p><BrowserProfile profile="portals" /><BrowserProfile profile="gmail" /></Card>
+    <Card className="flex flex-col gap-4"><h2 className="font-display text-section">Host browsers</h2><p className="text-sm text-muted">Open the dedicated browser, sign in yourself, then connect Playwright. Gmail must use English. The browser opens on the computer running Btalalos.</p><BrowserProfile profile="portals" /><BrowserProfile profile="gmail" /></Card>
   </div>;
 }
 function BrowserProfile({ profile }: { profile: "gmail" | "portals" }) {

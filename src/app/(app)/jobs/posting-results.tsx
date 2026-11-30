@@ -680,7 +680,7 @@ function PostingList({
         const title = posting.title || "Untitled posting";
         const scoreLabel = scoring[key] ? "Scoring…" : "Score";
         return (
-          <li key={key} className={cn("group relative", posting.state.dismissed && "opacity-60")}>
+          <li key={key} className={cn("group relative", posting.state.dismissed && "opacity-60 grayscale")}>
             <button
               type="button"
               data-posting={key}
@@ -873,7 +873,7 @@ function PostingDetail({
     >
       <IconButton variant="ghost" label="Close posting" icon={<X size={18} aria-hidden />} onClick={onClose} className="absolute top-4 right-4" />
       <div className="flex flex-col gap-1.5 pr-10">
-        <h2 id={headingId} className="font-serif text-section text-pretty">
+        <h2 id={headingId} className="font-display text-section text-pretty">
           {posting.title || "Untitled posting"}
         </h2>
         <p className="text-sm text-muted">{[posting.company, ...postingFacts(posting)].filter(Boolean).join(" · ")}</p>
@@ -1001,7 +1001,7 @@ function SelectionBar({
     <div
       role="toolbar"
       aria-label="Selected postings"
-      className="fixed inset-x-4 bottom-5 z-30 mx-auto flex w-fit max-w-[calc(100vw-2rem)] flex-wrap items-center gap-2 rounded-panel border border-line-card bg-card py-2 pr-2 pl-4 shadow-menu motion-safe:animate-bar-in motion-reduce:animate-fade-in"
+      className="fixed inset-x-4 bottom-5 z-30 mx-auto flex w-fit max-w-[calc(100vw-2rem)] airmail-edge flex-wrap items-center gap-2 rounded-panel py-2 pr-2 pl-4 shadow-menu motion-safe:animate-bar-in motion-reduce:animate-fade-in"
     >
       <p role="status" className="mr-1 text-meta tabular-nums">
         {plural(count, "posting", "postings")} selected

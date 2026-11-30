@@ -1,7 +1,9 @@
 @import "tailwindcss";
 
 /*
- * Design tokens, taken from the prototype (design/Dossier.dc.html).
+ * Design tokens for the Airmail world (see .impeccable/surfaces and DESIGN.md):
+ * an airmail-blue rail, onionskin pale-blue ground, white sheets, navy ink,
+ * and airmail red kept for what needs action.
  * Each token below becomes a Tailwind utility, e.g. --color-muted → text-muted,
  * --radius-card → rounded-card, --text-title → text-title.
  */
@@ -13,86 +15,96 @@
    * meets WCAG AA (4.5:1) on every surface in both schemes.
    */
 
-  /* Surfaces: a beige shell, like the sidebar, around the screen's panel. */
-  --color-paper: light-dark(#eeebe4, #1a1917); /* shell around the panel, side columns, disabled fields */
-  --color-sidebar: light-dark(#eeebe4, #1a1917);
-  --color-surface: light-dark(#f4f2ed, #22201d); /* the panel each screen sits in */
-  --color-card: light-dark(#fbfaf7, #2a2825);
-  --color-canvas: light-dark(#e8e5de, #141311); /* behind document previews */
-  --color-input: light-dark(#ffffff, #1e1c1a); /* inputs */
+  /* Surfaces: an onionskin shell around the screen's panel, white sheets on it. */
+  --color-paper: light-dark(#e2e8f1, #0e1320); /* shell around the panel, side columns, disabled fields */
+  --color-surface: light-dark(#eef2f7, #141a2a); /* the panel each screen sits in */
+  --color-card: light-dark(#ffffff, #1a2133);
+  --color-canvas: light-dark(#dbe2ec, #0b0f1a); /* behind document previews */
+  --color-input: light-dark(#ffffff, #111726); /* inputs */
+
+  /* The rail: the sidebar, in airmail blue, with its own text and states. */
+  --color-sidebar: light-dark(#1d3f8f, #10214d);
+  --color-on-rail: light-dark(#ffffff, #e9eef8);
+  --color-on-rail-muted: light-dark(#c9d5f0, #a9b7d8); /* 6.6:1 on the rail */
+  --color-rail-hover: rgb(255 255 255 / 0.1);
+  --color-rail-line: rgb(255 255 255 / 0.16);
+  --color-rail-active: light-dark(#ffffff, #e9eef8); /* the current item: a white tab */
+  --color-on-rail-active: light-dark(#1d3f8f, #10214d);
 
   /* Text */
-  --color-ink: light-dark(#1d1c1a, #f0ede7);
-  --color-document: light-dark(#2b2a27, #e5e1d9); /* posting text, set like a document */
-  /* Secondary text: hints, labels, metadata. It passes on every surface
-     and on the hover tints, but not on a selected item over the shell
-     (4.3:1 in the light scheme): use ink there. */
-  --color-muted: light-dark(#69655d, #aaa59c);
+  --color-ink: light-dark(#14213d, #e9eef8);
+  --color-document: light-dark(#1e2a47, #dbe2ef); /* posting text, set like a document */
+  /* Secondary text: hints, labels, metadata; 5.7:1 on the shell. */
+  --color-muted: light-dark(#4b587a, #a6b1c8);
   /* Disabled and decorative only: never for text people need to read. */
-  --color-faint: light-dark(#a29d94, #6e6961);
+  --color-faint: light-dark(#9aa6bd, #5b6782);
 
-  /* Primary actions: near-black, and near-white in the dark scheme, with
-     on-primary text at 4.5:1 or more. primary-text is for text and icons
-     marking a choice, e.g. a selected chip's label. */
-  --color-primary: light-dark(#222222, #ebe7df);
-  --color-primary-hover: light-dark(#3a3936, #ffffff);
-  --color-on-primary: light-dark(#fbfaf7, #1d1c1a);
-  --color-primary-text: light-dark(#1d1c1a, #f0ede7);
+  /* Primary actions in airmail blue (9.7:1 with white), light blue in the
+     dark scheme. primary-text is for text and icons marking a choice. */
+  --color-primary: light-dark(#1d3f8f, #a9c1ff);
+  --color-primary-hover: light-dark(#16326f, #c4d4ff);
+  --color-on-primary: light-dark(#ffffff, #0d1838);
+  --color-primary-text: light-dark(#1d3f8f, #c4d4ff);
   /* Focus rings: 3:1 against every surface. */
-  --color-focus: light-dark(#1d1c1a, #f0ede7);
+  --color-focus: light-dark(#1d3f8f, #a9c1ff);
 
-  /* Toasts and tooltips: a dark chip, a little raised in the dark scheme. */
-  --color-inverse: light-dark(#222222, #3b3834);
-  --color-on-inverse: light-dark(#fbfaf7, #f0ede7);
+  /* Live state, airmail red: needs action, a new reply, a failed source. Nothing decorative. */
+  --color-live: light-dark(#c8102e, #ff6b7d);
+  --color-on-live: light-dark(#ffffff, #2a0008);
 
-  /* Lines */
-  --color-line: light-dark(rgb(29 28 26 / 0.08), rgb(240 237 231 / 0.07)); /* dividers */
-  --color-line-card: light-dark(rgb(29 28 26 / 0.1), rgb(240 237 231 / 0.1));
-  --color-line-field: light-dark(rgb(29 28 26 / 0.14), rgb(240 237 231 / 0.14)); /* chips and other controls named by their text */
+  /* Toasts and tooltips: a navy chip, a little raised in the dark scheme. */
+  --color-inverse: light-dark(#14213d, #2a3550);
+  --color-on-inverse: light-dark(#ffffff, #e9eef8);
+
+  /* Lines, tinted from the ink */
+  --color-line: light-dark(rgb(20 33 61 / 0.09), rgb(233 238 248 / 0.08)); /* dividers */
+  --color-line-card: light-dark(rgb(20 33 61 / 0.12), rgb(233 238 248 / 0.1));
+  --color-line-field: light-dark(rgb(20 33 61 / 0.16), rgb(233 238 248 / 0.14)); /* chips and other controls named by their text */
   /* Text fields, whose border is what shows they're fields: 3:1 on every surface (E11-3, WCAG 1.4.11). */
-  --color-line-input: light-dark(rgb(29 28 26 / 0.5), rgb(240 237 231 / 0.42));
-  --color-line-control: light-dark(rgb(29 28 26 / 0.16), rgb(240 237 231 / 0.14)); /* secondary buttons */
-  --color-line-popover: light-dark(rgb(29 28 26 / 0.12), rgb(240 237 231 / 0.12)); /* menus */
-  --color-line-strong: light-dark(rgb(29 28 26 / 0.2), rgb(240 237 231 / 0.24)); /* upcoming steps */
+  --color-line-input: light-dark(rgb(20 33 61 / 0.48), rgb(233 238 248 / 0.4));
+  --color-line-control: light-dark(rgb(20 33 61 / 0.2), rgb(233 238 248 / 0.16)); /* secondary buttons */
+  --color-line-popover: light-dark(rgb(20 33 61 / 0.14), rgb(233 238 248 / 0.12)); /* menus */
+  --color-line-strong: light-dark(rgb(20 33 61 / 0.26), rgb(233 238 248 / 0.26)); /* upcoming steps */
 
   /* Tints for hover, selection and tracks */
-  --color-hover: light-dark(rgb(29 28 26 / 0.05), rgb(240 237 231 / 0.07));
-  --color-selected: light-dark(rgb(29 28 26 / 0.07), rgb(240 237 231 / 0.1));
-  --color-track: light-dark(rgb(29 28 26 / 0.06), rgb(240 237 231 / 0.08));
-  --color-toggle-off: light-dark(rgb(29 28 26 / 0.5), rgb(240 237 231 / 0.42)); /* 3:1, like text fields */
+  --color-hover: light-dark(rgb(29 63 143 / 0.06), rgb(169 193 255 / 0.08));
+  --color-selected: light-dark(rgb(29 63 143 / 0.09), rgb(169 193 255 / 0.13));
+  --color-track: light-dark(rgb(20 33 61 / 0.07), rgb(233 238 248 / 0.08));
+  --color-toggle-off: light-dark(rgb(20 33 61 / 0.48), rgb(233 238 248 / 0.4)); /* 3:1, like text fields */
 
   /* Feedback. error and danger are for text; danger-fill is behind white text. */
-  --color-danger: light-dark(#9a4a3a, #f87171); /* remove / destructive text */
-  --color-error: light-dark(#9a3a2c, #f87171);
-  --color-error-strong: light-dark(#7a2e22, #fca5a5);
-  --color-danger-fill: light-dark(#9a3a2c, #c4320a);
-  --color-danger-fill-hover: light-dark(#7a2e22, #9a3a2c);
-  --color-danger-surface: light-dark(oklch(0.98 0.01 30), rgb(239 68 68 / 0.14));
-  --color-danger-line: light-dark(oklch(0.8 0.06 30), rgb(239 68 68 / 0.35));
-  --color-danger-control: light-dark(oklch(0.7 0.1 30), rgb(239 68 68 / 0.55)); /* outlined danger button */
-  --color-danger-disabled: light-dark(oklch(0.8 0.05 30), #5c2a2a);
-  --color-warning: light-dark(#6b4f1a, #fbbf24);
-  --color-warning-surface: light-dark(oklch(0.94 0.04 85), rgb(245 158 11 / 0.14));
-  --color-warning-line: light-dark(oklch(0.85 0.06 85), rgb(245 158 11 / 0.4));
-  --color-success: light-dark(#2f6b4a, #4ade80);
-  --color-flash: light-dark(oklch(0.95 0.05 90), rgb(240 200 90 / 0.16)); /* briefly marks content that changed */
+  --color-danger: light-dark(#b0122b, #ff7a8a); /* remove / destructive text */
+  --color-error: light-dark(#b0122b, #ff7a8a);
+  --color-error-strong: light-dark(#8c0e22, #ffb3bd);
+  --color-danger-fill: light-dark(#c8102e, #d42a45);
+  --color-danger-fill-hover: light-dark(#a50d26, #b81d36);
+  --color-danger-surface: light-dark(oklch(0.97 0.015 18), rgb(255 107 125 / 0.12));
+  --color-danger-line: light-dark(oklch(0.82 0.07 18), rgb(255 107 125 / 0.38));
+  --color-danger-control: light-dark(oklch(0.68 0.13 18), rgb(255 107 125 / 0.55)); /* outlined danger button */
+  --color-danger-disabled: light-dark(oklch(0.82 0.05 18), #5c2633);
+  --color-warning: light-dark(#6b4f00, #f2c94c);
+  --color-warning-surface: light-dark(oklch(0.95 0.05 90), rgb(242 201 76 / 0.13));
+  --color-warning-line: light-dark(oklch(0.85 0.08 90), rgb(242 201 76 / 0.4));
+  --color-success: light-dark(#1f7a4a, #6ee7a0);
+  --color-flash: light-dark(oklch(0.95 0.05 90), rgb(242 201 76 / 0.16)); /* briefly marks content that changed */
 
   /* Application statuses (dots and bars; the label next to them is ink) */
-  --color-status-draft: light-dark(#a29d94, #827c73);
-  --color-status-sent: oklch(0.62 0.09 250);
-  --color-status-screening: oklch(0.62 0.09 205);
-  --color-status-interview: oklch(0.6 0.09 295);
-  --color-status-offer: oklch(0.68 0.1 80);
-  --color-status-accepted: oklch(0.6 0.1 150);
-  --color-status-rejected: oklch(0.58 0.1 30);
-  --color-status-declined: light-dark(#6f6a62, #958f86);
+  --color-status-draft: light-dark(#9aa6bd, #6b7894);
+  --color-status-sent: light-dark(#1d3f8f, #7f9fe8);
+  --color-status-screening: oklch(0.6 0.1 220);
+  --color-status-interview: oklch(0.58 0.12 290);
+  --color-status-offer: oklch(0.68 0.12 80);
+  --color-status-accepted: light-dark(#1f7a4a, #4fbf7f);
+  --color-status-rejected: light-dark(#a3283f, #e0697e);
+  --color-status-declined: light-dark(#6b7590, #8f99b0);
 
-  /* Fit scores' rings (Find jobs): over 85, 75–85, 65–74, 60–64, under 60. */
-  --color-score-top: #00e676;
-  --color-score-good: #16a34a;
-  --color-score-fair: #c8fd03;
-  --color-score-low: #facc15;
-  --color-score-poor: #ef4444;
+  /* Fit scores' rings (Find jobs): over 85, 75–85, 65–74, 60–64, under 60.
+     3:1 or more against the card in both schemes (WCAG 1.4.11). */
+  --color-score-top: light-dark(#17703f, #4ade80);
+  --color-score-good: light-dark(#3a8a58, #86d39f);
+  --color-score-fair: light-dark(#a87d00, #f2c94c);
+  --color-score-low: light-dark(#c25e00, #fb9a4b);
+  --color-score-poor: light-dark(#a3283f, #f08a9a);
 
   /* Radii */
   --radius-control: 8px; /* buttons, inputs, nav items */
@@ -102,36 +114,36 @@
   --radius-dialog: 16px;
 
   /* Shadows: warm in the light scheme, deeper in the dark one, where a faint one wouldn't show. */
-  --shadow-page: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 40px light-dark(rgb(40 35 25 / 0.1), rgb(0 0 0 / 0.5));
-  --shadow-dialog: 0 8px 32px light-dark(rgb(40 35 25 / 0.16), rgb(0 0 0 / 0.5));
+  --shadow-page: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 40px light-dark(rgb(20 33 61 / 0.1), rgb(0 0 0 / 0.5));
+  --shadow-dialog: 0 8px 32px light-dark(rgb(20 33 61 / 0.16), rgb(0 0 0 / 0.5));
   --shadow-raised: 0 1px 2px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.5)); /* selected segment */
-  --shadow-control: 0 1px 3px light-dark(rgb(40 35 25 / 0.08), rgb(0 0 0 / 0.3)); /* fields and secondary buttons */
-  --shadow-cta: 0 1px 3px light-dark(rgb(40 35 25 / 0.14), rgb(0 0 0 / 0.4));
+  --shadow-control: 0 1px 3px light-dark(rgb(20 33 61 / 0.08), rgb(0 0 0 / 0.3)); /* fields and secondary buttons */
+  --shadow-cta: 0 1px 3px light-dark(rgb(20 33 61 / 0.14), rgb(0 0 0 / 0.4));
   --shadow-knob: 0 1px 2px rgb(0 0 0 / 0.2);
-  --shadow-menu: 0 8px 32px light-dark(rgb(40 35 25 / 0.16), rgb(0 0 0 / 0.55));
+  --shadow-menu: 0 8px 32px light-dark(rgb(20 33 61 / 0.16), rgb(0 0 0 / 0.55));
   --shadow-toolbar: 0 4px 14px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.5));
   --shadow-toast: 0 8px 32px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.55));
 
-  /* Type scale. Sizes follow the prototype; text-xs (12px) and text-sm
-     (14px) keep Tailwind's defaults. */
-  --text-label: 12.5px; /* field labels, hints */
-  --text-label--line-height: 1.45;
+  /* Type scale: few sizes, rank carried by weight. text-xs (12px) and
+     text-sm (14px) keep Tailwind's defaults. */
+  --text-label: 12px; /* field labels, hints */
+  --text-label--line-height: 1.4;
   --text-meta: 13px; /* secondary lines, "Saved just now" */
   --text-meta--line-height: 1.45;
-  --text-control: 13.5px; /* chips, compact rows */
+  --text-control: 13px; /* chips, compact rows */
   --text-control--line-height: 1.4;
-  --text-field: 14.5px; /* input text, settings rows */
-  --text-field--line-height: 1.4;
-  --text-lead: 15px; /* page introductions */
+  --text-field: 14px; /* input text, settings rows, card titles */
+  --text-field--line-height: 1.45;
+  --text-lead: 14px; /* page introductions */
   --text-lead--line-height: 1.55;
-  --text-section: 24px; /* section titles (serif) */
-  --text-section--line-height: 1.2;
+  --text-section: 19px; /* section titles */
+  --text-section--line-height: 1.25;
   --text-section--letter-spacing: -0.01em;
-  --text-section--font-weight: 500;
-  --text-title: 40px; /* page titles (serif) */
-  --text-title--line-height: 1.1;
-  --text-title--letter-spacing: -0.015em;
-  --text-title--font-weight: 400;
+  --text-section--font-weight: 650;
+  --text-title: 28px; /* page titles */
+  --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.02em;
+  --text-title--font-weight: 700;
 
   /* Motion. Use with motion-safe: so reduced-motion users don't get it. */
   --animate-toast-in: toast-in 160ms ease-out;
@@ -171,6 +183,8 @@
 /* Fonts come from next/font (src/fonts), which sets the --typeface-* variables at runtime. */
 @theme inline {
   --font-sans: var(--typeface-geist);
+  /* Titles: Geist too, carried by weight (Airmail). */
+  --font-display: var(--typeface-geist);
   --font-serif: var(--typeface-newsreader);
   --font-mono: var(--typeface-plex-mono);
   --font-plex-sans: var(--typeface-plex-sans);
@@ -200,6 +214,17 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 14px;
+    /* Figures line up in columns and counts everywhere. */
+    font-variant-numeric: tabular-nums;
+  }
+
+  :root {
+    accent-color: var(--color-primary);
+    caret-color: var(--color-primary);
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-primary) 24%, transparent);
   }
 
   a {
@@ -226,6 +251,33 @@
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
   }
+}
+
+/* The airmail envelope's red-and-blue chevron edge: Airmail's one signature,
+   only on what needs the user's action. A gradient border that follows the
+   rounded corners; the gaps are the sheet's own colour. */
+@utility airmail-edge {
+  border: 4px solid transparent;
+  background:
+    linear-gradient(var(--color-card), var(--color-card)) padding-box,
+    repeating-linear-gradient(-45deg, var(--color-live) 0 9px, var(--color-card) 9px 13px, var(--color-primary) 13px 22px, var(--color-card) 22px 26px) border-box;
+}
+
+/* The rail's colour context: inside it, the usual tokens take their rail
+   values, so text-muted, hover:bg-hover, border-line, focus rings and
+   bg-primary buttons read on airmail blue without classes of their own. */
+@utility rail {
+  --color-ink: var(--color-on-rail);
+  --color-muted: var(--color-on-rail-muted);
+  --color-hover: var(--color-rail-hover);
+  --color-line: var(--color-rail-line);
+  --color-line-card: var(--color-rail-line);
+  --color-focus: var(--color-on-rail);
+  --color-primary: var(--color-rail-active);
+  --color-primary-hover: light-dark(#e3e9f7, #ffffff);
+  --color-on-primary: var(--color-on-rail-active);
+  background-color: var(--color-sidebar);
+  color: var(--color-on-rail);
 }
 
 /* A screen's side gutter, as padding or margin: 16px on phones, 40px from sm up. */

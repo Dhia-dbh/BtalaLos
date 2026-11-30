@@ -27,7 +27,7 @@ export function CompanyBoardsSettings({ initial }: { initial: CompanyBoard[] }) 
   };
   return (
     <Card className="mt-5 flex flex-col gap-3">
-      <h2 className="font-serif text-section">Company boards</h2>
+      <h2 className="font-display text-section">Company boards</h2>
       <p className="text-sm text-muted">
         Companies whose open jobs the Company boards source reads, from their own job board. Write one per line as{" "}
         <code className="font-mono text-meta">system:name</code>, with the name from the board&apos;s address, for example{" "}

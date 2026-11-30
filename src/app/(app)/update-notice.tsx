@@ -74,7 +74,7 @@ export function UpdateNotice({ release, currentVersion }: { release: Release; cu
   };
 
   return (
-    <section ref={notice} aria-labelledby={titleId} className="flex flex-col gap-1.5 rounded-control border border-line-card bg-card px-3 py-2.5">
+    <section ref={notice} aria-labelledby={titleId} className="flex flex-col gap-1.5 rounded-control border border-line bg-hover px-3 py-2.5">
       <h2 id={titleId} className="text-meta font-medium">
         Btalalos {release.version} is out
       </h2>

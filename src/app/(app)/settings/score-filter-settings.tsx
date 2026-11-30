@@ -26,7 +26,7 @@ export function ScoreFilterSettings({ initial }: { initial: number }) {
 
   return (
     <Card className="mt-5 flex flex-col gap-3">
-      <h2 className="font-serif text-section">Score filter</h2>
+      <h2 className="font-display text-section">Score filter</h2>
       <Select
         label="Filter out postings scored below"
         hint="They move from your searches to the Filtered tab in Find jobs. Nothing is deleted. 0 turns the filter off."

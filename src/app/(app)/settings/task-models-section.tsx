@@ -53,7 +53,7 @@ export function TaskModelsSection({ initial, providerModel }: { initial: TaskMod
 
   return (
     <Card className="mt-5 flex flex-col gap-3">
-      <h2 className="font-serif text-section">Model per task</h2>
+      <h2 className="font-display text-section">Model per task</h2>
       <p className="text-sm text-muted">
         Pick a model for each task, from the provider above. A task on the provider&apos;s model follows it. Changing the provider resets these.
       </p>

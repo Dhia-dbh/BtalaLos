@@ -17,7 +17,7 @@ export function ScoreBadge({ score, size = "md" }: { score: number; size?: "sm" 
   );
 }
 
-/** The ring's colour for a score: shiny green over 85, then green, acid lime, yellow and red. */
+/** The ring's colour for a score: deep green over 85, then green, ochre, orange and red. */
 export function scoreColor(score: number): string {
   if (score > 85) return "var(--color-score-top)";
   if (score >= 75) return "var(--color-score-good)";
@@ -37,8 +37,6 @@ export function ScoreRing({ score, className }: { score: number; className?: str
       role="img"
       aria-label={`Score ${score} of 100`}
       className={cn("relative grid size-11 flex-none place-items-center", className)}
-      // Over 85 it shines.
-      style={score > 85 ? { filter: `drop-shadow(0 0 5px ${color})` } : undefined}
     >
       <svg viewBox="0 0 44 44" aria-hidden className="absolute inset-0 size-full -rotate-90">
         <circle cx="22" cy="22" r={RADIUS} fill="none" strokeWidth="4" className="stroke-track" />
@@ -54,7 +52,7 @@ export function ScoreRing({ score, className }: { score: number; className?: str
           strokeDashoffset={CIRCUMFERENCE * (1 - Math.min(100, Math.max(0, score)) / 100)}
         />
       </svg>
-      <span className="font-mono text-sm font-medium text-ink tabular-nums">{score}</span>
+      <span className="text-sm font-semibold text-ink tabular-nums">{score}</span>
     </span>
   );
 }

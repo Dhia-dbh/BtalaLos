@@ -58,7 +58,7 @@ export function RepositoryPicker({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
         <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[min(640px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-auto rounded-dialog border border-line-popover bg-card p-6 shadow-menu">
-          <Dialog.Title className="font-serif text-section">
+          <Dialog.Title className="font-display text-section">
             Choose a Git repository
           </Dialog.Title>
           <Dialog.Description className="text-sm text-muted">
