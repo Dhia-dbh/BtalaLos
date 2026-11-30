@@ -596,7 +596,8 @@ function ResultsSummary({
         </span>
         <span aria-hidden="true" className="hidden basis-full sm:order-5 sm:block" />
         {sources.length > 0 && (
-          <div className="order-6 flex min-w-0 basis-full items-center gap-2 sm:flex-1 sm:basis-0">
+          // From sm, -mt-2.5 here and on the order control takes back the second row gap the line break adds.
+          <div className="order-6 flex min-w-0 basis-full items-center gap-2 sm:-mt-2.5 sm:flex-1 sm:basis-0">
             <span className="flex h-6 shrink-0 items-center gap-0.5">
               By source
               <Tooltip label="Postings shown from each source, after merging duplicates, out of the total the source reported. Reported totals can overlap and may include other countries.">
@@ -634,7 +635,7 @@ function ResultsSummary({
             </ul>
           </div>
         )}
-        {orderControl && <span className="order-5 ml-auto sm:order-7">{orderControl}</span>}
+        {orderControl && <span className="order-5 ml-auto sm:order-7 sm:-mt-2.5">{orderControl}</span>}
       </div>
       {sources.flatMap(({ source, errors }) =>
         errors.map((error, index) => (
