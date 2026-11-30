@@ -47,13 +47,15 @@ export function SearchFields({
       <Input
         label="What"
         className="sm:col-span-2 lg:col-span-1"
+        name="keywords"
+        autoComplete="off"
         value={value.keywords}
-        placeholder="Job title, skill or company"
+        placeholder="Job title, skill or company…"
         error={errors.keywords}
         onChange={(event) => onChange({ keywords: event.target.value })}
         onBlur={onBlur}
       />
-      <Input label="Where" value={value.place} placeholder={source === "FREEHIRE" ? "City" : "City or region"} onChange={(event) => onChange({ place: event.target.value })} onBlur={onBlur} />
+      <Input label="Where" name="place" autoComplete="address-level2" value={value.place} placeholder={source === "FREEHIRE" ? "City…" : "City or region…"} onChange={(event) => onChange({ place: event.target.value })} onBlur={onBlur} />
       <Select label="Country" value={value.country} error={errors.country ?? uncovered} onChange={(event) => onChange({ country: event.target.value })}>
         <option value="">{allowAllCountries ? "All countries (Freehire)" : "Choose a country"}</option>
         {countries.map((country) => (
