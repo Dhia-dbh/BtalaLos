@@ -53,7 +53,7 @@ export function Table({
   const router = useRouter();
   return (
     // Relative, so screen-reader-only text is clipped with the table.
-    <div className="relative mx-10 mb-16 overflow-x-auto rounded-panel border border-line-card bg-card">
+    <div className="relative mx-page mb-16 overflow-x-auto rounded-panel border border-line-card bg-card">
       <table className="w-full min-w-[940px] table-fixed border-collapse text-left">
         <thead>
           <tr className="border-b border-line">

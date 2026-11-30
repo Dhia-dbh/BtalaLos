@@ -1,7 +1,8 @@
 "use client";
 
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { createContext, use, useState, type ReactNode } from "react";
+import { Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { createContext, use, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 import { rememberPreference, SIDEBAR_COOKIE } from "@/lib/ui-preferences";
@@ -23,6 +24,9 @@ export function useExpandSidebar(): () => void {
  * The choice is kept in a cookie, so the server renders the next page the
  * same way. Inside, `group-data-collapsed/sidebar:` variants hide what
  * doesn't fit, so the server-rendered parts need no state of their own.
+ * Under md (768px) there's no room beside the screen: a top bar with the
+ * brand and a menu button takes its place, and the sidebar opens over the
+ * screen as a sheet, always expanded.
  */
 export function SidebarFrame({
   initialCollapsed,
@@ -34,9 +38,24 @@ export function SidebarFrame({
   brand: ReactNode;
   children: ReactNode;
 }) {
-  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const [stored, setStored] = useState(initialCollapsed);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const sheetId = useId();
+  const closeButton = useRef<HTMLButtonElement>(null);
+  // Following a link closes the sheet.
+  const pathname = usePathname();
+  const [shownPath, setShownPath] = useState(pathname);
+  if (pathname !== shownPath) {
+    setShownPath(pathname);
+    setMenuOpen(false);
+  }
+  useEffect(() => {
+    if (menuOpen) closeButton.current?.focus();
+  }, [menuOpen]);
+  // The sheet only opens on narrow screens, where it's always expanded.
+  const collapsed = stored && !menuOpen;
   const change = (next: boolean) => {
-    setCollapsed(next);
+    setStored(next);
     rememberPreference(SIDEBAR_COOKIE, next ? "collapsed" : "expanded");
   };
   const toggle = () => change(!collapsed);
@@ -44,10 +63,30 @@ export function SidebarFrame({
 
   return (
     <CollapsedContext value={{ collapsed, expand: () => change(false) }}>
+      <div className="flex items-center justify-between gap-3 border-b border-line bg-sidebar py-2 pr-2 pl-4 md:hidden">
+        <div className="flex min-w-0 items-center gap-2">{brand}</div>
+        <button
+          type="button"
+          onClick={() => setMenuOpen(true)}
+          aria-label="Open menu"
+          aria-expanded={menuOpen}
+          aria-controls={sheetId}
+          className="grid size-10 shrink-0 place-items-center rounded-control text-ink hover:bg-hover"
+        >
+          <Menu size={20} aria-hidden="true" />
+        </button>
+      </div>
+      {menuOpen && <div aria-hidden="true" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-30 bg-black/40 motion-safe:animate-fade-in md:hidden" />}
       <aside
+        id={sheetId}
         data-collapsed={collapsed || undefined}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && menuOpen) setMenuOpen(false);
+        }}
         className={cn(
           "group/sidebar sticky top-0 flex h-screen shrink-0 flex-col self-start overflow-x-hidden overflow-y-auto border-r border-line bg-sidebar motion-safe:transition-[width] motion-safe:duration-200",
+          "max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-[min(300px,85vw)] max-md:shadow-menu",
+          !menuOpen && "max-md:hidden",
           collapsed ? "w-12" : "w-[260px]",
         )}
       >
@@ -68,12 +107,21 @@ export function SidebarFrame({
             {brand}
           </div>
           <button
+            ref={closeButton}
+            type="button"
+            onClick={() => setMenuOpen(false)}
+            aria-label="Close menu"
+            className="grid size-10 shrink-0 place-items-center rounded-control text-muted hover:bg-hover hover:text-ink md:hidden"
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+          <button
             type="button"
             onClick={toggle}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className={cn(
-              "grid size-7 shrink-0 place-items-center rounded-control text-muted hover:bg-hover hover:text-ink",
+              "grid size-7 shrink-0 place-items-center rounded-control text-muted hover:bg-hover hover:text-ink max-md:hidden",
               collapsed &&
                 "absolute inset-0 m-auto size-8 bg-surface opacity-0 group-hover/header:opacity-100 focus-visible:opacity-100 motion-safe:transition-opacity",
             )}

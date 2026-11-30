@@ -37,7 +37,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const [waiting, agent] = await Promise.all([inboxCount().catch(() => 0), countAgentQueue().catch(() => 0)]);
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen max-md:flex-col">
       <a
         href="#main"
         className="fixed top-3 left-3 z-50 -translate-y-[200%] rounded-control bg-primary px-4 py-2.5 text-sm font-medium text-on-primary hover:text-on-primary focus:translate-y-0"

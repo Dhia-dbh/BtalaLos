@@ -228,6 +228,20 @@
   }
 }
 
+/* A screen's side gutter, as padding or margin: 16px on phones, 40px from sm up. */
+@utility px-page {
+  padding-inline: 1rem;
+  @media (width >= 40rem) {
+    padding-inline: 2.5rem;
+  }
+}
+@utility mx-page {
+  margin-inline: 1rem;
+  @media (width >= 40rem) {
+    margin-inline: 2.5rem;
+  }
+}
+
 /* The height of the screen's panel, page bar included (the window less the
    panel's bottom border and the shell's 8px margin under it), for screens
    that keep to the window. */

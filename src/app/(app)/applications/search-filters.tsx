@@ -5,7 +5,7 @@ import { SEARCH_FIELDS, dateField, type FieldFilter, type SearchField } from "@/
 export function SearchFilters({ filters, onChange }: { filters: FieldFilter[]; onChange: (filters: FieldFilter[]) => void }) {
   const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState<FieldFilter>({ field: "company", value: "" });
-  return <div className="flex flex-wrap items-center gap-2 px-10 pb-3">
+  return <div className="flex flex-wrap items-center gap-2 px-page pb-3">
     {filters.map((filter, index) => <span key={index} className="flex rounded-control border border-line bg-card text-sm">
       <button className="px-2 py-1" onClick={() => { setDraft(filter); setEditing(index); }}>{SEARCH_FIELDS[filter.field]}: {filter.value}{filter.to ? ` – ${filter.to}` : ""}</button>
       <button className="px-2" aria-label={`Remove ${SEARCH_FIELDS[filter.field]} filter`} onClick={() => onChange(filters.filter((_, i) => i !== index))}>×</button>

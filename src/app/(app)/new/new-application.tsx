@@ -362,7 +362,7 @@ export function NewApplication({ aiReady, writeInClaude = false, samplePosting, 
         title="New application"
         description="Paste a job posting. I'll pull out the details, check it against your profile, and draft a tailored resume and cover letter."
       />
-      <div className="flex max-w-[816px] flex-col gap-6 px-10 pb-20">
+      <div className="flex max-w-[816px] flex-col gap-6 px-page pb-20">
         {draft.step === "paste" && <Select label="Application type" value={draft.applicationType ?? "PHD"} onChange={(event) => update({ applicationType: event.target.value as ApplicationType })}><option value="PHD">PhD — tailor CV and letter</option><option value="JOB">Job — keep CV, write letter</option></Select>}
         {draft.step === "paste" && <Select label="Document mode" value="NATIVE" onChange={() => router.push(`/new/latex${window.location.search}`)}><option value="NATIVE">Btalalos documents</option><option value="LATEX">LaTeX project</option></Select>}
         {draft.step === "paste" && profiles.length > 0 && <Select label="Application package (optional)" value={draft.packageProfileId ?? ""} onChange={(event) => update({ packageProfileId: event.target.value })}><option value="">Individual PDFs</option>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</Select>}

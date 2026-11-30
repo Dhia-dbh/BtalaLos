@@ -100,7 +100,7 @@ export function AgentScreen({ view }: { view: AgentView }) {
           </Button>
         }
       />
-      <div className="flex flex-col gap-8 px-10 pb-20">
+      <div className="flex flex-col gap-8 px-page pb-20">
         <Notices view={view} />
 
         <Card padding="none" className="px-7 py-2">

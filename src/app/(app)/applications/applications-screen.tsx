@@ -127,7 +127,7 @@ export function ApplicationsScreen({ params, rows, counts, summary, empty, archi
         <FirstApplication />
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-3 px-10 pb-[18px]">
+          <div className="flex flex-wrap items-center gap-3 px-page pb-[18px]">
             <input
               type="search"
               aria-label="Search applications"
@@ -172,9 +172,9 @@ export function ApplicationsScreen({ params, rows, counts, summary, empty, archi
             <span className="ml-auto text-meta text-muted">{HINTS[params.view]}</span>
           </div>
 
-          {params.groupByDay && <p className="px-10 pb-3 text-meta text-muted">Newest creation day first. Sorting applies within each day.</p>}
+          {params.groupByDay && <p className="px-page pb-3 text-meta text-muted">Newest creation day first. Sorting applies within each day.</p>}
           {draftRetentionDays > 0 && rows.some((row) => row.status === "DRAFT") && (
-            <p className="px-10 pb-3 text-meta text-muted">
+            <p className="px-page pb-3 text-meta text-muted">
               Drafts never sent are deleted after {draftRetentionDays} days without changes.{" "}
               <Link href="/settings?section=data" className="underline underline-offset-2 hover:text-ink">
                 Change in Settings
@@ -200,14 +200,14 @@ export function ApplicationsScreen({ params, rows, counts, summary, empty, archi
 /** When the search or filter leaves nothing to show. */
 function Nothing({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-10 mb-16 rounded-panel border border-line-card bg-card px-5 py-9 text-center text-sm text-muted">{children}</div>
+    <div className="mx-page mb-16 rounded-panel border border-line-card bg-card px-5 py-9 text-center text-sm text-muted">{children}</div>
   );
 }
 
 /** Before the first application: where to start. */
 function FirstApplication() {
   return (
-    <div className="mx-10 mb-16 flex max-w-[640px] flex-col items-start gap-3 rounded-panel border border-line-card bg-card px-7 py-7">
+    <div className="mx-page mb-16 flex max-w-[640px] flex-col items-start gap-3 rounded-panel border border-line-card bg-card px-7 py-7">
       <h2 className="font-serif text-section">Your first application</h2>
       <p className="text-sm text-muted">
         Paste a job posting and I&apos;ll read it, check it against your profile and draft a tailored resume and cover letter. Your

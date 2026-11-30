@@ -105,7 +105,7 @@ export function TrackApplication({ aiReady, fromPosting }: { aiReady: boolean; f
   return (
     <>
       <PageHeader title="Track application" description="Record an application you fill in on the employer's site. No CV or letter is written; you can write them later from the application if the portal asks for them." />
-      <div className="mx-auto grid w-full max-w-3xl gap-5 px-10 pb-12">
+      <div className="mx-auto grid w-full max-w-3xl gap-5 px-page pb-12">
         <Card className="flex flex-col gap-4">
           <h2 className="font-serif text-section">Posting</h2>
           <div className="flex flex-wrap items-end gap-3">
