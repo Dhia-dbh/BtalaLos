@@ -1,5 +1,6 @@
 "use client";
 
+import { Ellipsis } from "lucide-react";
 import { useRef, useState, type SyntheticEvent } from "react";
 
 import { archiveApplication, DeleteApplicationDialog } from "@/components/application-lifecycle";
@@ -19,7 +20,7 @@ import type { ApplicationRow } from "@/lib/applications-data";
 import { STATUSES } from "@/lib/status";
 
 /**
- * The "⋯" menu on a card or a table row: "Move to…" any status, the
+ * The actions menu on a card or a table row: "Move to…" any status, the
  * keyboard and touch alternative to dragging (decided 28 September 2026),
  * then Archive and Delete (E9-5).
  */
@@ -38,9 +39,7 @@ export function RowMenu({ row, onMove }: { row: ApplicationRow; onMove: (to: App
           aria-label={`Actions for ${[row.role, row.company].filter(Boolean).join(", ")}`}
           className="grid size-7 place-items-center rounded-control text-muted hover:bg-hover hover:text-ink data-[state=open]:bg-hover data-[state=open]:text-ink"
         >
-          <span aria-hidden="true" className="text-base leading-none">
-            ⋯
-          </span>
+          <Ellipsis size={16} aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           <DropdownMenuLabel>Move to</DropdownMenuLabel>

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SORT,
   listHref,
-  listSummary,
+  listTally,
   parseListParams,
   resolveListParams,
   sortRows,
@@ -90,16 +90,10 @@ describe("sortRows (E9-3)", () => {
   });
 });
 
-describe("listSummary (LST-1)", () => {
-  it("counts who's waiting and who's talking", () => {
-    expect(listSummary(["DRAFT", "SENT", "SCREENING", "INTERVIEW", "OFFER", "REJECTED"])).toBe(
-      "6 applications: 2 waiting to hear back, 2 in conversation. Nice momentum.",
-    );
-    expect(listSummary(["SENT"])).toBe("1 application: 1 waiting to hear back, 0 in conversation.");
-  });
-
-  it("has its own words for none", () => {
-    expect(listSummary([])).toMatch(/^No applications yet\./);
+describe("listTally (LST-1)", () => {
+  it("counts drafts, who's waiting and who's talking", () => {
+    expect(listTally(["DRAFT", "SENT", "SCREENING", "INTERVIEW", "OFFER", "REJECTED"])).toEqual({ total: 6, drafts: 1, waiting: 2, talking: 2 });
+    expect(listTally([])).toEqual({ total: 0, drafts: 0, waiting: 0, talking: 0 });
   });
 });
 

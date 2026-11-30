@@ -34,7 +34,7 @@ const props: ApplicationsScreenProps = {
   params,
   rows: [row("a1"), row("a2", { company: "Oaken Studio", status: "OFFER" })],
   counts: { all: 2, active: 2, closed: 0 },
-  summary: "2 applications: 1 waiting to hear back, 1 in conversation. Nice momentum.",
+  tally: { total: 2, drafts: 0, waiting: 1, talking: 1 },
   empty: false,
   archivedCount: 0,
 };
@@ -46,12 +46,16 @@ beforeEach(() => {
 });
 
 describe("the Applications screen (E9-1)", () => {
-  it("has the summary, the views and a way to start a new application", () => {
+  it("has the numbers, the views and a way to start a new application", () => {
     render(<ApplicationsScreen {...props} />);
     expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toBeInTheDocument();
-    expect(screen.getByText(props.summary)).toBeInTheDocument();
+    expect([...document.querySelectorAll("dl > div")].map((count) => count.textContent)).toEqual([
+      "applications2",
+      "waiting to hear back1",
+      "in conversation1",
+    ]);
     expect(screen.getByRole("radio", { name: "Board" })).toBeChecked();
-    expect(screen.getByRole("link", { name: "+ New application" })).toHaveAttribute("href", "/new?fresh=1");
+    expect(screen.getByRole("link", { name: "New application" })).toHaveAttribute("href", "/new?fresh=1");
     expect(screen.getByText("Drag a card to change its status")).toBeInTheDocument();
   });
 
@@ -126,7 +130,8 @@ it("groups both views by creation day, retains statuses, and toggles through the
   const user = userEvent.setup();
   const grouped = { ...props, timeZone: "Africa/Tunis", params: { ...params, groupByDay: true }, rows: [row("a", { createdDay: "2026-11-01", status: "DRAFT" }), row("b", { createdDay: "2026-11-02", status: "SENT" })] };
   const { rerender } = render(<ApplicationsScreen {...grouped} />);
-  expect(screen.getByLabelText("Group by creation day (Africa/Tunis)")).toBeChecked();
+  expect(screen.getByLabelText("Group by creation day")).toBeChecked();
+  expect(screen.getByText("Newest creation day first, in Africa/Tunis time. Sorting applies within each day.")).toBeInTheDocument();
   expect(screen.getByText("2026-11-01")).toBeInTheDocument();
   expect(screen.getByText("2026-11-02")).toBeInTheDocument();
   await user.click(screen.getByRole("radio", { name: "Table" }));
@@ -134,6 +139,6 @@ it("groups both views by creation day, retains statuses, and toggles through the
   rerender(<ApplicationsScreen {...grouped} params={{ ...grouped.params, view: "table" }} />);
   expect(screen.getAllByRole("rowgroup")[1].querySelector("time")).toHaveTextContent("2026-11-02");
   expect(screen.getAllByRole("combobox").map((element) => (element as HTMLSelectElement).value)).toEqual(["SENT", "DRAFT"]);
-  await user.click(screen.getByLabelText("Group by creation day (Africa/Tunis)"));
+  await user.click(screen.getByLabelText("Group by creation day"));
   expect(router.push).toHaveBeenLastCalledWith("/applications?view=table", { scroll: false });
 });

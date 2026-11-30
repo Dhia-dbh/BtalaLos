@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import {
   DndContext,
   DragOverlay,
@@ -180,13 +181,14 @@ function CardFace({ row, lifted = false, expanded = false, onToggle, onOpen }: {
     <div
       className={cn(
         "group flex cursor-grab flex-col gap-1.5 rounded-[10px] border border-line-card bg-card shadow-control hover:border-line-strong motion-safe:transition-[padding] motion-safe:duration-200",
-        expanded ? "p-3.5 pr-14" : "p-2 pr-14",
+        // pr-16 clears the expand and menu buttons in the top-right corner.
+        expanded ? "p-3.5 pr-16" : "p-2 pr-16",
         lifted && "cursor-grabbing shadow-menu",
       )}
     >
-      <p className={cn("flex min-w-0 items-baseline justify-between gap-2 truncate", expanded ? "text-label text-muted" : "text-control font-semibold text-ink")}>
-        {row.company || "No company"}
-        {row.archived && <span className="rounded-[6px] bg-track px-1.5 text-xs">Archived</span>}
+      <p className={cn("flex min-w-0 items-baseline justify-between gap-2", expanded ? "text-label text-muted" : "text-control font-semibold text-ink")}>
+        <span className="truncate">{row.company || "No company"}</span>
+        {row.archived && <span className="shrink-0 rounded-[6px] bg-track px-1.5 text-xs">Archived</span>}
       </p>
       {/* The link covers the card, so clicking anywhere opens it. */}
       <Link
@@ -199,7 +201,7 @@ function CardFace({ row, lifted = false, expanded = false, onToggle, onOpen }: {
       </Link>
       {!expanded && place && <p className="truncate text-label text-muted">{place}</p>}
       {!lifted && <ContactLinks data={row.contacts ?? null} className="-my-1 -ml-1.5 self-start" />}
-      <button type="button" aria-expanded={expanded} aria-label={`${expanded ? "Collapse" : "Expand"} ${row.role}`} onMouseDown={(event) => event.stopPropagation()} onTouchStart={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onToggle?.(); }} className="absolute top-2 right-9 z-10 grid size-6 place-items-center rounded text-muted hover:bg-hover">{expanded ? "−" : "+"}</button>
+      <button type="button" aria-expanded={expanded} aria-label={`${expanded ? "Collapse" : "Expand"} ${row.role}`} onMouseDown={(event) => event.stopPropagation()} onTouchStart={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onToggle?.(); }} className="absolute top-2 right-9 z-10 grid size-7 place-items-center rounded-control text-muted hover:bg-hover hover:text-ink"><ChevronDown size={15} aria-hidden className={cn("motion-safe:transition-transform motion-safe:duration-200", expanded && "rotate-180")} /></button>
       <div className="grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200" style={{ gridTemplateRows: expanded ? "1fr" : "0fr" }}><div className="min-h-0 overflow-hidden" inert={!expanded}>
       {expanded && place && <p className="text-label text-muted">{place}</p>}
       {row.packageId && <PackageFolderButton applicationId={row.id} />}
@@ -210,7 +212,7 @@ function CardFace({ row, lifted = false, expanded = false, onToggle, onOpen }: {
         </p>
       )}
       <p className="mt-0.5 flex justify-between gap-2 border-t border-line pt-1.5 text-xs text-muted">
-        <span>{row.match ? `${row.match.hit}/${row.match.total} match` : "Not matched"}</span>
+        <span className="tabular-nums">{row.match && `${row.match.hit}/${row.match.total} match`}</span>
         <span>{row.updated}</span>
       </p>
       </div></div>

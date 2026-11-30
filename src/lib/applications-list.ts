@@ -142,18 +142,20 @@ export function sortRows<T extends Sortable>(rows: readonly T[], { key, reversed
   return [...rows].sort((a, b) => compare(a, b) || b.updatedAt.getTime() - a.updatedAt.getTime());
 }
 
+export type ListTally = { total: number; drafts: number; waiting: number; talking: number };
+
 /**
- * "9 applications: 2 waiting to hear back, 2 in conversation. Nice
- * momentum." (LST-1): waiting is Sent and Screening, in conversation is
- * Interview and Offer.
+ * The numbers above the list (LST-1): drafts not sent yet, waiting is Sent
+ * and Screening, in conversation (talking) is Interview and Offer.
  */
-export function listSummary(statuses: readonly ApplicationStatus[]): string {
-  if (statuses.length === 0) return "No applications yet. Paste a job posting and I'll tailor your resume and cover letter to it.";
+export function listTally(statuses: readonly ApplicationStatus[]): ListTally {
   const count = (...wanted: ApplicationStatus[]) => statuses.filter((status) => wanted.includes(status)).length;
-  const waiting = count(ApplicationStatus.SENT, ApplicationStatus.SCREENING);
-  const talking = count(ApplicationStatus.INTERVIEW, ApplicationStatus.OFFER);
-  const total = `${statuses.length} ${statuses.length === 1 ? "application" : "applications"}`;
-  return `${total}: ${waiting} waiting to hear back, ${talking} in conversation.${talking > 0 ? " Nice momentum." : ""}`;
+  return {
+    total: statuses.length,
+    drafts: count(ApplicationStatus.DRAFT),
+    waiting: count(ApplicationStatus.SENT, ApplicationStatus.SCREENING),
+    talking: count(ApplicationStatus.INTERVIEW, ApplicationStatus.OFFER),
+  };
 }
 
 /** "Today", "Yesterday", "3 days ago", "2 weeks ago", counting calendar days in the server's time zone. */

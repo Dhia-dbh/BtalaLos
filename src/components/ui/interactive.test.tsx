@@ -146,7 +146,7 @@ describe("chips", () => {
     );
     const chip = screen.getByRole("button", { name: "Figma" });
     expect(chip).toHaveAttribute("aria-pressed", "true");
-    expect(chip).toHaveTextContent("✓ Figma");
+    expect(chip.querySelector("svg")).toBeInTheDocument();
   });
 
   it("removable chips have a named remove button", async () => {

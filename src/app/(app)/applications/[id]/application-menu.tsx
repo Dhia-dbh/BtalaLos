@@ -1,5 +1,6 @@
 "use client";
 
+import { Ellipsis } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -8,7 +9,7 @@ import { toastResult } from "@/components/toast";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { openApplicationInChrome } from "@/lib/application-actions";
 
-/** The application's "⋯" menu (E9-5): Open in Chrome, Archive or Unarchive, and Delete. */
+/** The application's More actions menu (E9-5): Open in Chrome, Archive or Unarchive, and Delete. */
 export function ApplicationMenu({ id, archived }: { id: string; archived: boolean }) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
@@ -21,9 +22,7 @@ export function ApplicationMenu({ id, archived }: { id: string; archived: boolea
           aria-label="More actions"
           className="grid size-10 place-items-center rounded-control border border-line-control text-muted hover:border-line-strong hover:text-ink data-[state=open]:border-primary data-[state=open]:text-ink"
         >
-          <span aria-hidden="true" className="text-base leading-none">
-            ⋯
-          </span>
+          <Ellipsis size={18} aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent className="min-w-[180px]">
           <DropdownMenuItem onSelect={() => void openApplicationInChrome({ id }).then(toastResult)}>Open in Chrome</DropdownMenuItem>

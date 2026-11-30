@@ -37,7 +37,7 @@ const rows = [
 ];
 const params = { view: "board" as const, filter: "all" as const, q: "", sort: DEFAULT_SORT, archived: false };
 const open = (extra = {}) =>
-  render(<ApplicationsScreen params={params} rows={rows} counts={{ all: 4, active: 4, closed: 0 }} summary="4 applications" empty={false} archivedCount={0} {...extra} />);
+  render(<ApplicationsScreen params={params} rows={rows} counts={{ all: 4, active: 4, closed: 0 }} tally={{ total: 4, drafts: 0, waiting: 4, talking: 0 }} empty={false} archivedCount={0} {...extra} />);
 const column = (name: string) => screen.getByRole("region", { name: new RegExp(`^${name} `) });
 
 beforeEach(() => vi.mocked(changeStatus).mockClear());
@@ -70,8 +70,8 @@ describe("the board (E9-2)", () => {
     open();
     const cards = within(column("Sent")).getAllByRole("listitem");
     expect(cards.map((card) => within(card).getByRole("link").textContent)).toEqual(["Product Designer, Onboarding", "Product Designer, Mobile"]);
-    expect(cards[0]).toHaveTextContent("Meridian BankProduct Designer, OnboardingRemote+5/7 match2 days ago");
-    expect(cards[1]).toHaveTextContent("Kestrel MapsProduct Designer, MobileAmsterdam · Hybrid+Not matched8 days ago");
+    expect(cards[0]).toHaveTextContent("Meridian BankProduct Designer, OnboardingRemote5/7 match2 days ago");
+    expect(cards[1]).toHaveTextContent("Kestrel MapsProduct Designer, MobileAmsterdam · Hybrid8 days ago");
     expect(within(cards[0]).getByRole("link")).toHaveAttribute("href", "/applications/meridian");
   });
 

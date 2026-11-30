@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AppWindow, ArrowRight, Bookmark, BookmarkCheck, ExternalLink, EyeOff, Gauge, Info, Landmark, LoaderCircle, RefreshCw, TriangleAlert, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 
+import { CountStrip } from "@/components/count-strip";
 import { ScoreRing } from "@/components/score-badge";
 import { linksAttribution, SourceAttribution } from "@/components/source-attribution";
 import { toast, toastResult } from "@/components/toast";
@@ -564,20 +565,13 @@ function ResultsSummary({
   return (
     <div className="flex flex-col gap-2.5 border-b border-line pb-3.5">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-meta text-muted">
-        <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          {(
-            [
-              ["postings", postings.length],
-              ["scored", scored],
-              ["unscored", unscored],
-            ] as const
-          ).map(([label, value]) => (
-            <div key={label} className="flex items-baseline gap-1">
-              <dt>{label}</dt>
-              <dd className="order-first text-section text-ink tabular-nums">{value.toLocaleString("en")}</dd>
-            </div>
-          ))}
-        </dl>
+        <CountStrip
+          counts={[
+            { label: "postings", value: postings.length },
+            { label: "scored", value: scored },
+            { label: "unscored", value: unscored },
+          ]}
+        />
         {onScoreAll && <ScoreAllButton count={unscored} onClick={onScoreAll} />}
         {hiddenLines}
         <span className="flex items-center gap-1 sm:ml-auto">

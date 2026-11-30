@@ -1,7 +1,7 @@
 import { userTimeZone } from "@/lib/time-zone";
 import type { Metadata } from "next";
 
-import { listSummary, resolveListParams, statusesIn } from "@/lib/applications-list";
+import { listTally, resolveListParams, statusesIn } from "@/lib/applications-list";
 import { loadApplicationRows } from "@/lib/applications-data";
 import { prisma } from "@/lib/prisma";
 import { loadSettings } from "@/lib/settings-data";
@@ -35,7 +35,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/app
       timeZone={new Intl.DateTimeFormat("en", { timeZone: await userTimeZone() }).resolvedOptions().timeZone}
       rows={found.filter((row) => statusesIn(params.filter).includes(row.status))}
       counts={counts}
-      summary={listSummary(current.map((row) => row.status))}
+      tally={listTally(current.map((row) => row.status))}
       empty={current.length === 0 && all.length === 0 && archived === 0}
       archivedCount={archived}
       draftRetentionDays={settings.draftRetentionDays}

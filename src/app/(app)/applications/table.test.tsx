@@ -32,7 +32,7 @@ const row = (id: string, extra: Partial<ApplicationRow> = {}): ApplicationRow =>
 const rows = [row("kestrel", { company: "Kestrel Maps", role: "Product Designer, Mobile", match: null, deadline: "31 Dec 2026" }), row("draft", { status: "DRAFT", sent: null, location: "" })];
 const params: ListParams = { view: "table", filter: "all", q: "", sort: DEFAULT_SORT, archived: false };
 const open = (extra: Partial<ListParams> = {}) =>
-  render(<ApplicationsScreen params={{ ...params, ...extra }} rows={rows} counts={{ all: 2, active: 2, closed: 0 }} summary="2 applications" empty={false} archivedCount={0} />);
+  render(<ApplicationsScreen params={{ ...params, ...extra }} rows={rows} counts={{ all: 2, active: 2, closed: 0 }} tally={{ total: 2, drafts: 0, waiting: 2, talking: 0 }} empty={false} archivedCount={0} />);
 
 beforeEach(() => {
   router.push.mockClear();
@@ -49,11 +49,10 @@ describe("the table (E9-3)", () => {
       "Location",
       "Sent",
       "Deadline",
-      "Updated ↓",
+      "Updated",
       "Actions",
     ]);
     expect(screen.getByRole("columnheader", { name: /Updated/ })).toHaveAttribute("aria-sort", "descending");
-    expect(screen.getByText("Click a row to open it")).toBeInTheDocument();
   });
 
   it("shows each row's own status, match, location and dates", () => {
@@ -64,15 +63,21 @@ describe("the table (E9-3)", () => {
     expect(within(kestrel).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
       "Product Designer, MobileKestrel Maps",
       expect.stringContaining("Sent"),
-      "Not matched",
+      "–Not matched",
       "Amsterdam",
       "20 Sep",
       "31 Dec 2026",
       "2 days ago",
-      "⋯",
+      "",
     ]);
     expect(within(draft).getByText("No deadline")).toBeInTheDocument();
-    expect(within(draft).getAllByRole("cell").slice(2, 5).map((cell) => cell.textContent)).toEqual(["5/7", "Not given", "Not sent"]);
+    expect(within(draft).getAllByRole("cell").slice(2, 5).map((cell) => cell.textContent)).toEqual(["5/7", "–Not given", "–Not sent"]);
+  });
+
+  it("leaves out Match until an application has been matched", () => {
+    render(<ApplicationsScreen params={params} rows={rows.map((entry) => ({ ...entry, match: null }))} counts={{ all: 2, active: 2, closed: 0 }} tally={{ total: 2, drafts: 0, waiting: 2, talking: 0 }} empty={false} archivedCount={0} />);
+    expect(screen.queryByRole("columnheader", { name: /Match/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("row")[1].querySelectorAll("td")).toHaveLength(7);
   });
 
   it("sorts by a column, and reverses on a second click", async () => {

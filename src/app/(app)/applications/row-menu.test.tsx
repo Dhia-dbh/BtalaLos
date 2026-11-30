@@ -38,7 +38,7 @@ const row = (id: string, extra: Partial<ApplicationRow> = {}): ApplicationRow =>
 const params = { view: "table" as const, filter: "all" as const, q: "", sort: DEFAULT_SORT, archived: false };
 const open = (extra = {}) =>
   render(
-    <ApplicationsScreen params={params} rows={[row("quill")]} counts={{ all: 1, active: 0, closed: 1 }} summary="1 application" empty={false} archivedCount={0} {...extra} />,
+    <ApplicationsScreen params={params} rows={[row("quill")]} counts={{ all: 1, active: 0, closed: 1 }} tally={{ total: 1, drafts: 0, waiting: 0, talking: 0 }} empty={false} archivedCount={0} {...extra} />,
   );
 const menu = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(screen.getByRole("button", { name: "Actions for UX Designer, Quill & Co" }));
