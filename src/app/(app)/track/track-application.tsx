@@ -105,12 +105,13 @@ export function TrackApplication({ aiReady, fromPosting }: { aiReady: boolean; f
   return (
     <>
       <PageHeader title="Track application" description="Record an application you fill in on the employer's site. No CV or letter is written; you can write them later from the application if the portal asks for them." />
-      <div className="mx-auto grid w-full max-w-3xl gap-5 px-page pb-12">
+      <div className="grid w-full max-w-3xl gap-5 px-page pb-12">
         <Card className="flex flex-col gap-4">
           <h2 className="font-display text-section">Posting</h2>
           <div className="flex flex-wrap items-end gap-3">
             <Input className="min-w-0 flex-1" label="Link to the posting" type="url" value={postingUrl} maxLength={2000} onChange={(event) => setPostingUrl(event.target.value)} />
-            <Button variant="secondary" disabled={busy !== null || !postingUrl.trim()} onClick={() => void fetchText()}>{busy === "fetch" ? "Fetching…" : "Fetch text"}</Button>
+            {/* Large, so it's as tall as the field beside it. */}
+            <Button variant="secondary" size="lg" disabled={busy !== null || !postingUrl.trim()} onClick={() => void fetchText()}>{busy === "fetch" ? "Fetching…" : "Fetch text"}</Button>
           </div>
           <Textarea label="Posting text (optional)" rows={8} value={postingText} maxLength={100_000} onChange={(event) => setPostingText(event.target.value)} />
           {aiReady && (
@@ -145,8 +146,10 @@ export function TrackApplication({ aiReady, fromPosting }: { aiReady: boolean; f
           <Checkbox label="I already submitted this application" hint="Saves it as sent, dated today. Leave unticked to keep it as a draft until you submit." checked={applied} onChange={(event) => setApplied(event.target.checked)} />
         </Card>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Button disabled={busy !== null || !details.company.trim() || !details.role.trim()} onClick={() => void save()}>{busy === "save" ? "Saving…" : "Track application"}</Button>
+          {/* Says why the button waits, instead of leaving it greyed out unexplained. */}
+          {(!details.company.trim() || !details.role.trim()) && <p className="text-meta text-muted">Add the company and role to track it.</p>}
         </div>
       </div>
     </>
