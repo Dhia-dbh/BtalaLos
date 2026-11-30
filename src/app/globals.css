@@ -208,7 +208,6 @@
   --font-sans: var(--typeface-geist);
   /* Titles: Geist too, carried by weight (Airmail). */
   --font-display: var(--typeface-geist);
-  --font-serif: var(--typeface-newsreader);
   --font-mono: var(--typeface-plex-mono);
   --font-plex-sans: var(--typeface-plex-sans);
   --font-garamond: var(--typeface-eb-garamond);
