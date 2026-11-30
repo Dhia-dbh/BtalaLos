@@ -563,7 +563,15 @@ function ResultsSummary({
         </span>
       </div>
       {sources.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-start gap-2">
+          <span className="flex h-6 shrink-0 items-center gap-0.5 text-meta text-muted">
+            By source
+            <Tooltip label="Postings shown from each source, after merging duplicates, out of the total the source reported. Reported totals can overlap and may include other countries.">
+              <button type="button" aria-label="About these counts" className="grid size-6 place-items-center rounded-full hover:bg-hover hover:text-ink">
+                <Info size={14} aria-hidden />
+              </button>
+            </Tooltip>
+          </span>
           <ul aria-label="Postings by source" className="flex flex-wrap gap-1.5">
             {sources.map(({ source, shown, reported, errors }) => (
               <li
@@ -580,11 +588,6 @@ function ResultsSummary({
               </li>
             ))}
           </ul>
-          <Tooltip label="Postings shown from each source, after merging duplicates, out of the total the source reported. Reported totals can overlap and may include other countries.">
-            <button type="button" aria-label="About these counts" className="grid size-6 place-items-center rounded-full text-muted hover:bg-hover hover:text-ink">
-              <Info size={14} aria-hidden />
-            </button>
-          </Tooltip>
         </div>
       )}
       {sources.flatMap(({ source, errors }) =>
