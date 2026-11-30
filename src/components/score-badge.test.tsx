@@ -17,11 +17,10 @@ describe("ScoreRing", () => {
     ]);
   });
 
-  it("shows the score out of 100, and shines over 85", () => {
-    const { rerender } = render(<ScoreRing score={90} />);
+  it("shows the score out of 100, with its band's colour and no glow", () => {
+    render(<ScoreRing score={90} />);
     expect(screen.getByRole("img", { name: "Score 90 of 100" })).toHaveTextContent("90");
-    expect(screen.getByRole("img").style.filter).toContain("drop-shadow");
-    rerender(<ScoreRing score={80} />);
     expect(screen.getByRole("img").style.filter).toBe("");
+    expect(screen.getByRole("img").querySelectorAll("circle")[1]).toHaveAttribute("stroke", "var(--color-score-top)");
   });
 });
