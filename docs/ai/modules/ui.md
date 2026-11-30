@@ -1,6 +1,6 @@
 # Module: UI — routes and components
 
-Last analyzed: 2026-11-21, commit bc783f4 (plus portal-tracking changes)
+Last analyzed: 2026-11-30, branch ui-overhaul (Airmail UI)
 
 ## Routes (`src/app`)
 
@@ -19,7 +19,9 @@ Last analyzed: 2026-11-21, commit bc783f4 (plus portal-tracking changes)
 ## Conventions
 
 - Styling: Tailwind 4 (`src/app/globals.css`) plus CSS modules for documents. Fonts bundled in `src/fonts`.
+- Visual world: Airmail (`PRODUCT.md`, `.impeccable/surfaces/`). Airmail-blue rail, onionskin ground, white cards, navy ink, Geist for everything (`font-display` for titles). `live` (airmail red) is only for what needs action. Utilities: `rail` remaps tokens inside the sidebar; `airmail-edge` is the chevron border, only on items that need action (Worth a look, selection bar, failed search).
+- Icon-only actions use `IconButton` (`src/components/ui/icon-button.tsx`): tooltip plus accessible name. Tests that render one need `TooltipProvider` (`render(..., { wrapper: TooltipProvider })`).
 - Hooks: `src/hooks/use-autosave.ts`, `src/hooks/use-job.ts`.
 - `*.test.tsx` run in jsdom with Testing Library (`src/test/setup-dom.ts`).
 - Accessibility is checked by `e2e/accessibility.spec.ts` (axe, WCAG 2.2 AA serious/critical). axe's `target-size` (24 px) fails small links that sit close together, such as rows of meta-text links: give them `leading-6`.
-- Phone widths: the sidebar never hides, so at 390 px only the collapsed sidebar (cookie `dossier_sidebar=collapsed`) leaves room for the content; application headers still overflow at 320 px. Panels in Overview's one-column grid need `min-w-0`, or long unbroken text (addresses, URLs) widens them. A truncated link's `sr-only` span can still widen the page; use `aria-label` there instead (`company-contacts.tsx`).
+- Phone widths: under `md` (768 px) `sidebar-frame.tsx` replaces the sidebar with a top bar and a menu sheet (always expanded, closes on navigation, Escape, backdrop or focus leaving). Page gutters use `px-page`/`mx-page` (16 px on phones, 40 px from `sm`); never a fixed `px-10`. Every main screen fits 375 px (checked 2026-11-30). Panels in Overview's one-column grid need `min-w-0`, or long unbroken text (addresses, URLs) widens them. A truncated link's `sr-only` span can still widen the page; use `aria-label` there instead (`company-contacts.tsx`).

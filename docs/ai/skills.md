@@ -34,7 +34,7 @@ Add one with `npx skills@1.7.6 add <repo> -s <skill> -a claude-code --copy -y`. 
 
 Use only their Markdown guidance, from a scratch clone outside the repo:
 
-- `impeccable` (pbakaus/impeccable, pinned at `2fc5e14`): `skill/reference/craft-floor.md`, `new-work.md`, `critique.md`. Not installed: it downloads a binary, adds hooks, sends telemetry, and can bypass permissions.
+- `impeccable`: installed globally on 2026-11-30 at the user's request (`~/.claude/skills/impeccable`, linked into `~/.claude-personal/skills`; pbakaus/impeccable `89dd7ea`, v4.12.0, engine 0.1.32 downloaded on first run and checked against `scripts/engine-checksums.txt`). Run it with `IMPECCABLE_NO_TELEMETRY=1`. No design hook is installed. Project files: `PRODUCT.md`, `.impeccable/surfaces/` (commit these); `.impeccable/mocks/`, `review/`, `questions/` ignore themselves.
 - `perception-first-design` (skovalik/perception-first-design, pinned at `1704ff6`, CC BY-SA 4.0): `framework/PERCEPTION-FIRST-DESIGN.md`. Not installed: its SKILL.md requires writing to its own log after every use. Credit: "Perception-First Design by Stefan Kovalik / Aurochs".
 
 ## In this project
