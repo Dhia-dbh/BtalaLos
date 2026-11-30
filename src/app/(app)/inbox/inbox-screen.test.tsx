@@ -50,6 +50,8 @@ describe("InboxScreen (E15-3)", () => {
     const waiting = screen.getByRole("region", { name: "Needs an answer" });
     expect(within(waiting).getByRole("link")).toHaveAttribute("href", "/applications/nw?tab=conversation");
     expect(within(waiting).getByText("Invites you to a call.")).toBeInTheDocument();
+    expect(within(waiting).getByText("1")).toHaveClass("bg-live");
+    expect(within(screen.getByRole("region", { name: "Updates" })).getByText("1")).not.toHaveClass("bg-live");
     expect(screen.getByRole("region", { name: "Updates" })).toHaveTextContent("Won't go ahead.");
     expect(screen.getByText("Checked 18 Oct, 10:00")).toBeInTheDocument();
 
@@ -65,7 +67,8 @@ describe("InboxScreen (E15-3)", () => {
 
   it("points to Settings until Gmail is connected", () => {
     render(<InboxScreen inbox={{ waiting: [], unmatched: [], updates: [] }} connected={false} configured={false} lastSync={null} problem={null} aiReady applications={[]} />);
+    expect(screen.getByRole("heading", { name: "Set up Google to see replies here" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Set up Google" })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Set up Google" })).toHaveAttribute("href", "/settings?section=google");
-    expect(screen.getByText("Nothing here yet.")).toBeInTheDocument();
   });
 });

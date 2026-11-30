@@ -9,10 +9,12 @@ import { PageHeader } from "@/components/page-header";
 import { toastResult } from "@/components/toast";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { StatusDot } from "@/components/ui/status-dot";
+import { cn } from "@/lib/cn";
 import { checkInbox, dismissEmail, linkEmail } from "@/lib/google/actions";
 import type { EmailView, Inbox } from "@/lib/google/inbox-data";
 
-const card = "flex flex-col rounded-panel border border-line-card bg-card px-7 pt-[22px] pb-3";
+const card = "flex flex-col rounded-panel border border-line-card bg-card";
+const sectionPadding = "px-5 pt-[22px] pb-3 sm:px-7";
 
 /** The inbox (E15-3): what needs an answer, what needs a link, and what just happened. */
 export function InboxScreen({
@@ -49,13 +51,8 @@ export function InboxScreen({
     <>
       <PageHeader
         title="Inbox"
-        description={
-          connected
-            ? "Employers' replies from your Gmail, linked to their applications. Open one to see what it asks and draft your answer."
-            : "Connect Gmail in Settings → Google, and employers' replies show up here, linked to their applications."
-        }
         actions={
-          connected ? (
+          connected && (
             <>
               <span className={problem ? "text-meta text-error" : "text-meta text-muted"}>
                 {problem ?? (lastSync ? `Checked ${formatWhen(lastSync, timeZone)}` : "Not checked yet")}
@@ -64,19 +61,26 @@ export function InboxScreen({
                 {checking ? "Checking…" : "Check now"}
               </Button>
             </>
-          ) : (
-            <Link href="/settings?section=google" className={buttonClassName("primary", "md", "hover:text-on-primary")}>
-              {configured ? "Connect Gmail" : "Set up Google"}
-            </Link>
           )
         }
       />
       <div className="flex max-w-[860px] flex-col gap-5 px-page pb-[72px]">
-        {empty ? (
-          <p className={`${card} py-6! text-sm text-muted`}>{connected ? "Nothing yet. Replies to your applications will show up here." : "Nothing here yet."}</p>
+        {!connected ? (
+          // Until Gmail is connected, one panel says what the inbox does and where to turn it on.
+          <section aria-labelledby="inbox-connect" className={cn(card, "max-w-[640px] items-start gap-3 p-5 sm:p-7")}>
+            <h2 id="inbox-connect" className="font-display text-section">
+              {configured ? "Connect Gmail to see replies here" : "Set up Google to see replies here"}
+            </h2>
+            <p className="text-sm text-muted">Employers&apos; replies show up here, linked to their applications. Open one to see what it asks and draft your answer.</p>
+            <Link href="/settings?section=google" className={buttonClassName("primary", "md", "mt-1 hover:text-on-primary")}>
+              {configured ? "Connect Gmail" : "Set up Google"}
+            </Link>
+          </section>
+        ) : empty ? (
+          <p className={cn(card, "px-5 py-6 text-sm text-muted sm:px-7")}>Nothing yet. Replies to your applications will show up here, and you can open one to see what it asks and draft your answer.</p>
         ) : (
           <>
-            <Section title="Needs an answer" count={inbox.waiting.length} empty="All answered. Nice.">
+            <Section title="Needs an answer" count={inbox.waiting.length} empty="All answered. Nice." live>
               {inbox.waiting.map((email) => (
                 <Row key={email.id} email={email} timeZone={timeZone} />
               ))}
@@ -102,12 +106,14 @@ export function InboxScreen({
   );
 }
 
-function Section({ title, count, hint, empty, children }: { title: string; count: number; hint?: string; empty?: string; children: React.ReactNode }) {
+/** A group of mail; a `live` one carries Airmail's edge and a red count while it holds anything (Red Means Act). */
+function Section({ title, count, hint, empty, live = false, children }: { title: string; count: number; hint?: string; empty?: string; live?: boolean; children: React.ReactNode }) {
+  const acting = live && count > 0;
   return (
-    <section aria-label={title} className={card}>
+    <section aria-label={title} className={cn(acting ? "flex flex-col rounded-panel airmail-edge" : card, sectionPadding)}>
       <div className="flex items-baseline justify-between gap-3 pb-3">
         <h2 className="text-[15px] font-medium">{title}</h2>
-        <span className="text-meta text-muted">{count}</span>
+        <span className={acting ? "rounded-full bg-live px-2 text-xs leading-5 font-semibold text-on-live tabular-nums" : "text-meta text-muted tabular-nums"}>{count}</span>
       </div>
       {hint && <p className="-mt-1.5 pb-3 text-meta text-muted">{hint}</p>}
       {count === 0 && empty ? <p className="border-t border-line py-5 text-sm text-muted">{empty}</p> : <ul>{children}</ul>}
