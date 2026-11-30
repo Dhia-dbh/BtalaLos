@@ -364,15 +364,20 @@ export function NewApplication({ aiReady, writeInClaude = false, samplePosting, 
         description="Paste a job posting. I'll pull out the details, check it against your profile, and draft a tailored resume and cover letter."
       />
       <div className="flex max-w-[816px] flex-col gap-6 px-page pb-20">
-        {draft.step === "paste" && <Select label="Application type" value={draft.applicationType ?? "PHD"} onChange={(event) => update({ applicationType: event.target.value as ApplicationType })}><option value="PHD">PhD — tailor CV and letter</option><option value="JOB">Job — keep CV, write letter</option></Select>}
-        {draft.step === "paste" && <Select label="Document mode" value="NATIVE" onChange={() => router.push(`/new/latex${window.location.search}`)}><option value="NATIVE">Btalalos documents</option><option value="LATEX">LaTeX project</option></Select>}
-        {draft.step === "paste" && profiles.length > 0 && <Select label="Application package (optional)" value={draft.packageProfileId ?? ""} onChange={(event) => update({ packageProfileId: event.target.value })}><option value="">Individual PDFs</option>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</Select>}
-        {draft.step === "paste" && !writeInClaude && <EmailDraftingSelect value={draft.emailDraftMode ?? null} globalMode={globalEmailDraftMode} onChange={(emailDraftMode) => update({ emailDraftMode })} />}
         <Stepper
           steps={STEPS}
           current={draft.step === "creating" ? 2 : draft.step === "review" ? 1 : 0}
           aria-label="New application steps"
         />
+        {/* The options for this application, two to a row, before the posting they apply to. */}
+        {draft.step === "paste" && (
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <Select label="Application type" value={draft.applicationType ?? "PHD"} onChange={(event) => update({ applicationType: event.target.value as ApplicationType })}><option value="PHD">PhD — tailor CV and letter</option><option value="JOB">Job — keep CV, write letter</option></Select>
+            <Select label="Document mode" value="NATIVE" onChange={() => router.push(`/new/latex${window.location.search}`)}><option value="NATIVE">Btalalos documents</option><option value="LATEX">LaTeX project</option></Select>
+            {profiles.length > 0 && <Select label="Application package (optional)" value={draft.packageProfileId ?? ""} onChange={(event) => update({ packageProfileId: event.target.value })}><option value="">Individual PDFs</option>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</Select>}
+            {!writeInClaude && <EmailDraftingSelect value={draft.emailDraftMode ?? null} globalMode={globalEmailDraftMode} onChange={(emailDraftMode) => update({ emailDraftMode })} />}
+          </div>
+        )}
 
         <div ref={stepArea} className="contents">
           {draft.step === "paste" && (

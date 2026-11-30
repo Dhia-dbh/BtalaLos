@@ -41,7 +41,7 @@ export function NewLatex({
   const [busy, setBusy] = useState(false);
   return (
     <form
-      className="flex max-w-4xl flex-col gap-5 px-6 pb-16 sm:px-10"
+      className="flex max-w-4xl flex-col gap-5 px-page pb-16"
       onSubmit={async (event) => {
         event.preventDefault();
         if (busy) return;
@@ -64,6 +64,8 @@ export function NewLatex({
         }
       }}
     >
+      {/* Two to a row, like the native New application's options. */}
+      <div className="grid items-start gap-4 sm:grid-cols-2">
       <Select label="Application type" value={applicationType} onChange={(event) => setApplicationType(event.target.value as ApplicationType)}><option value="PHD">PhD — tailor CV and letter</option><option value="JOB">Job — keep CV, write letter</option></Select>
       <Select
         label="Document mode"
@@ -77,6 +79,7 @@ export function NewLatex({
         <option value="NATIVE">Btalalos documents</option>
         <option value="LATEX">LaTeX project</option>
       </Select>
+      </div>
       <Card className="flex flex-col gap-4">
         {!configured && (
           <p role="status" className="text-sm text-muted">

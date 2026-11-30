@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Check, Pencil, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, FileUp, Pencil, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IconButton, iconButtonClassName } from "@/components/ui/icon-button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -101,7 +103,7 @@ export function PreparationLibrary({
             Upload PDF
           </Button>
         </form>
-        <ul className="grid grid-cols-[minmax(0,1fr)_2rem_auto_auto_2rem] gap-x-2 divide-y divide-line">
+        <ul className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] gap-x-1.5 divide-y divide-line">
           {data.documents.map((document) => (
             <li
               key={document.id}
@@ -143,17 +145,17 @@ export function PreparationLibrary({
                   {document.name}
                 </a>
               )}
-              {renaming === document.id ? <span /> : (
-                <Button size="sm" variant="text" className="size-8" disabled={busy} aria-label={`Edit ${document.name}`} title="Edit document name" onClick={() => { setRenaming(document.id); setDocumentName(document.name); }}>
-                  <Pencil size={16} aria-hidden="true" />
-                </Button>
-              )}
-              <span className="text-meta text-muted">
+              <span className="px-2 text-meta text-muted">
                 Version {document.versions[0].version} ·{" "}
                 {document.versions[0].pages} pages
               </span>
-              <label className="cursor-pointer text-sm underline">
-                Replace PDF
+              {/* The row's tools, as icons with tooltips: rename, replace the PDF, delete. */}
+              {renaming === document.id ? <span /> : (
+                <IconButton size="sm" variant="ghost" label={`Edit ${document.name}`} tooltip="Rename" icon={<Pencil size={16} aria-hidden />} disabled={busy} onClick={() => { setRenaming(document.id); setDocumentName(document.name); }} />
+              )}
+              <Tooltip label="Replace the PDF">
+              <label className={iconButtonClassName("ghost", "sm", "cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus")}>
+                <FileUp size={16} aria-hidden />
                 <input
                   aria-label={`Replace ${document.name}`}
                   type="file"
@@ -180,21 +182,21 @@ export function PreparationLibrary({
                   }}
                 />
               </label>
-              <Button
+              </Tooltip>
+              <IconButton
                 size="sm"
-                variant="danger-text"
-                className="size-8"
-                aria-label={`Delete ${document.name}`}
-                title="Delete document"
+                variant="ghost"
+                label={`Delete ${document.name}`}
+                tooltip="Delete"
+                icon={<Trash2 size={16} aria-hidden />}
+                className="hover:text-danger"
                 disabled={busy}
                 onClick={() =>
                   void work(() =>
                     preparationRequest("delete-document", { id: document.id }),
                   )
                 }
-              >
-                <Trash2 size={16} aria-hidden="true" />
-              </Button>
+              />
             </li>
           ))}
         </ul>

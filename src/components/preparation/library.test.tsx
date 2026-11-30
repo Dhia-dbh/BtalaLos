@@ -6,6 +6,7 @@ import { ProjectSettings } from "./project-settings";
 import { NewLatex } from "./new-latex";
 import { preparationRequest } from "./client";
 import { EMPTY_PROJECT } from "@/lib/preparation/types";
+import { TooltipProvider } from "@/components/ui/tooltip";
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, refresh: vi.fn() }),
@@ -42,7 +43,7 @@ beforeEach(() => {
 });
 it("edits an ordered profile without altering its documents", async () => {
   const user = userEvent.setup();
-  render(<PreparationLibrary initial={initial} />);
+  render(<PreparationLibrary initial={initial} />, { wrapper: TooltipProvider });
   await user.selectOptions(screen.getByLabelText("Edit a profile"), "phd");
   await user.click(screen.getByRole("button", { name: "Add document" }));
   await user.selectOptions(
