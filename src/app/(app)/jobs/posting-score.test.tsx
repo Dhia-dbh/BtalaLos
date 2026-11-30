@@ -267,3 +267,14 @@ describe("closing the open posting", () => {
     expect(screen.getByRole("list", { name: "Postings" })).not.toHaveClass("grid");
   });
 });
+
+describe("the posting text", () => {
+  it("reads its Markdown: bold and headings in bold, list items as bullets, hashtags left alone", () => {
+    open([{ ...posting("a"), description: "# About us\nWe build **ledgers**.\n- Remote\n* Berlin\n#LI-MM3" }]);
+    const text = screen.getByRole("region", { name: "Posting text" });
+    expect(within(text).getByText("About us").tagName).toBe("STRONG");
+    expect(within(text).getByText("ledgers").tagName).toBe("STRONG");
+    expect(text).toHaveTextContent("• Remote • Berlin #LI-MM3");
+    expect(text).not.toHaveTextContent(/\*|# About/);
+  });
+});

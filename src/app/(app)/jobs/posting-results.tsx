@@ -509,7 +509,10 @@ function ScoreAllButton({ count, onClick }: { count: number; onClick: () => void
   return (
     <Button size="sm" variant="secondary" onClick={onClick}>
       <Gauge size={15} aria-hidden />
-      Score all unscored ({count})
+      {/* Phones show the unscored count in the strip above, so the button stays short there. */}
+      <span>
+        Score all <span className="max-sm:sr-only">unscored ({count})</span>
+      </span>
     </Button>
   );
 }
@@ -590,17 +593,17 @@ function ResultsSummary({
         </span>
       </div>
       {(sources.length > 0 || orderControl) && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+        <div className="flex items-center gap-x-2 gap-y-2 sm:flex-wrap">
           <span className={cn("flex h-6 shrink-0 items-center gap-0.5 text-meta text-muted", sources.length === 0 && "hidden")}>
-            By source
+            <span className="max-sm:sr-only">By source</span>
             <Tooltip label="Postings shown from each source, after merging duplicates, out of the total the source reported. Reported totals can overlap and may include other countries.">
               <button type="button" aria-label="About these counts" className="grid size-6 place-items-center rounded-full hover:bg-hover hover:text-ink">
                 <Info size={14} aria-hidden />
               </button>
             </Tooltip>
           </span>
-          {/* One row: it scrolls sideways on phones rather than wrap. */}
-          <ul aria-label="Postings by source" className="flex min-w-0 flex-1 gap-1.5 max-sm:basis-[calc(100%-6rem)] max-sm:overflow-x-auto max-sm:[scrollbar-width:none] sm:flex-wrap [&>li]:shrink-0">
+          {/* One row with the order control: it scrolls sideways on phones rather than wrap. */}
+          <ul aria-label="Postings by source" className="flex min-w-0 flex-1 gap-1.5 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden sm:flex-wrap [&>li]:shrink-0">
             {shownSources.map(({ source, shown, reported, errors }) => (
               <li
                 key={source}
@@ -729,7 +732,8 @@ function PostingList({
         const title = posting.title || "Untitled posting";
         const scoreLabel = scoring[key] ? "Scoring…" : "Score";
         return (
-          <li key={key} className={cn("group relative [contain-intrinsic-size:auto_118px] [content-visibility:auto]", posting.state.dismissed && "opacity-60 grayscale")}>
+          // The last card always renders in full, so its real height, not the placeholder's, sits above Show more.
+          <li key={key} className={cn("group relative [contain-intrinsic-size:auto_118px] [content-visibility:auto] last:[content-visibility:visible]", posting.state.dismissed && "opacity-60 grayscale")}>
             <button
               type="button"
               data-posting={key}
@@ -827,7 +831,7 @@ function StateBadges({ state }: { state: PostingState }) {
 /** A posting's score (#208): its band, why it fits, and what gives pause. */
 function Fit({ fit }: { fit: PostingFit }) {
   return (
-    <div className="-mx-5 flex items-start gap-3.5 border-y border-line bg-surface px-5 py-4 sm:-mx-7 sm:px-7">
+    <div className="flex items-start gap-3.5 border-b border-line bg-surface px-5 py-4 sm:px-7">
       <ScoreRing score={fit.score} />
       <div className="flex min-w-0 flex-col gap-1.5 text-sm">
         <p className="font-medium">
@@ -997,30 +1001,32 @@ function PostingDetail({
         </span>
       </div>
 
-      {scoring ? (
-        <p role="status" className="text-meta text-muted">
-          {scoring.step ?? "Starting…"}
-        </p>
-      ) : (
-        state.score && <Fit fit={state.score} />
-      )}
-
-      {/* Only the text scrolls, so the title and actions stay in view; focusable, so it scrolls from the keyboard too. */}
-      <div tabIndex={0} role="region" aria-label="Posting text" className="-mx-1 min-h-0 flex-1 scrollbar-subtle overflow-y-auto border-t border-line px-1 pt-4">
-        {text.status === "loading" ? (
-          <p role="status" className="text-sm text-muted">
-            Getting the whole posting…
+      {/* The fit and the text scroll together, so the title and actions stay in view and a long fit can't squeeze the text
+          away; focusable, so it scrolls from the keyboard too. */}
+      <div tabIndex={0} role="region" aria-label="Posting text" className="-mx-5 min-h-0 flex-1 scrollbar-subtle overflow-y-auto border-t border-line sm:-mx-7">
+        {scoring ? (
+          <p role="status" className="px-5 pt-4 text-meta text-muted sm:px-7">
+            {scoring.step ?? "Starting…"}
           </p>
         ) : (
-          <>
-            {text.status === "partial" && (
-              <p className="mb-3 rounded-card bg-warning-surface px-4 py-3 text-meta text-warning">
-                This is only the start of the posting. When you start an application, you can paste the rest from the posting&apos;s page.
-              </p>
-            )}
-            <div className="text-sm leading-relaxed whitespace-pre-line">{text.text ? withEmphasis(text.text) : "The source didn't send a description."}</div>
-          </>
+          state.score && <Fit fit={state.score} />
         )}
+        <div className="px-5 pt-4 sm:px-7">
+          {text.status === "loading" ? (
+            <p role="status" className="text-sm text-muted">
+              Getting the whole posting…
+            </p>
+          ) : (
+            <>
+              {text.status === "partial" && (
+                <p className="mb-3 rounded-card bg-warning-surface px-4 py-3 text-meta text-warning">
+                  This is only the start of the posting. When you start an application, you can paste the rest from the posting&apos;s page.
+                </p>
+              )}
+              <div className="text-sm leading-relaxed whitespace-pre-line">{text.text ? withEmphasis(text.text) : "The source didn't send a description."}</div>
+            </>
+          )}
+        </div>
       </div>
       {/* As the source's terms ask (E14-2, E14-3). */}
       <SourceAttribution source={posting.source} url={posting.url} className="self-start" />

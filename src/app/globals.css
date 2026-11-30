@@ -169,14 +169,37 @@
 }
 
 /* Thin scrollbars in the app's colours, for areas that scroll on their own
-   inside the page, such as the board's lanes. Browsers without
-   scrollbar-color (Safari) keep their own, which are thin already. */
+   inside the page, such as the board's lanes. Chromium ignores the
+   ::-webkit-scrollbar rules (and draws its arrow buttons) once
+   scrollbar-width or scrollbar-color is set, so those two are for Firefox only. */
 @utility scrollbar-subtle {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--color-ink) 20%, transparent) transparent;
+  --scrollbar-thumb: color-mix(in srgb, var(--color-ink) 20%, transparent);
+  @apply scrollbar-themed;
 
   &:hover {
-    scrollbar-color: color-mix(in srgb, var(--color-ink) 36%, transparent) transparent;
+    --scrollbar-thumb: color-mix(in srgb, var(--color-ink) 36%, transparent);
+  }
+}
+
+@utility scrollbar-themed {
+  &::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: var(--scrollbar-thumb) padding-box;
+  }
+  &::-webkit-scrollbar-button,
+  &::-webkit-scrollbar-corner {
+    display: none;
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
   }
 }
 
@@ -206,8 +229,8 @@
 
   /* The page's own scrollbar in the ink's tint, like the inner ones. */
   html {
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--color-ink) 24%, transparent) transparent;
+    --scrollbar-thumb: color-mix(in srgb, var(--color-ink) 24%, transparent);
+    @apply scrollbar-themed;
   }
 
   /* Jumps to an anchor or a focused field stop below the page bar (97px, 119px on an application, with the 8px above it), not under it. */
