@@ -23,13 +23,13 @@
   --color-input: light-dark(#ffffff, #111726); /* inputs */
 
   /* The rail: the sidebar, in airmail blue, with its own text and states. */
-  --color-sidebar: light-dark(#1d3f8f, #10214d);
+  --color-sidebar: light-dark(#1d3f8f, #1b3272);
   --color-on-rail: light-dark(#ffffff, #e9eef8);
   --color-on-rail-muted: light-dark(#c9d5f0, #a9b7d8); /* 6.6:1 on the rail */
   --color-rail-hover: rgb(255 255 255 / 0.1);
   --color-rail-line: rgb(255 255 255 / 0.16);
   --color-rail-active: light-dark(#ffffff, #e9eef8); /* the current item: a white tab */
-  --color-on-rail-active: light-dark(#1d3f8f, #10214d);
+  --color-on-rail-active: light-dark(#1d3f8f, #1b3272);
 
   /* Text */
   --color-ink: light-dark(#14213d, #e9eef8);
@@ -202,6 +202,11 @@
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
+  }
+
+  /* The page's own scrollbar in the ink's tint, like the inner ones. */
+  html {
+    scrollbar-color: color-mix(in srgb, var(--color-ink) 24%, transparent) transparent;
   }
 
   /* Jumps to an anchor or a focused field stop below the page bar (97px, 119px on an application, with the 8px above it), not under it. */

@@ -294,7 +294,7 @@ describe("the results", () => {
     vi.mocked(startApplicationFrom).mockResolvedValue({ ok: true, data: { postingId: "p 1" } });
     renderScreen({ search: stored([posting("a"), posting("b")]) });
     await userEvent.click(screen.getByRole("button", { name: /^Designer b/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Start application →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Start application" }));
     const { state: _ignored, ...sent } = posting("b");
     void _ignored;
     expect(startApplicationFrom).toHaveBeenCalledWith({ posting: sent });
@@ -305,9 +305,9 @@ describe("the results", () => {
   it("stays put when starting doesn't work", async () => {
     vi.mocked(startApplicationFrom).mockResolvedValue({ ok: false, error: "Something went wrong on the server. Please try again." });
     renderScreen({ search: stored([posting("a")]) });
-    await userEvent.click(screen.getByRole("button", { name: "Start application →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Start application" }));
     expect(router.push).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Start application →" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start application" })).toBeInTheDocument();
   });
 
   it("links a posting you've applied for to its application", () => {
@@ -490,7 +490,7 @@ describe("the Saved and Dismissed views (E14-7)", () => {
     expect(screen.queryByText("Choose where to search")).not.toBeInTheDocument();
     expect(screen.getByText("1 saved posting")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Designer a" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Start application →" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start application" })).toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "Find jobs views" })).getByRole("link", { name: /Saved/ })).toHaveAttribute("aria-current", "page");
   });
 
@@ -518,7 +518,7 @@ describe("the Saved and Dismissed views (E14-7)", () => {
   it("brings a dismissed posting back into the searches", async () => {
     renderScreen({ view: "dismissed", kept: [posting("a", { state: { ...state, dismissed: true } })] });
     expect(screen.getByText("1 dismissed posting, kept out of your searches")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Start application →" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start application" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Bring back" }));
     expect(restorePosting).toHaveBeenCalledWith({ source: "JSEARCH", externalId: "a", saved: false });
     expect(toast).toHaveBeenCalledWith("Brought back. It'll show in your searches again.");

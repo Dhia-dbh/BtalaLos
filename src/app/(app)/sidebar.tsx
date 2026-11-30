@@ -47,10 +47,7 @@ export function Sidebar({
       brand={
         <>
           <BrandMark />
-          <div className="flex min-w-0 flex-col group-data-collapsed/sidebar:hidden">
-            <span className="text-lg leading-tight font-bold tracking-[-0.01em]">Btalalos</span>
-            <span className="truncate text-xs text-muted">Your job search, on your server</span>
-          </div>
+          <span className="text-lg leading-tight font-bold tracking-[-0.01em] group-data-collapsed/sidebar:hidden">Btalalos</span>
         </>
       }
     >

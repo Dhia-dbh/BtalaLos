@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Ellipsis, Globe, Info, Search, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
+import { Bot, Ellipsis, Globe, Info, Search, SlidersHorizontal, Target, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent, type ReactNode } from "react";
@@ -21,6 +21,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import type { Country } from "@/lib/job-search/countries";
 import {
+  POSTED_WITHIN,
   searchHref,
   searchRunHref,
   viewHref,
@@ -112,7 +113,7 @@ export function JobsScreen({
   const [confirmingClear, setConfirmingClear] = useState(false);
   const toolPanelId = useId();
   const tools: { id: Tool; label: string; icon: LucideIcon; panel: ReactNode }[] = [
-    ...(source ? [{ id: "interests" as const, label: "Interests", icon: SlidersHorizontal, panel: <SearchInterests initial={interests} /> }] : []),
+    ...(source ? [{ id: "interests" as const, label: "Interests", icon: Target, panel: <SearchInterests initial={interests} /> }] : []),
     { id: "agent", label: "Research agent", icon: Bot, panel: <AgentDiscovery boards={discoveryBoards} initialKeywords={query.keywords} initialCountry={query.country} /> },
     { id: "web", label: "Web discovery", icon: Globe, panel: <WebDiscovery /> },
   ];
@@ -121,6 +122,7 @@ export function JobsScreen({
     <>
       <PageHeader
         title="Find jobs"
+        tight
         actions={
           <>
             {view === "search" &&
@@ -209,7 +211,7 @@ export function JobsScreen({
     <>
       {header}
       {arbeitsagenturNote && <ArbeitsagenturNote accepted={false} onAccept={acceptArbeitsagentur} className="mx-page mb-5 max-w-[760px]" />}
-      <SearchForm source={source} availableSources={availableSources ?? [source]} countries={countries} query={query} pending={pending} onSearch={run} />
+      <SearchForm source={source} availableSources={availableSources ?? [source]} countries={countries} query={query} pending={pending} onSearch={run} collapsible={Boolean(search) && !failed} />
       {/* Announces each new set of results; the list itself is replaced. */}
       <p role="status" className="sr-only">
         {pending ? "Searching…" : failed ? failed.problem.message : search ? `${search.postings.length} postings found.` : ""}
@@ -247,6 +249,7 @@ function SearchForm({
   query,
   pending,
   onSearch,
+  collapsible,
 }: {
   source: SearchSource;
   availableSources: SearchSource[];
@@ -254,12 +257,17 @@ function SearchForm({
   query: SearchQuery;
   pending: boolean;
   onSearch: (query: SearchQuery) => void;
+  /** Results are showing: on phones the form folds to one line, so they're in view. */
+  collapsible: boolean;
 }) {
   const [form, setForm] = useState<SearchQuery>({ ...query, requireAllTerms: query.requireAllTerms ?? false });
   const [alternativeText, setAlternativeText] = useState((query.alternatives ?? []).join("\n"));
   const [errors, setErrors] = useState<{ keywords?: string; country?: string }>({});
-  // Open from the start when the search uses what's in it.
-  const [moreOptions, setMoreOptions] = useState(Boolean(query.alternatives?.length || query.requireAllTerms));
+  // Sources, Remote only and the rarer options; open from the start when the search uses the rarer ones.
+  const [options, setOptions] = useState(Boolean(query.alternatives?.length || query.requireAllTerms));
+  const optionsId = useId();
+  // On phones, the form folded to one line until Edit.
+  const [editing, setEditing] = useState(false);
   // Back and forward change the URL's search; the form follows.
   const [shown, setShown] = useState(query);
   if (searchHref(query) !== searchHref(shown)) {
@@ -267,7 +275,9 @@ function SearchForm({
     setForm({ ...query, requireAllTerms: query.requireAllTerms ?? false });
     setAlternativeText((query.alternatives ?? []).join("\n"));
     setErrors({});
+    setEditing(false);
   }
+  const folded = collapsible && !editing;
 
   const set = (patch: Partial<SearchQuery>) => setForm((current) => ({ ...current, ...patch }));
   const selectedSources = form.sources ?? [source];
@@ -283,6 +293,8 @@ function SearchForm({
       country: form.country ? uncovered : selectedSources.every((source) => source === "FREEHIRE") ? undefined : "Choose a country.",
     };
     setErrors(problems);
+    // The fix may be in Sources, which sit under Options.
+    if (problems.keywords) setOptions(true);
     if (problems.keywords || problems.country) return;
     onSearch({ ...form, alternatives, keywords: form.keywords.trim(), place: form.place.trim() });
   };
@@ -292,50 +304,70 @@ function SearchForm({
     if (sources.length) set({ sources });
   };
 
+  const summary = [
+    form.place && `${form.place}${form.radiusKm ? `, ${form.radiusKm} km` : ""}`,
+    countries.find((country) => country.code === form.country)?.name,
+    POSTED_WITHIN.find((option) => option.value === form.postedWithin)?.label,
+    form.remoteOnly && "Remote only",
+    `${selectedSources.length} ${selectedSources.length === 1 ? "source" : "sources"}`,
+  ].filter(Boolean);
+
   return (
     <form role="search" aria-label="Search postings" noValidate onSubmit={submit} className="mx-page mb-6 flex flex-col gap-4 rounded-panel border border-line-card bg-card p-4 sm:p-5">
-      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_minmax(6.5rem,0.9fr)_minmax(9rem,1.1fr)_auto]">
-        <SearchFields value={form} onChange={set} source={filterSource} allowAllCountries={selectedSources.every((source) => source === "FREEHIRE")} countries={countries} errors={errors} />
-        <Button type="submit" size="lg" aria-disabled={pending || undefined} className="sm:col-span-2 lg:col-span-1 lg:mt-[25px]">
-          <Search size={16} aria-hidden />
-          {pending ? "Searching…" : "Search"}
-        </Button>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <fieldset className="min-w-0">
-          <legend className="sr-only">Search sources</legend>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span aria-hidden className="flex items-center gap-1 text-label font-medium">
-              Sources
-            </span>
-            {availableSources.map((entry) => (
-              <Checkbox key={entry} label={SOURCE_INFO[entry].name} checked={selectedSources.includes(entry)} onChange={(event) => toggleSource(entry, event.target.checked)} />
-            ))}
-            <Tooltip label="Each search asks every selected source for one page per query, 24 requests at most. Results are merged by URL. Add keys in Settings → Job search.">
-              <button type="button" aria-label="About sources" className="grid size-6 place-items-center rounded-full text-muted hover:bg-hover hover:text-ink">
-                <Info size={14} aria-hidden />
-              </button>
-            </Tooltip>
-          </div>
-        </fieldset>
-        <RemoteOnlyField value={form} onChange={set} source={source} />
-        <button type="button" aria-expanded={moreOptions} onClick={() => setMoreOptions(!moreOptions)} className="text-sm leading-6 text-muted underline underline-offset-3 hover:text-ink">
-          {moreOptions ? "Fewer options" : "More options"}
-        </button>
-      </div>
-      {moreOptions && (
-        <div className="grid gap-4 border-t border-line pt-4 lg:grid-cols-2">
-          <Textarea label="Alternative searches" rows={2} value={alternativeText} onChange={(event) => setAlternativeText(event.target.value)} hint="Up to two more queries, one per line, with the same filters. Short topics find more than long keyword lists." />
-          {selectedSources.includes("FREEHIRE") && (
-            <Checkbox
-              label="Require every keyword in Freehire"
-              checked={Boolean(form.requireAllTerms)}
-              onChange={(event) => set({ requireAllTerms: event.target.checked })}
-              hint="Otherwise Freehire drops trailing words when matches are few. Words may appear anywhere; this isn't phrase matching."
-            />
-          )}
+      {folded && (
+        <div className="flex items-center justify-between gap-3 sm:hidden">
+          <p className="min-w-0 text-sm">
+            <span className="font-semibold">{form.keywords || "Any role"}</span>
+            <span className="text-muted"> · {summary.join(" · ")}</span>
+          </p>
+          <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
+            Edit
+          </Button>
         </div>
       )}
+      <div className={cn("flex flex-col gap-4", folded && "max-sm:hidden")}>
+        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(9rem,1.6fr)_minmax(6rem,1fr)_minmax(7.5rem,1fr)_minmax(5.75rem,0.7fr)_minmax(8rem,0.9fr)_auto_auto]">
+          <SearchFields value={form} onChange={set} source={filterSource} allowAllCountries={selectedSources.every((source) => source === "FREEHIRE")} countries={countries} errors={errors} />
+          <Button variant="secondary" size="lg" aria-expanded={options} aria-controls={optionsId} onClick={() => setOptions(!options)} className="lg:mt-[25px]">
+            <SlidersHorizontal size={16} aria-hidden />
+            {selectedSources.length} {selectedSources.length === 1 ? "source" : "sources"}
+            {form.remoteOnly && " · Remote"}
+          </Button>
+          <Button type="submit" size="lg" aria-disabled={pending || undefined} className="lg:mt-[25px]">
+            <Search size={16} aria-hidden />
+            {pending ? "Searching…" : "Search"}
+          </Button>
+        </div>
+        <div id={optionsId} hidden={!options} className="grid gap-x-8 gap-y-4 border-t border-line pt-4 lg:grid-cols-2">
+          <fieldset className="min-w-0">
+            <legend className="mb-2 flex items-center gap-1 text-label font-medium">
+              Sources
+              <Tooltip label="Each search asks every selected source for one page per query, 24 requests at most. Results are merged by URL. Add keys in Settings → Job search.">
+                <button type="button" aria-label="About sources" className="grid size-6 place-items-center rounded-full text-muted hover:bg-hover hover:text-ink">
+                  <Info size={14} aria-hidden />
+                </button>
+              </Tooltip>
+            </legend>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              {availableSources.map((entry) => (
+                <Checkbox key={entry} label={SOURCE_INFO[entry].name} checked={selectedSources.includes(entry)} onChange={(event) => toggleSource(entry, event.target.checked)} />
+              ))}
+            </div>
+          </fieldset>
+          <div className="flex flex-col gap-4">
+            <RemoteOnlyField value={form} onChange={set} source={source} />
+            {selectedSources.includes("FREEHIRE") && (
+              <Checkbox
+                label="Require every keyword in Freehire"
+                checked={Boolean(form.requireAllTerms)}
+                onChange={(event) => set({ requireAllTerms: event.target.checked })}
+                hint="Otherwise Freehire drops trailing words when matches are few. Words may appear anywhere; this isn't phrase matching."
+              />
+            )}
+            <Textarea label="Alternative searches" rows={2} value={alternativeText} onChange={(event) => setAlternativeText(event.target.value)} hint="Up to two more queries, one per line, with the same filters. Short topics find more than long keyword lists." />
+          </div>
+        </div>
+      </div>
     </form>
   );
 }

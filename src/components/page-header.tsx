@@ -10,6 +10,8 @@ export type PageHeaderProps = {
   actions?: ReactNode;
   /** Before the title, e.g. a breadcrumb back to the list. Replaces the section's icon. */
   before?: ReactNode;
+  /** Tabs or a toolbar follow at once: 12px under the bar instead of 32px. */
+  tight?: boolean;
 };
 
 /**
@@ -17,7 +19,7 @@ export type PageHeaderProps = {
  * section's icon, the screen's title and its actions, staying in view while
  * the page scrolls. The description, if any, sits under it.
  */
-export function PageHeader({ title, description, actions, before }: PageHeaderProps) {
+export function PageHeader({ title, description, actions, before, tight = false }: PageHeaderProps) {
   return (
     <>
       <PageBar>
@@ -31,7 +33,7 @@ export function PageHeader({ title, description, actions, before }: PageHeaderPr
       {description ? (
         <p className="max-w-[620px] px-page pt-1 pb-8 text-lead text-pretty text-muted">{description}</p>
       ) : (
-        <div aria-hidden="true" className="h-8" />
+        <div aria-hidden="true" className={tight ? "h-3" : "h-8"} />
       )}
     </>
   );

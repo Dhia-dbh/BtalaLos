@@ -26,10 +26,10 @@ export function scoreColor(score: number): string {
   return "var(--color-score-poor)";
 }
 
-const RADIUS = 18;
+const RADIUS = 16.5;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-/** A fit score in a ring that fills to it, out of 100, coloured by band (Find jobs). */
+/** A fit score in a ring that fills to it, out of 100, coloured by band, inside a postmark's thin outer rule (Find jobs). */
 export function ScoreRing({ score, className }: { score: number; className?: string }) {
   const color = scoreColor(score);
   return (
@@ -39,13 +39,14 @@ export function ScoreRing({ score, className }: { score: number; className?: str
       className={cn("relative grid size-11 flex-none place-items-center", className)}
     >
       <svg viewBox="0 0 44 44" aria-hidden className="absolute inset-0 size-full -rotate-90">
-        <circle cx="22" cy="22" r={RADIUS} fill="none" strokeWidth="4" className="stroke-track" />
+        <circle cx="22" cy="22" r="21" fill="none" strokeWidth="1" className="stroke-line-strong" />
+        <circle cx="22" cy="22" r={RADIUS} fill="none" strokeWidth="3.5" className="stroke-track" />
         <circle
           cx="22"
           cy="22"
           r={RADIUS}
           fill="none"
-          strokeWidth="4"
+          strokeWidth="3.5"
           strokeLinecap="round"
           stroke={color}
           strokeDasharray={CIRCUMFERENCE}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AppWindow, Bookmark, BookmarkCheck, ExternalLink, EyeOff, Gauge, Info, Landmark, LoaderCircle, RefreshCw, TriangleAlert, X } from "lucide-react";
+import { AppWindow, ArrowRight, Bookmark, BookmarkCheck, ExternalLink, EyeOff, Gauge, Info, Landmark, LoaderCircle, RefreshCw, TriangleAlert, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 
 import { ScoreRing } from "@/components/score-badge";
@@ -9,6 +9,7 @@ import { linksAttribution, SourceAttribution } from "@/components/source-attribu
 import { toast, toastResult } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { IconButton, iconButtonClassName } from "@/components/ui/icon-button";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useJob } from "@/hooks/use-job";
 import { cancel } from "@/lib/jobs/actions";
@@ -72,7 +73,10 @@ export function PostingResults(props: PostingResultsProps) {
     if (mode === "filtered") return below(posting) && !state.dismissed;
     return (showDismissed || !state.dismissed) && !below(posting);
   };
-  const visible = postings.filter(inView);
+  // Best score first, unscored last, otherwise as found (a stable sort).
+  const [order, setOrder] = useState<"score" | "found">("score");
+  const inViewPostings = postings.filter(inView);
+  const visible = order === "score" ? [...inViewPostings].sort((a, b) => (b.state.score?.score ?? -1) - (a.state.score?.score ?? -1)) : inViewPostings;
   const hidden = mode === "search" ? postings.filter((posting) => posting.state.dismissed).length : 0;
   const filteredOut = mode === "search" ? postings.filter((posting) => below(posting) && !posting.state.dismissed).length : 0;
   // Closed, the list has the whole width; picking a posting opens it again.
@@ -389,6 +393,18 @@ export function PostingResults(props: PostingResultsProps) {
         jobId ? <ScoreWatcher key={jobId} jobId={jobId} onChange={(job) => scoringChanged(key, job)} /> : null,
       )}
       <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-3">
+        {visible.length > 1 && (
+          <SegmentedControl
+            size="sm"
+            aria-label="Order"
+            value={order}
+            onValueChange={setOrder}
+            options={[
+              { value: "score", label: "Best score" },
+              { value: "found", label: "As found" },
+            ]}
+          />
+        )}
         {scoringAll && <ScoreAllProgress {...scoringAll} onStop={stopScoringAll} />}
         {visible.length === 0 ? (
           <div className="rounded-panel border border-line-card bg-card px-5 py-9 text-center text-sm text-muted">{empty}</div>
@@ -447,7 +463,8 @@ export function PostingResults(props: PostingResultsProps) {
           )}
           {!selected.state.dismissed && !selected.state.applicationId && (
             <Button size="sm" variant="secondary" aria-disabled={starting !== null || undefined} onClick={starting ? undefined : () => void start(withoutState(selected), postingKey(selected), "track")}>
-              Track →
+              Track
+              <ArrowRight size={15} aria-hidden />
             </Button>
           )}
         </PostingDetail>
@@ -528,7 +545,11 @@ function ResultsSummary({
         errors: entries.flatMap((entry) => (entry.error ? [entry.error] : [])),
       };
     })
-    .sort((a, b) => b.shown - a.shown);
+    .sort((a, b) => Number(b.errors.length > 0) - Number(a.errors.length > 0) || b.shown - a.shown);
+  // One row: failed sources always show; the rest beyond five go under "+N".
+  const shownSources = sources.filter((entry, index) => index < 5 || entry.errors.length > 0);
+  const moreSources = sources.filter((entry) => !shownSources.includes(entry));
+  const sourceText = ({ source, shown, reported }: (typeof sources)[number]) => `${SOURCE_INFO[source].name} ${shown}${reported !== null ? ` / ${reported.toLocaleString("en")}` : ""}`;
 
   return (
     <div className="flex flex-col gap-2.5 border-b border-line pb-3.5">
@@ -543,7 +564,7 @@ function ResultsSummary({
           ).map(([label, value]) => (
             <div key={label} className="flex items-baseline gap-1">
               <dt>{label}</dt>
-              <dd className="order-first text-field font-semibold text-ink tabular-nums">{value.toLocaleString("en")}</dd>
+              <dd className="order-first text-section text-ink tabular-nums">{value.toLocaleString("en")}</dd>
             </div>
           ))}
         </dl>
@@ -572,20 +593,30 @@ function ResultsSummary({
             </Tooltip>
           </span>
           <ul aria-label="Postings by source" className="flex flex-wrap gap-1.5">
-            {sources.map(({ source, shown, reported, errors }) => (
+            {shownSources.map(({ source, shown, reported, errors }) => (
               <li
                 key={source}
                 className={cn(
                   "inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs",
-                  errors.length > 0 ? "border-danger-line bg-danger-surface text-error" : "border-line-card text-muted",
+                  // Failed needs action; a source that found nothing is only quiet.
+                  errors.length > 0 ? "border-danger-line bg-danger-surface text-error" : shown === 0 ? "border-dashed border-line-strong text-muted" : "border-line-card text-muted",
                 )}
               >
                 {errors.length > 0 && <TriangleAlert size={12} role="img" aria-label="Failed" />}
                 {SOURCE_INFO[source].name}
-                <span className="font-medium text-ink tabular-nums">{shown}</span>
+                <span className={cn("font-medium tabular-nums", shown === 0 && errors.length === 0 ? "text-muted" : "text-ink")}>{shown}</span>
                 {reported !== null && <span className="tabular-nums">/ {reported.toLocaleString("en")}</span>}
               </li>
             ))}
+            {moreSources.length > 0 && (
+              <li>
+                <Tooltip label={moreSources.map(sourceText).join(" · ")}>
+                  <button type="button" aria-label={`${moreSources.length} more: ${moreSources.map(sourceText).join(", ")}`} className="inline-flex h-6 items-center rounded-full border border-line-card px-2 text-xs text-muted hover:border-line-strong hover:text-ink">
+                    +{moreSources.length}
+                  </button>
+                </Tooltip>
+              </li>
+            )}
           </ul>
         </div>
       )}
@@ -606,13 +637,19 @@ function ScoreWatcher({ jobId, onChange }: { jobId: string; onChange: (job: JobV
   return null;
 }
 
-/** "Start application →" on a posting (E14-8). */
+/** "Start application" on a posting (E14-8). */
 export function StartButton({ starting, onClick }: { starting: boolean; onClick: () => void }) {
   return (
     <Button size="sm" aria-disabled={starting || undefined} onClick={starting ? undefined : onClick}>
-      {starting ? "Starting…" : "Start application →"}
+      {starting ? "Starting…" : "Start application"}
+      {!starting && <ArrowRight size={15} aria-hidden />}
     </Button>
   );
+}
+
+/** A posting's text with its Markdown **bold** set in bold, not shown as asterisks. */
+function withEmphasis(text: string): ReactNode[] {
+  return text.split(/\*\*(.+?)\*\*/g).map((part, index) => (index % 2 === 1 ? <strong key={index} className="font-semibold">{part}</strong> : part));
 }
 
 /** The posting as the server takes it back: without where it stands. */
@@ -777,7 +814,7 @@ function StateBadges({ state }: { state: PostingState }) {
 /** A posting's score (#208): its band, why it fits, and what gives pause. */
 function Fit({ fit }: { fit: PostingFit }) {
   return (
-    <div className="flex items-start gap-3.5 rounded-card border border-line-card bg-paper px-4 py-3.5">
+    <div className="-mx-5 flex items-start gap-3.5 border-y border-line bg-surface px-5 py-4 sm:-mx-7 sm:px-7">
       <ScoreRing score={fit.score} />
       <div className="flex min-w-0 flex-col gap-1.5 text-sm">
         <p className="font-medium">
@@ -956,7 +993,7 @@ function PostingDetail({
       )}
 
       {/* Only the text scrolls, so the title and actions stay in view; focusable, so it scrolls from the keyboard too. */}
-      <div tabIndex={0} role="region" aria-label="Posting text" className="-mx-1 min-h-0 flex-1 overflow-y-auto border-t border-line px-1 pt-4">
+      <div tabIndex={0} role="region" aria-label="Posting text" className="-mx-1 min-h-0 flex-1 scrollbar-subtle overflow-y-auto border-t border-line px-1 pt-4">
         {text.status === "loading" ? (
           <p role="status" className="text-sm text-muted">
             Getting the whole posting…
@@ -968,7 +1005,7 @@ function PostingDetail({
                 This is only the start of the posting. When you start an application, you can paste the rest from the posting&apos;s page.
               </p>
             )}
-            <div className="text-sm leading-relaxed whitespace-pre-line">{text.text || "The source didn't send a description."}</div>
+            <div className="text-sm leading-relaxed whitespace-pre-line">{text.text ? withEmphasis(text.text) : "The source didn't send a description."}</div>
           </>
         )}
       </div>

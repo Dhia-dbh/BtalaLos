@@ -21,6 +21,6 @@ describe("ScoreRing", () => {
     render(<ScoreRing score={90} />);
     expect(screen.getByRole("img", { name: "Score 90 of 100" })).toHaveTextContent("90");
     expect(screen.getByRole("img").style.filter).toBe("");
-    expect(screen.getByRole("img").querySelectorAll("circle")[1]).toHaveAttribute("stroke", "var(--color-score-top)");
+    expect([...screen.getByRole("img").querySelectorAll("circle")].find((circle) => circle.hasAttribute("stroke"))).toHaveAttribute("stroke", "var(--color-score-top)");
   });
 });

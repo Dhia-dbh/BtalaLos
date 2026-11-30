@@ -1,4 +1,4 @@
-import { Bot, BriefcaseBusiness, FileText, House, Inbox, Rocket, Search, Settings, UserRound, type LucideIcon } from "lucide-react";
+import { Bot, BriefcaseBusiness, FileCog, FileText, House, Inbox, MousePointerClick, Rocket, Search, Settings, UserRound, type LucideIcon } from "lucide-react";
 
 // The app's sections, shared by the sidebar and the page bar so they always agree.
 
@@ -13,15 +13,22 @@ export type NavItem = {
 const within = (pathname: string, base: string) =>
   pathname === base || pathname.startsWith(`${base}/`);
 
-/** The sections in groups; the last group sits at the bottom. */
+/**
+ * The sections in groups; the last group sits at the bottom. Tracking comes
+ * first (PRODUCT.md): applications and replies sit right under Dashboard.
+ */
 export const NAV: { label?: string; items: NavItem[] }[] = [
-  { items: [{ href: "/", label: "Dashboard", icon: House, isActive: (pathname) => pathname === "/" }] },
   {
-    label: "You",
     items: [
-      { href: "/profile", label: "Profile", icon: UserRound },
-      { href: "/resume", label: "Base resume", icon: FileText },
-      { href: "/preparation", label: "Preparation", icon: FileText },
+      { href: "/", label: "Dashboard", icon: House, isActive: (pathname) => pathname === "/" },
+      {
+        href: "/applications",
+        label: "Applications",
+        icon: BriefcaseBusiness,
+        // A new application becomes one, so the flow belongs to Applications.
+        isActive: (pathname) => within(pathname, "/applications") || within(pathname, "/new"),
+      },
+      { href: "/inbox", label: "Inbox", icon: Inbox },
     ],
   },
   {
@@ -30,15 +37,15 @@ export const NAV: { label?: string; items: NavItem[] }[] = [
       { href: "/jobs", label: "Find jobs", icon: Search },
       { href: "/startups", label: "Startups", icon: Rocket },
       { href: "/agent", label: "Agent", icon: Bot },
-      {
-        href: "/applications",
-        label: "Applications",
-        icon: BriefcaseBusiness,
-        // A new application becomes one, so the flow belongs to Applications.
-        isActive: (pathname) => within(pathname, "/applications") || within(pathname, "/new"),
-      },
-      { href: "/automation", label: "Automation", icon: Bot },
-      { href: "/inbox", label: "Inbox", icon: Inbox },
+      { href: "/automation", label: "Automation", icon: MousePointerClick },
+    ],
+  },
+  {
+    label: "You",
+    items: [
+      { href: "/profile", label: "Profile", icon: UserRound },
+      { href: "/resume", label: "Base resume", icon: FileText },
+      { href: "/preparation", label: "Preparation", icon: FileCog },
     ],
   },
   { items: [{ href: "/settings", label: "Settings", icon: Settings }] },
