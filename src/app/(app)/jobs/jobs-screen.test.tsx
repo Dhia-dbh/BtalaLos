@@ -229,7 +229,7 @@ describe("the results", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Designer b" })).toBeInTheDocument();
     expect(toast).toHaveBeenCalledWith("Dismissed. It won't show in your searches.", { action: { label: "Undo", onClick: expect.any(Function) } });
 
-    await userEvent.click(screen.getByRole("button", { name: "1 dismissed posting hidden · Show" }));
+    await userEvent.click(screen.getByRole("button", { name: "1 dismissed · Show" }));
     expect(screen.getByRole("button", { name: /^Designer a/ })).toHaveTextContent("Dismissed");
 
     vi.mocked(toast).mock.calls[0][1]!.action!.onClick();
@@ -240,7 +240,7 @@ describe("the results", () => {
   it("brings back a dismissed posting from the list", async () => {
     renderScreen({ search: stored([posting("a", { state: { ...state, dismissed: true } })]) });
     expect(screen.getByText("You've dismissed every posting here.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "1 dismissed posting hidden · Show" }));
+    await userEvent.click(screen.getByRole("button", { name: "1 dismissed · Show" }));
     await userEvent.click(screen.getByRole("button", { name: "Bring back" }));
     expect(restorePosting).toHaveBeenCalledWith({ source: "JSEARCH", externalId: "a", saved: false });
   });

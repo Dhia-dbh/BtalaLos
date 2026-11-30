@@ -229,7 +229,7 @@ describe("the score filter", () => {
   it("keeps postings scored below the minimum out of a search, with a link to Filtered", () => {
     render(<PostingResults mode="search" search={search([found("a", 80), found("b", 50), found("c", null)])} onSearchAgain={vi.fn()} searching={false} minScore={65} today="2026-10-20T10:00:00.000Z" />, { wrapper: TooltipProvider });
     expect(list().getAllByRole("listitem").map((item) => item.textContent)).toEqual([expect.stringContaining("Designer a"), expect.stringContaining("Designer c")]);
-    expect(screen.getByRole("link", { name: "1 posting below 65 in Filtered" })).toHaveAttribute("href", "/jobs?view=filtered");
+    expect(screen.getByRole("link", { name: "1 below 65 · Show" })).toHaveAttribute("href", "/jobs?view=filtered");
   });
 
   it("moves a posting to Filtered once it scores below the minimum", async () => {

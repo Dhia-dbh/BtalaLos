@@ -251,6 +251,19 @@
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
   }
+
+  /* No double-tap zoom delay on controls, and a tap flash in the app's colour. */
+  a,
+  button,
+  input,
+  label,
+  select,
+  summary,
+  textarea,
+  [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  }
 }
 
 /* The airmail envelope's red-and-blue chevron edge: Airmail's one signature,

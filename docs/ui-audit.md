@@ -64,3 +64,21 @@ Delete any finding you disagree with before fixing starts.
 5. [P1] `harden`: confirm clearing scores; clamp places; render Markdown.
 6. [P2] `optimize`: page the list.
 7. `polish` last.
+
+## Vercel Web Interface Guidelines review (Find jobs and shell, 2026-11-30)
+
+Files: `src/app/(app)/jobs/*.tsx`, `src/app/(app)/sidebar-frame.tsx`, `src/app/(app)/nav-links.tsx`, `src/components/ui/icon-button.tsx`, `src/components/page-header.tsx`, `src/app/globals.css`, `src/app/layout.tsx`.
+
+Fixed:
+
+- `posting-results.tsx`: hidden-count link and toggle had `aria-label`s that didn't contain their visible text (WCAG 2.5.3); the visible text is now the name.
+- `posting-results.tsx`: 295 cards rendered with full layout; list items now use `content-visibility: auto`.
+- `sidebar-frame.tsx`: phone menu sheet now contains overscroll and closes when focus leaves it.
+- `globals.css`: `touch-action: manipulation` and a themed tap highlight on controls.
+- `layout.tsx`: `theme-color` matches the rail's top bar.
+
+Open:
+
+- `search-fields.tsx`: placeholders "City or region" and "Job title, skill or company" don't end with "…"; search inputs have no `name`/`autocomplete`.
+- `posting-results.tsx`: posting text shows raw Markdown (`**About**`).
+- `jobs-screen.tsx`: view and tool state (open tool panel, More options) isn't in the URL.

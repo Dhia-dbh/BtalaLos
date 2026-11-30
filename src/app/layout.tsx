@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 
@@ -11,6 +11,14 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Btalalos", template: "%s · Btalalos" },
   description: "Your job search, on your server.",
+};
+
+/** The phone's status bar matches the rail's top bar. */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#1d3f8f" },
+    { media: "(prefers-color-scheme: dark)", color: "#10214d" },
+  ],
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

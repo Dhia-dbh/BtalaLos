@@ -355,7 +355,7 @@ export function PostingResults(props: PostingResultsProps) {
             hiddenLines={
               <>
                 {filteredOut > 0 && (
-                  <Link href={viewHref("filtered")} aria-label={`${plural(filteredOut, "posting", "postings")} below ${minScore} in Filtered`} className="leading-6 hover:text-ink">
+                  <Link href={viewHref("filtered")} className="leading-6 hover:text-ink">
                     <span className="font-medium text-ink tabular-nums">{filteredOut}</span> below {minScore} · <span className="underline underline-offset-3">Show</span>
                   </Link>
                 )}
@@ -363,7 +363,6 @@ export function PostingResults(props: PostingResultsProps) {
                   <button
                     type="button"
                     aria-pressed={showDismissed}
-                    aria-label={`${hidden === 1 ? "1 dismissed posting hidden" : `${hidden} dismissed postings hidden`} · ${showDismissed ? "Hide" : "Show"}`}
                     onClick={() => setShowDismissed(!showDismissed)}
                     className="leading-6 hover:text-ink"
                   >
@@ -680,7 +679,7 @@ function PostingList({
         const title = posting.title || "Untitled posting";
         const scoreLabel = scoring[key] ? "Scoring…" : "Score";
         return (
-          <li key={key} className={cn("group relative", posting.state.dismissed && "opacity-60 grayscale")}>
+          <li key={key} className={cn("group relative [contain-intrinsic-size:auto_118px] [content-visibility:auto]", posting.state.dismissed && "opacity-60 grayscale")}>
             <button
               type="button"
               data-posting={key}

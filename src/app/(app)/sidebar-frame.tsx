@@ -83,9 +83,13 @@ export function SidebarFrame({
         onKeyDown={(event) => {
           if (event.key === "Escape" && menuOpen) setMenuOpen(false);
         }}
+        // Tabbing out of the open sheet closes it, so focus never sits behind it.
+        onBlur={(event) => {
+          if (menuOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
+        }}
         className={cn(
           "group/sidebar rail sticky top-0 flex h-screen shrink-0 flex-col self-start overflow-x-hidden overflow-y-auto motion-safe:transition-[width] motion-safe:duration-200",
-          "max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-[min(300px,85vw)] max-md:shadow-menu",
+          "max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-[min(300px,85vw)] max-md:overscroll-contain max-md:shadow-menu",
           !menuOpen && "max-md:hidden",
           collapsed ? "w-12" : "w-[260px]",
         )}
