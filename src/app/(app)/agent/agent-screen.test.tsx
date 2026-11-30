@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toast } from "@/components/toast";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AgentCandidateView, AgentView } from "@/lib/agent/view";
 
 import { approveAgentDraft, dismissAgentCandidate, prepareAgentDraft, restoreAgentCandidate, runAgentNow } from "./actions";
@@ -53,7 +54,7 @@ const view: AgentView = {
   scored: [card("s1", 84, { redFlags: ["German required"], error: "The draft couldn't be prepared. Try again." }), card("s2", 72)],
   belowMinimum: [card("b1", 40)],
 };
-const open = (changes: Partial<AgentView> = {}) => render(<AgentScreen view={{ ...view, ...changes }} />);
+const open = (changes: Partial<AgentView> = {}) => render(<AgentScreen view={{ ...view, ...changes }} />, { wrapper: TooltipProvider });
 
 beforeEach(() => vi.clearAllMocks());
 

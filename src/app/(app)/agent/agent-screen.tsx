@@ -1,16 +1,19 @@
 "use client";
 
+import { ExternalLink, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 
 import { PageHeader } from "@/components/page-header";
-import { ScoreBadge } from "@/components/score-badge";
+import { ScoreRing } from "@/components/score-badge";
 import { linksAttribution, SourceAttribution } from "@/components/source-attribution";
 import { toast, toastResult } from "@/components/toast";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconButton, iconButtonClassName } from "@/components/ui/icon-button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { useJob } from "@/hooks/use-job";
 import type { AgentCandidateView, AgentView } from "@/lib/agent/view";
 
@@ -151,10 +154,7 @@ export function AgentScreen({ view }: { view: AgentView }) {
                     >
                       Approve
                     </Button>
-                    <OpenPosting url={candidate.url} />
-                    <Button variant="danger-text" size="sm" className="ml-auto" onClick={() => setConfirming(candidate)}>
-                      Dismiss
-                    </Button>
+                    <CardTools url={candidate.url} onDismiss={() => setConfirming(candidate)} />
                   </CandidateCard>
                 </li>
               ))}
@@ -270,29 +270,36 @@ function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-card border border-line-card bg-card px-5 py-4 text-sm text-muted">{children}</p>;
 }
 
-function OpenPosting({ url }: { url: string }) {
-  if (!url) return null;
+/** The card's own tools at its right, as icons like Find jobs': open the posting, dismiss it. */
+function CardTools({ url, onDismiss }: { url: string; onDismiss: () => void }) {
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className={buttonClassName("secondary", "sm")}>
-      Open posting <span className="sr-only">(opens in a new tab)</span>
-    </a>
+    <span className="ml-auto flex items-center gap-1.5">
+      {url && (
+        <Tooltip label="Open posting">
+          <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Open posting (opens in a new tab)" className={iconButtonClassName("outline", "sm", "hover:text-ink")}>
+            <ExternalLink size={16} aria-hidden />
+          </a>
+        </Tooltip>
+      )}
+      <IconButton size="sm" label="Dismiss" icon={<EyeOff size={16} aria-hidden />} onClick={onDismiss} />
+    </span>
   );
 }
 
 /** A posting the agent found: what it is, its score and why. The actions go below. */
 function CandidateCard({ candidate, children }: { candidate: AgentCandidateView; children: ReactNode }) {
   return (
-    <Card padding="none" className="flex flex-col gap-3.5 px-6 py-5">
+    <Card padding="none" className="flex flex-col gap-3.5 px-5 py-5 sm:px-6">
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h3 className="font-display font-semibold text-[20px] leading-tight text-pretty">{candidate.title}</h3>
+          <h3 className="font-display text-section text-pretty">{candidate.title}</h3>
           {candidate.company && <p className="text-sm text-ink">{candidate.company}</p>}
           {candidate.facts && <p className="text-meta text-muted">{candidate.facts}</p>}
           {candidate.origin && <p className="text-xs text-muted">{candidate.origin}</p>}
           {/* As the source's terms ask (E14-2); the origin names the others. */}
           {linksAttribution(candidate.source) && <SourceAttribution source={candidate.source} url={candidate.url} className="mt-1.5 self-start" />}
         </div>
-        <ScoreBadge score={candidate.score} />
+        <ScoreRing score={candidate.score} />
       </div>
       {candidate.reasons.length > 0 && (
         <ul aria-label="Why it fits" className="flex list-disc flex-col gap-1 pl-5 text-sm text-muted">
@@ -352,15 +359,12 @@ function ScoredCard({ candidate, onDismiss }: { candidate: AgentCandidateView; o
       <Button size="sm" aria-disabled={preparing || undefined} onClick={() => !preparing && prepare()}>
         {preparing ? "Preparing draft…" : "Prepare draft"}
       </Button>
-      <OpenPosting url={candidate.url} />
       {preparing && job?.step && (
         <span role="status" className="text-meta text-muted">
           {job.step}
         </span>
       )}
-      <Button variant="danger-text" size="sm" className="ml-auto" onClick={onDismiss}>
-        Dismiss
-      </Button>
+      <CardTools url={candidate.url} onDismiss={onDismiss} />
     </CandidateCard>
   );
 }

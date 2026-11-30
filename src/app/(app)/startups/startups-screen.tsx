@@ -1,15 +1,17 @@
 "use client";
 
+import { ArrowUpRight, Bookmark, EyeOff, MailCheck, NotebookPen, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 
 import { PageHeader } from "@/components/page-header";
-import { ScoreBadge } from "@/components/score-badge";
+import { ScoreRing } from "@/components/score-badge";
 import { toast, toastResult } from "@/components/toast";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -290,9 +292,8 @@ function StartupCard({ startup: initial, headline, aiReady, today }: { startup: 
   };
 
   return (
-    <article aria-label={startup.company} className="flex flex-col gap-4 rounded-panel border border-line-card bg-card px-6 py-5">
+    <article aria-label={startup.company} className="flex flex-col gap-4 rounded-panel border border-line-card bg-card px-5 py-5 sm:px-6">
       <div className="flex items-start gap-4">
-        <ScoreBadge score={startup.score} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h3 className="font-display text-section">{startup.company}</h3>
@@ -301,8 +302,20 @@ function StartupCard({ startup: initial, headline, aiReady, today }: { startup: 
             </span>
           </div>
           <p className="text-sm text-pretty [overflow-wrap:anywhere]">{startup.summary}</p>
-          <p className="text-meta text-muted">{[startup.location, startup.remote && !/remote/i.test(startup.location) ? "Remote" : "", startup.stage, posted].filter(Boolean).join(" · ")}</p>
+          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-meta text-muted">
+            {/* Some "Who is hiring?" posts put their whole pitch in the location; the details keep it all. */}
+            <span className="line-clamp-2">{[startup.location, startup.remote && !/remote/i.test(startup.location) ? "Remote" : "", startup.stage, posted].filter(Boolean).join(" · ")}</span>
+            {startup.links.map((link) => (
+              <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-muted underline underline-offset-2 hover:text-ink">
+                {link.label}
+                <ArrowUpRight size={13} aria-hidden />
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            ))}
+          </p>
         </div>
+        {/* The score's corner (PRODUCT.md): the same ring as on Find jobs. */}
+        <ScoreRing score={startup.score} />
       </div>
 
       {startup.roles.length > 0 && (
@@ -349,42 +362,20 @@ function StartupCard({ startup: initial, headline, aiReady, today }: { startup: 
             {busy === "people" ? "Looking…" : "Look for people's addresses"}
           </Button>
         )}
-        <span className="ml-auto flex flex-wrap items-center gap-3">
+        <span className="ml-auto flex flex-wrap items-center gap-1 sm:gap-1.5">
           {startup.status !== "SAVED" && startup.status !== "CONTACTED" && startup.status !== "DISMISSED" && (
-            <Button size="sm" variant="secondary" aria-disabled={busy !== null || undefined} onClick={() => void move("SAVED", `Saved ${startup.company}.`)}>
-              Save
-            </Button>
+            <IconButton size="sm" label="Save" tooltip="Save for later" icon={<Bookmark size={16} aria-hidden />} aria-disabled={busy !== null || undefined} onClick={() => void move("SAVED", `Saved ${startup.company}.`)} />
           )}
           {startup.status !== "CONTACTED" && startup.status !== "DISMISSED" && (
-            <Button size="sm" variant="text" aria-disabled={busy !== null || undefined} onClick={() => void move("CONTACTED", `Marked ${startup.company} as contacted.`)}>
-              Mark as contacted
-            </Button>
+            <IconButton size="sm" label="Mark as contacted" icon={<MailCheck size={16} aria-hidden />} aria-disabled={busy !== null || undefined} onClick={() => void move("CONTACTED", `Marked ${startup.company} as contacted.`)} />
           )}
           {startup.status === "DISMISSED" || startup.status === "CONTACTED" ? (
-            <Button size="sm" variant="text" onClick={() => void move("NEW", `${startup.company} is back in To look at.`)}>
-              Move back
-            </Button>
+            <IconButton size="sm" label="Move back" tooltip="Move back to To look at" icon={<Undo2 size={16} aria-hidden />} onClick={() => void move("NEW", `${startup.company} is back in To look at.`)} />
           ) : (
-            <Button size="sm" variant="danger-text" onClick={() => void move("DISMISSED", `Dismissed ${startup.company}.`)}>
-              Dismiss
-            </Button>
+            <IconButton size="sm" label="Dismiss" tooltip="Dismiss: move it to Dismissed" icon={<EyeOff size={16} aria-hidden />} onClick={() => void move("DISMISSED", `Dismissed ${startup.company}.`)} />
           )}
-        </span>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-3 text-meta">
-        {startup.links.map((link) => (
-          <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" className="text-muted underline underline-offset-2 hover:text-ink">
-            {link.label} ↗
-          </a>
-        ))}
-        <span className="ml-auto flex items-center gap-4">
-          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-muted underline underline-offset-2 hover:text-ink">
-            {open ? "Hide details" : "Details and notes"}
-          </button>
-          <Button size="sm" variant="danger-text" onClick={() => setRemoving(true)}>
-            Remove for good
-          </Button>
+          <IconButton size="sm" label={open ? "Hide details" : "Details and notes"} aria-expanded={open} aria-pressed={open} icon={<NotebookPen size={16} aria-hidden />} onClick={() => setOpen(!open)} />
+          <IconButton size="sm" variant="ghost" label="Remove for good" tooltip="Remove for good: refreshes leave it out" icon={<Trash2 size={16} aria-hidden />} className="hover:text-danger" onClick={() => setRemoving(true)} />
         </span>
       </div>
       {open && (
@@ -435,8 +426,10 @@ function Emails({ emails, company, headline, peopleChecked }: { emails: StartupE
               Copy
             </button>
             {/^https?:\/\//.test(entry.from) && (
-              <a href={entry.from} target="_blank" rel="noopener noreferrer" className="text-meta text-muted hover:text-ink">
-                where it&apos;s published ↗
+              <a href={entry.from} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-meta text-muted hover:text-ink">
+                where it&apos;s published
+                <ArrowUpRight size={13} aria-hidden />
+                <span className="sr-only"> (opens in a new tab)</span>
               </a>
             )}
           </li>
