@@ -38,7 +38,7 @@ import { SOURCE_INFO } from "@/lib/job-search/sources";
 import { acceptArbeitsagenturNote, clearScoresAndSearchCache, runJobSearch } from "./actions";
 import { PastSearches } from "./past-searches";
 import { PostingResults } from "./posting-results";
-import { RemoteOnlyField, SearchFields, uncoveredCountry } from "./search-fields";
+import { RadiusField, RemoteOnlyField, SearchFields, uncoveredCountry } from "./search-fields";
 
 export type JobsScreenProps = {
   /** The source chosen in Settings; null while job search is off. */
@@ -304,6 +304,12 @@ function SearchForm({
     if (sources.length) set({ sources });
   };
 
+  const radiusShown = form.place.trim() && filterSource !== "FREEHIRE";
+  const optionSummary = [
+    `${selectedSources.length} ${selectedSources.length === 1 ? "source" : "sources"}`,
+    radiusShown && `${form.radiusKm} km`,
+    form.remoteOnly && "Remote",
+  ].filter(Boolean);
   const summary = [
     form.place && `${form.place}${form.radiusKm ? `, ${form.radiusKm} km` : ""}`,
     countries.find((country) => country.code === form.country)?.name,
@@ -326,12 +332,12 @@ function SearchForm({
         </div>
       )}
       <div className={cn("flex flex-col gap-4", folded && "max-sm:hidden")}>
-        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(9rem,1.6fr)_minmax(6rem,1fr)_minmax(7.5rem,1fr)_minmax(5.75rem,0.7fr)_minmax(8rem,0.9fr)_auto_auto]">
-          <SearchFields value={form} onChange={set} source={filterSource} allowAllCountries={selectedSources.every((source) => source === "FREEHIRE")} countries={countries} errors={errors} />
+        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(10rem,2fr)_minmax(7rem,1.2fr)_minmax(8rem,1.1fr)_minmax(8rem,1fr)_auto_auto]">
+          <SearchFields value={form} onChange={set} source={filterSource} allowAllCountries={selectedSources.every((source) => source === "FREEHIRE")} countries={countries} errors={errors} radius={false} />
+          {/* Says what the options hold, so nothing set there is out of sight. */}
           <Button variant="secondary" size="lg" aria-expanded={options} aria-controls={optionsId} onClick={() => setOptions(!options)} className="lg:mt-[25px]">
             <SlidersHorizontal size={16} aria-hidden />
-            {selectedSources.length} {selectedSources.length === 1 ? "source" : "sources"}
-            {form.remoteOnly && " · Remote"}
+            {optionSummary.join(" · ")}
           </Button>
           <Button type="submit" size="lg" aria-disabled={pending || undefined} className="lg:mt-[25px]">
             <Search size={16} aria-hidden />
@@ -355,6 +361,9 @@ function SearchForm({
             </div>
           </fieldset>
           <div className="flex flex-col gap-4">
+            <div className="max-w-[12rem]">
+              <RadiusField value={form} onChange={set} source={filterSource} />
+            </div>
             <RemoteOnlyField value={form} onChange={set} source={source} />
             {selectedSources.includes("FREEHIRE") && (
               <Checkbox

@@ -25,12 +25,12 @@ describe("attributionHref", () => {
 });
 
 describe("SourceAttribution", () => {
-  it("is a link of at least 116 × 23 px for Adzuna", () => {
+  it("is a link of at least 116 × 24 px for Adzuna (its terms ask 23, WCAG 2.5.8 asks 24)", () => {
     render(<SourceAttribution source="ADZUNA" url="https://www.adzuna.fr/land/ad/1" />);
     const link = screen.getByRole("link", { name: "Jobs by Adzuna (opens in a new tab)" });
     expect(link).toHaveAttribute("href", "https://www.adzuna.fr");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
-    expect(link).toHaveClass("min-w-[116px]", "min-h-[23px]");
+    expect(link).toHaveClass("min-w-[116px]", "min-h-6");
   });
 
   it("only keeps the room as a placeholder, hidden from assistive technology", () => {

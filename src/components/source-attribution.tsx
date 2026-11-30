@@ -2,8 +2,8 @@ import { cn } from "@/lib/cn";
 import type { JobSource } from "@/lib/job-search/search";
 import { attributionHref, SOURCE_INFO } from "@/lib/job-search/sources";
 
-/** At least 116 × 23 px, as Adzuna's terms ask of its label. */
-const badge = "inline-flex min-h-[23px] min-w-[116px] shrink-0 items-center justify-center rounded-full border border-line-strong px-2.5 py-0.5 text-xs font-medium";
+/** At least 116 × 23 px, as Adzuna's terms ask of its label; 24 px tall for WCAG 2.5.8. */
+const badge = "inline-flex min-h-6 min-w-[116px] shrink-0 items-center justify-center rounded-full border border-line-strong px-2.5 py-0.5 text-xs font-medium";
 
 /** Whether a source's postings each carry a linked label, rather than plain text or nothing. */
 export function linksAttribution(source: JobSource): boolean {

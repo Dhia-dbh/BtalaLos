@@ -206,6 +206,7 @@
 
   /* The page's own scrollbar in the ink's tint, like the inner ones. */
   html {
+    scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--color-ink) 24%, transparent) transparent;
   }
 

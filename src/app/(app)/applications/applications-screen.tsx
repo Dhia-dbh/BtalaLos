@@ -150,7 +150,7 @@ export function ApplicationsScreen({ params, rows, counts, summary, empty, archi
                   )}
                 >
                   {label}{" "}
-                  <span className="text-xs opacity-65">{counts[value]}</span>
+                  <span className="text-xs font-normal">{counts[value]}</span>
                 </button>
               ))}
             </div>
@@ -162,7 +162,7 @@ export function ApplicationsScreen({ params, rows, counts, summary, empty, archi
                 className="rounded-control px-1 py-2 text-control text-muted underline-offset-3 hover:text-ink aria-pressed:text-ink aria-pressed:underline"
               >
                 Show archived{" "}
-                <span className="text-xs opacity-65">{archivedCount}</span>
+                <span className="text-xs">{archivedCount}</span>
               </button>
             )}
             <label className="flex items-center gap-2 text-sm">

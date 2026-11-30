@@ -325,6 +325,20 @@ export function PostingResults(props: PostingResultsProps) {
     if (result.data.coverage) setCoverage(result.data.coverage);
   };
 
+  const orderControl =
+    visible.length > 1 ? (
+      <SegmentedControl
+        size="sm"
+        aria-label="Order"
+        value={order}
+        onValueChange={setOrder}
+        options={[
+          { value: "score", label: "Best score" },
+          { value: "found", label: "As found" },
+        ]}
+        className="shrink-0"
+      />
+    ) : null;
   const unscored = visible.filter((posting) => !posting.state.score && !scoring[postingKey(posting)]).length;
   const searched = props.mode === "search" ? props.search.query : null;
   const empty =
@@ -345,7 +359,7 @@ export function PostingResults(props: PostingResultsProps) {
   return (
     <div className="flex flex-wrap items-start gap-x-6 gap-y-4 px-page pb-16">
       {/* Across the whole width, above the posting even where that moves above the list. */}
-      <div className={cn("order-[-10000] basis-full", props.mode !== "search" && visible.length === 0 && "hidden")}>
+      <div className={cn("order-[-10000] min-w-0 basis-full", props.mode !== "search" && visible.length === 0 && "hidden")}>
         {props.mode === "search" ? (
           <ResultsSummary
             postings={postings}
@@ -356,6 +370,7 @@ export function PostingResults(props: PostingResultsProps) {
             onScoreAll={!props.scoreInClaude && !scoringAll && unscored > 0 ? () => void scoreEvery() : undefined}
             searching={props.searching}
             onSearchAgain={props.onSearchAgain}
+            orderControl={orderControl}
             hiddenLines={
               <>
                 {filteredOut > 0 && (
@@ -386,6 +401,7 @@ export function PostingResults(props: PostingResultsProps) {
                   : `${plural(visible.length, "dismissed posting", "dismissed postings")}, kept out of your searches`}
             </p>
             {!props.scoreInClaude && !scoringAll && unscored > 0 && <ScoreAllButton count={unscored} onClick={() => void scoreEvery()} />}
+            <span className="ml-auto">{orderControl}</span>
           </div>
         )}
       </div>
@@ -393,18 +409,6 @@ export function PostingResults(props: PostingResultsProps) {
         jobId ? <ScoreWatcher key={jobId} jobId={jobId} onChange={(job) => scoringChanged(key, job)} /> : null,
       )}
       <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-3">
-        {visible.length > 1 && (
-          <SegmentedControl
-            size="sm"
-            aria-label="Order"
-            value={order}
-            onValueChange={setOrder}
-            options={[
-              { value: "score", label: "Best score" },
-              { value: "found", label: "As found" },
-            ]}
-          />
-        )}
         {scoringAll && <ScoreAllProgress {...scoringAll} onStop={stopScoringAll} />}
         {visible.length === 0 ? (
           <div className="rounded-panel border border-line-card bg-card px-5 py-9 text-center text-sm text-muted">{empty}</div>
@@ -521,6 +525,7 @@ function ResultsSummary({
   searching,
   onSearchAgain,
   hiddenLines,
+  orderControl,
 }: {
   postings: ShownPosting[];
   coverage: SearchCoverage;
@@ -533,6 +538,8 @@ function ResultsSummary({
   onSearchAgain: () => void;
   /** "16 below 65 · Show" and "1 dismissed · Show". */
   hiddenLines: ReactNode;
+  /** Best score or as found, at the end of the sources' row. */
+  orderControl: ReactNode;
 }) {
   const sources = [...new Set([...postings.map((posting) => posting.source), ...coverage.map((entry) => entry.source)])]
     .map((source) => {
@@ -546,8 +553,8 @@ function ResultsSummary({
       };
     })
     .sort((a, b) => Number(b.errors.length > 0) - Number(a.errors.length > 0) || b.shown - a.shown);
-  // One row: failed sources always show; the rest beyond five go under "+N".
-  const shownSources = sources.filter((entry, index) => index < 5 || entry.errors.length > 0);
+  // One row: failed sources always show; the rest beyond four go under "+N".
+  const shownSources = sources.filter((entry, index) => index < 4 || entry.errors.length > 0);
   const moreSources = sources.filter((entry) => !shownSources.includes(entry));
   const sourceText = ({ source, shown, reported }: (typeof sources)[number]) => `${SOURCE_INFO[source].name} ${shown}${reported !== null ? ` / ${reported.toLocaleString("en")}` : ""}`;
 
@@ -570,7 +577,7 @@ function ResultsSummary({
         </dl>
         {onScoreAll && <ScoreAllButton count={unscored} onClick={onScoreAll} />}
         {hiddenLines}
-        <span className="ml-auto flex items-center gap-1">
+        <span className="flex items-center gap-1 sm:ml-auto">
           Searched {ranAt}
           <IconButton
             variant="ghost"
@@ -582,9 +589,9 @@ function ResultsSummary({
           />
         </span>
       </div>
-      {sources.length > 0 && (
-        <div className="flex items-start gap-2">
-          <span className="flex h-6 shrink-0 items-center gap-0.5 text-meta text-muted">
+      {(sources.length > 0 || orderControl) && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+          <span className={cn("flex h-6 shrink-0 items-center gap-0.5 text-meta text-muted", sources.length === 0 && "hidden")}>
             By source
             <Tooltip label="Postings shown from each source, after merging duplicates, out of the total the source reported. Reported totals can overlap and may include other countries.">
               <button type="button" aria-label="About these counts" className="grid size-6 place-items-center rounded-full hover:bg-hover hover:text-ink">
@@ -592,7 +599,8 @@ function ResultsSummary({
               </button>
             </Tooltip>
           </span>
-          <ul aria-label="Postings by source" className="flex flex-wrap gap-1.5">
+          {/* One row: it scrolls sideways on phones rather than wrap. */}
+          <ul aria-label="Postings by source" className="flex min-w-0 flex-1 gap-1.5 max-sm:basis-[calc(100%-6rem)] max-sm:overflow-x-auto max-sm:[scrollbar-width:none] sm:flex-wrap [&>li]:shrink-0">
             {shownSources.map(({ source, shown, reported, errors }) => (
               <li
                 key={source}
@@ -618,6 +626,7 @@ function ResultsSummary({
               </li>
             )}
           </ul>
+          <span className="ml-auto">{orderControl}</span>
         </div>
       )}
       {sources.flatMap(({ source, errors }) =>
@@ -647,9 +656,13 @@ export function StartButton({ starting, onClick }: { starting: boolean; onClick:
   );
 }
 
-/** A posting's text with its Markdown **bold** set in bold, not shown as asterisks. */
+/** A posting's text with its Markdown read, not shown: **bold** in bold, "# " headings bold, "- " and "* " items as bullets. */
 function withEmphasis(text: string): ReactNode[] {
-  return text.split(/\*\*(.+?)\*\*/g).map((part, index) => (index % 2 === 1 ? <strong key={index} className="font-semibold">{part}</strong> : part));
+  const plain = text
+    .replace(/^#{1,6}\s+(.+)$/gm, "**$1**")
+    .replace(/^\s*[-*]\s+/gm, "• ")
+    .replace(/(^|\s)#{1,6}\s+(?=\S)/g, "$1");
+  return plain.split(/\*\*(.+?)\*\*/g).map((part, index) => (index % 2 === 1 ? <strong key={index} className="font-semibold">{part}</strong> : part));
 }
 
 /** The posting as the server takes it back: without where it stands. */

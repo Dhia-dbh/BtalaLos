@@ -180,7 +180,7 @@ function ViewTabs({ filter, counts }: { filter: StartupFilter; counts: Record<St
           )}
         >
           {view.label}
-          <span className="text-xs opacity-65">{counts[view.status]}</span>
+          <span className="text-xs">{counts[view.status]}</span>
         </Link>
       ))}
     </nav>
