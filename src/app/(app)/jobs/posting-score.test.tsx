@@ -270,11 +270,19 @@ describe("closing the open posting", () => {
 
 describe("the posting text", () => {
   it("reads its Markdown: bold and headings in bold, list items as bullets, hashtags left alone", () => {
-    open([{ ...posting("a"), description: "# About us\nWe build **ledgers**.\n- Remote\n* Berlin\n#LI-MM3" }]);
+    open([{ ...posting("a"), description: "# About us\nWe build **ledgers**.\n- Remote\n* Berlin, **on site**\n• Paid\n#LI-MM3" }]);
     const text = screen.getByRole("region", { name: "Posting text" });
     expect(within(text).getByText("About us").tagName).toBe("STRONG");
     expect(within(text).getByText("ledgers").tagName).toBe("STRONG");
-    expect(text).toHaveTextContent("• Remote • Berlin #LI-MM3");
+    // Each item is a block of its own, so a wrapped line hangs under its text.
+    expect([...text.querySelectorAll("[data-item]")].map((item) => item.textContent)).toEqual(["•Remote", "•Berlin, on site", "•Paid"]);
+    expect(within(text).getByText("on site").tagName).toBe("STRONG");
+    expect(text).toHaveTextContent("#LI-MM3");
     expect(text).not.toHaveTextContent(/\*|# About/);
+  });
+
+  it("names the region for the fit too, once it holds one", () => {
+    open([posting("a", fit)]);
+    expect(screen.getByRole("region", { name: "Fit and posting text" })).toHaveTextContent("78 of 100");
   });
 });

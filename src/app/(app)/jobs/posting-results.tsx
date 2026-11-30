@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { AppWindow, ArrowRight, Bookmark, BookmarkCheck, ExternalLink, EyeOff, Gauge, Info, Landmark, LoaderCircle, RefreshCw, TriangleAlert, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 
 import { CountStrip } from "@/components/count-strip";
 import { ScoreRing } from "@/components/score-badge";
@@ -564,17 +564,26 @@ function ResultsSummary({
 
   return (
     <div className="flex flex-col gap-2.5 border-b border-line pb-3.5">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-meta text-muted">
+      {/* One wrapping row of parts, ordered per width. On phones Score all pairs with the searched time and the order
+          control with the hidden lines, so the sources keep a row of their own; from sm the sources' row ends with
+          the order control. */}
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2.5 text-meta text-muted sm:gap-x-5">
         <CountStrip
+          className="order-1"
           counts={[
             { label: "postings", value: postings.length },
             { label: "scored", value: scored },
             { label: "unscored", value: unscored },
           ]}
         />
-        {onScoreAll && <ScoreAllButton count={unscored} onClick={onScoreAll} />}
-        {hiddenLines}
-        <span className="flex items-center gap-1 sm:ml-auto">
+        {onScoreAll && (
+          <span className="order-2">
+            <ScoreAllButton count={unscored} onClick={onScoreAll} />
+          </span>
+        )}
+        <span className="order-4 flex flex-wrap items-center gap-x-5 gap-y-2 empty:hidden sm:order-3">{hiddenLines}</span>
+        {/* No gap before the icon button: its own padding spaces it, and phones need the width for Score all beside it. */}
+        <span className="order-3 flex items-center sm:order-4 sm:ml-auto">
           Searched {ranAt}
           <IconButton
             variant="ghost"
@@ -585,47 +594,48 @@ function ResultsSummary({
             onClick={searching ? undefined : onSearchAgain}
           />
         </span>
+        <span aria-hidden="true" className="hidden basis-full sm:order-5 sm:block" />
+        {sources.length > 0 && (
+          <div className="order-6 flex min-w-0 basis-full items-center gap-2 sm:flex-1 sm:basis-0">
+            <span className="flex h-6 shrink-0 items-center gap-0.5">
+              By source
+              <Tooltip label="Postings shown from each source, after merging duplicates, out of the total the source reported. Reported totals can overlap and may include other countries.">
+                <button type="button" aria-label="About these counts" className="grid size-6 place-items-center rounded-full hover:bg-hover hover:text-ink">
+                  <Info size={14} aria-hidden />
+                </button>
+              </Tooltip>
+            </span>
+            {/* One row: it scrolls sideways on phones rather than wrap. */}
+            <ul aria-label="Postings by source" className="flex min-w-0 flex-1 gap-1.5 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden sm:flex-wrap [&>li]:shrink-0">
+              {shownSources.map(({ source, shown, reported, errors }) => (
+                <li
+                  key={source}
+                  className={cn(
+                    "inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs",
+                    // Failed needs action; a source that found nothing is only quiet.
+                    errors.length > 0 ? "border-danger-line bg-danger-surface text-error" : shown === 0 ? "border-dashed border-line-strong text-muted" : "border-line-card text-muted",
+                  )}
+                >
+                  {errors.length > 0 && <TriangleAlert size={12} role="img" aria-label="Failed" />}
+                  {SOURCE_INFO[source].name}
+                  <span className={cn("font-medium tabular-nums", shown === 0 && errors.length === 0 ? "text-muted" : "text-ink")}>{shown}</span>
+                  {reported !== null && <span className="tabular-nums">/ {reported.toLocaleString("en")}</span>}
+                </li>
+              ))}
+              {moreSources.length > 0 && (
+                <li>
+                  <Tooltip label={moreSources.map(sourceText).join(" · ")}>
+                    <button type="button" aria-label={`${moreSources.length} more: ${moreSources.map(sourceText).join(", ")}`} className="inline-flex h-6 items-center rounded-full border border-line-card px-2 text-xs text-muted hover:border-line-strong hover:text-ink">
+                      +{moreSources.length}
+                    </button>
+                  </Tooltip>
+                </li>
+              )}
+            </ul>
+          </div>
+        )}
+        {orderControl && <span className="order-5 ml-auto sm:order-7">{orderControl}</span>}
       </div>
-      {(sources.length > 0 || orderControl) && (
-        <div className="flex items-center gap-x-2 gap-y-2 sm:flex-wrap">
-          <span className={cn("flex h-6 shrink-0 items-center gap-0.5 text-meta text-muted", sources.length === 0 && "hidden")}>
-            <span className="max-sm:sr-only">By source</span>
-            <Tooltip label="Postings shown from each source, after merging duplicates, out of the total the source reported. Reported totals can overlap and may include other countries.">
-              <button type="button" aria-label="About these counts" className="grid size-6 place-items-center rounded-full hover:bg-hover hover:text-ink">
-                <Info size={14} aria-hidden />
-              </button>
-            </Tooltip>
-          </span>
-          {/* One row with the order control: it scrolls sideways on phones rather than wrap. */}
-          <ul aria-label="Postings by source" className="flex min-w-0 flex-1 gap-1.5 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden sm:flex-wrap [&>li]:shrink-0">
-            {shownSources.map(({ source, shown, reported, errors }) => (
-              <li
-                key={source}
-                className={cn(
-                  "inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs",
-                  // Failed needs action; a source that found nothing is only quiet.
-                  errors.length > 0 ? "border-danger-line bg-danger-surface text-error" : shown === 0 ? "border-dashed border-line-strong text-muted" : "border-line-card text-muted",
-                )}
-              >
-                {errors.length > 0 && <TriangleAlert size={12} role="img" aria-label="Failed" />}
-                {SOURCE_INFO[source].name}
-                <span className={cn("font-medium tabular-nums", shown === 0 && errors.length === 0 ? "text-muted" : "text-ink")}>{shown}</span>
-                {reported !== null && <span className="tabular-nums">/ {reported.toLocaleString("en")}</span>}
-              </li>
-            ))}
-            {moreSources.length > 0 && (
-              <li>
-                <Tooltip label={moreSources.map(sourceText).join(" · ")}>
-                  <button type="button" aria-label={`${moreSources.length} more: ${moreSources.map(sourceText).join(", ")}`} className="inline-flex h-6 items-center rounded-full border border-line-card px-2 text-xs text-muted hover:border-line-strong hover:text-ink">
-                    +{moreSources.length}
-                  </button>
-                </Tooltip>
-              </li>
-            )}
-          </ul>
-          <span className="ml-auto">{orderControl}</span>
-        </div>
-      )}
       {sources.flatMap(({ source, errors }) =>
         errors.map((error, index) => (
           <p key={`${source}:${index}`} role="alert" className="text-meta text-error">
@@ -653,13 +663,38 @@ export function StartButton({ starting, onClick }: { starting: boolean; onClick:
   );
 }
 
-/** A posting's text with its Markdown read, not shown: **bold** in bold, "# " headings bold, "- " and "* " items as bullets. */
+/**
+ * A posting's text with its Markdown read, not shown: **bold** in bold, "# " headings bold, and "- ", "* " and "• "
+ * items as bullets whose wrapped lines hang under their text. Lines between items keep their breaks (pre-line).
+ */
 function withEmphasis(text: string): ReactNode[] {
-  const plain = text
+  const bold = (part: string) => part.split(/\*\*(.+?)\*\*/g).map((piece, index) => (index % 2 === 1 ? <strong key={index} className="font-semibold">{piece}</strong> : piece));
+  const lines = text
     .replace(/^#{1,6}\s+(.+)$/gm, "**$1**")
-    .replace(/^\s*[-*]\s+/gm, "• ")
-    .replace(/(^|\s)#{1,6}\s+(?=\S)/g, "$1");
-  return plain.split(/\*\*(.+?)\*\*/g).map((part, index) => (index % 2 === 1 ? <strong key={index} className="font-semibold">{part}</strong> : part));
+    .replace(/(^|\s)#{1,6}\s+(?=\S)/g, "$1")
+    .split("\n");
+  const blocks: ReactNode[] = [];
+  let run: string[] = [];
+  const endRun = () => {
+    if (run.some((line) => line.trim())) blocks.push(<Fragment key={blocks.length}>{bold(run.join("\n"))}</Fragment>);
+    run = [];
+  };
+  for (const line of lines) {
+    const item = /^\s*[-*•]\s+(.*)$/.exec(line);
+    if (!item) {
+      run.push(line);
+      continue;
+    }
+    endRun();
+    blocks.push(
+      <span key={blocks.length} data-item className="flex gap-[0.4em]">
+        <span aria-hidden="true">•</span>
+        <span>{bold(item[1])}</span>
+      </span>,
+    );
+  }
+  endRun();
+  return blocks;
 }
 
 /** The posting as the server takes it back: without where it stands. */
@@ -825,7 +860,7 @@ function StateBadges({ state }: { state: PostingState }) {
 /** A posting's score (#208): its band, why it fits, and what gives pause. */
 function Fit({ fit }: { fit: PostingFit }) {
   return (
-    <div className="flex items-start gap-3.5 border-b border-line bg-surface px-5 py-4 sm:px-7">
+    <div className="flex items-start gap-3.5 border-b border-line px-5 py-4 sm:px-7">
       <ScoreRing score={fit.score} />
       <div className="flex min-w-0 flex-col gap-1.5 text-sm">
         <p className="font-medium">
@@ -997,7 +1032,7 @@ function PostingDetail({
 
       {/* The fit and the text scroll together, so the title and actions stay in view and a long fit can't squeeze the text
           away; focusable, so it scrolls from the keyboard too. */}
-      <div tabIndex={0} role="region" aria-label="Posting text" className="-mx-5 min-h-0 flex-1 scrollbar-subtle overflow-y-auto border-t border-line sm:-mx-7">
+      <div tabIndex={0} role="region" aria-label={state.score || scoring ? "Fit and posting text" : "Posting text"} className="-mx-5 min-h-0 flex-1 scrollbar-subtle overflow-y-auto border-t border-line sm:-mx-7">
         {scoring ? (
           <p role="status" className="px-5 pt-4 text-meta text-muted sm:px-7">
             {scoring.step ?? "Starting…"}
