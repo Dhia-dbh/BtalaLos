@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toast } from "@/components/toast";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { EMPTY_QUERY, type PostingState, type ShownPosting, type StoredSearch } from "@/lib/job-search/search";
 
 import {
@@ -80,7 +81,7 @@ const screenProps: ComponentProps<typeof JobsScreen> = {
 };
 
 function renderScreen(props: Partial<ComponentProps<typeof JobsScreen>> = {}) {
-  return render(<JobsScreen {...screenProps} {...props} />);
+  return render(<JobsScreen {...screenProps} {...props} />, { wrapper: TooltipProvider });
 }
 
 beforeEach(() => {
@@ -104,7 +105,6 @@ describe("the search form", () => {
 
   it("starts from the search it's given, and says which source it searches", () => {
     renderScreen();
-    expect(screen.getByText("Search selected sources and topics, inspect the evidence, then start an application.")).toBeInTheDocument();
     const form = screen.getByRole("search", { name: "Search postings" });
     expect(within(form).getByLabelText("What")).toHaveValue("product designer");
     expect(within(form).getByLabelText("Where")).toHaveValue("Hamburg");
@@ -181,7 +181,8 @@ describe("the search form", () => {
 describe("the results", () => {
   it("lists the postings and shows the first one's whole text", () => {
     renderScreen({ search: stored([posting("a", { salary: "EUR 70,000 a year", workMode: "REMOTE", employmentType: "CONTRACT", deadline: null }), posting("b")], "cursor:2") });
-    expect(screen.getByText("2 postings from JSearch, more to come · searched today at 14:32")).toBeInTheDocument();
+    expect(screen.getByText("Searched today at 14:32")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Postings by source" })).getByRole("listitem")).toHaveTextContent("JSearch2");
     const list = screen.getByRole("list", { name: "Postings" });
     const items = within(list).getAllByRole("button", { name: /^Designer/ });
     expect(items.map((item) => item.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
@@ -527,9 +528,16 @@ describe("the Saved and Dismissed views (E14-7)", () => {
 
 
 describe("clearing job scores and search cache", () => {
+  /** From the header's More actions menu, then the confirmation. */
+  const clearScores = async () => {
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Clear scores and search cache…" }));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Clear scores and search cache" }));
+  };
+
   it("clears from the page header and refreshes without starting a search", async () => {
     renderScreen();
-    await userEvent.click(screen.getByRole("button", { name: "Clear scores and search cache" }));
+    await clearScores();
     expect(clearScoresAndSearchCache).toHaveBeenCalledWith({});
     expect(router.refresh).toHaveBeenCalledOnce();
     expect(runJobSearch).not.toHaveBeenCalled();
@@ -539,7 +547,7 @@ describe("clearing job scores and search cache", () => {
     const scored = posting("a", { state: { ...state, score: { score: 90, reasons: ["Old profile"], redFlags: [] } } });
     const { rerender } = renderScreen({ search: stored([scored]) });
     expect(screen.getAllByRole("img", { name: "Score 90 of 100" }).length).toBeGreaterThan(0);
-    await userEvent.click(screen.getByRole("button", { name: "Clear scores and search cache" }));
+    await clearScores();
     rerender(<JobsScreen {...screenProps} search={stored([posting("a")])} />);
     expect(screen.queryByRole("img", { name: "Score 90 of 100" })).not.toBeInTheDocument();
   });
@@ -547,7 +555,7 @@ describe("clearing job scores and search cache", () => {
   it("keeps the page when clearing fails", async () => {
     vi.mocked(clearScoresAndSearchCache).mockResolvedValue({ ok: false, error: "Could not clear scores." });
     renderScreen();
-    await userEvent.click(screen.getByRole("button", { name: "Clear scores and search cache" }));
+    await clearScores();
     expect(router.refresh).not.toHaveBeenCalled();
   });
 });

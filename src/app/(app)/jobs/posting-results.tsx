@@ -1,20 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { X } from "lucide-react";
+import { AppWindow, Bookmark, BookmarkCheck, ExternalLink, EyeOff, Gauge, Info, Landmark, LoaderCircle, RefreshCw, TriangleAlert, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 
 import { ScoreRing } from "@/components/score-badge";
 import { linksAttribution, SourceAttribution } from "@/components/source-attribution";
 import { toast, toastResult } from "@/components/toast";
-import { Button, buttonClassName } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { IconButton, iconButtonClassName } from "@/components/ui/icon-button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { useJob } from "@/hooks/use-job";
 import { cancel } from "@/lib/jobs/actions";
 import { openPendingTab, sendPendingTab } from "@/lib/claude-tab";
 import { cn } from "@/lib/cn";
 import { fitBand, type PostingFit } from "@/lib/fit";
 import type { JobView } from "@/lib/jobs/runner";
-import { EMPLOYMENT_LABELS, postedAgo, postingFacts, postingKey, viewHref, WORK_MODE_LABELS, type FoundPosting, type PostingState, type ShownPosting, type StoredSearch } from "@/lib/job-search/search";
+import { EMPLOYMENT_LABELS, postedAgo, postingFacts, postingKey, viewHref, WORK_MODE_LABELS, type FoundPosting, type PostingState, type SearchCoverage, type ShownPosting, type StoredSearch } from "@/lib/job-search/search";
 import { arbeitsagenturPage, SOURCE_INFO } from "@/lib/job-search/sources";
 
 import { dismissFoundPosting, loadFullText, openPostingsInChrome, restorePosting, savePostingForLater, scorePostings, showMorePostings, startScoringPosting, unsavePosting } from "./actions";
@@ -337,56 +339,58 @@ export function PostingResults(props: PostingResultsProps) {
           : `No postings for “${searched.keywords}”${searched.place ? ` within ${searched.radiusKm} km of ${searched.place}` : ""}. Try a bigger radius or fewer words.`;
 
   return (
-    <div className="flex flex-wrap items-start gap-6 px-10 pb-16">
-      {Object.entries(scoring).map(([key, { jobId }]) =>
-        jobId ? <ScoreWatcher key={jobId} jobId={jobId} onChange={(job) => scoringChanged(key, job)} /> : null,
-      )}
-      <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-3">
-        <p className={cn("flex flex-wrap items-baseline gap-x-3 gap-y-1 text-meta text-muted", mode !== "search" && visible.length === 0 && "hidden")}>
-          <span>
-            {props.mode === "search"
-              ? `${plural(postings.length, "posting", "postings")} from ${(props.search.query.sources ?? [props.search.source]).map((source) => SOURCE_INFO[source].name).join(", ")}${next ? ", more to come" : ""} · searched ${props.search.ranAt}`
-              : mode === "saved"
+    <div className="flex flex-wrap items-start gap-x-6 gap-y-4 px-page pb-16">
+      {/* Across the whole width, above the posting even where that moves above the list. */}
+      <div className={cn("order-[-10000] basis-full", props.mode !== "search" && visible.length === 0 && "hidden")}>
+        {props.mode === "search" ? (
+          <ResultsSummary
+            postings={postings}
+            coverage={coverage}
+            ranAt={props.search.ranAt}
+            scored={postings.length - postings.filter((posting) => !posting.state.score).length}
+            unscored={unscored}
+            onScoreAll={!props.scoreInClaude && !scoringAll && unscored > 0 ? () => void scoreEvery() : undefined}
+            searching={props.searching}
+            onSearchAgain={props.onSearchAgain}
+            hiddenLines={
+              <>
+                {filteredOut > 0 && (
+                  <Link href={viewHref("filtered")} aria-label={`${plural(filteredOut, "posting", "postings")} below ${minScore} in Filtered`} className="leading-6 hover:text-ink">
+                    <span className="font-medium text-ink tabular-nums">{filteredOut}</span> below {minScore} · <span className="underline underline-offset-3">Show</span>
+                  </Link>
+                )}
+                {hidden > 0 && (
+                  <button
+                    type="button"
+                    aria-pressed={showDismissed}
+                    aria-label={`${hidden === 1 ? "1 dismissed posting hidden" : `${hidden} dismissed postings hidden`} · ${showDismissed ? "Hide" : "Show"}`}
+                    onClick={() => setShowDismissed(!showDismissed)}
+                    className="leading-6 hover:text-ink"
+                  >
+                    <span className="font-medium text-ink tabular-nums">{hidden}</span> dismissed · <span className="underline underline-offset-3">{showDismissed ? "Hide" : "Show"}</span>
+                  </button>
+                )}
+              </>
+            }
+          />
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-meta text-muted">
+            <p>
+              {mode === "saved"
                 ? plural(visible.length, "saved posting", "saved postings")
                 : mode === "filtered"
                   ? `${plural(visible.length, "posting", "postings")} scored below ${minScore}, kept out of your searches`
                   : `${plural(visible.length, "dismissed posting", "dismissed postings")}, kept out of your searches`}
-          </span>
-          {props.mode === "search" && (
-            <button
-              type="button"
-              onClick={props.searching ? undefined : props.onSearchAgain}
-              aria-disabled={props.searching || undefined}
-              className="underline underline-offset-3 hover:text-ink aria-disabled:text-faint"
-            >
-              Search again
-            </button>
-          )}
-          {!props.scoreInClaude && !scoringAll && unscored > 0 && (
-            <button type="button" onClick={() => void scoreEvery()} className="underline underline-offset-3 hover:text-ink">
-              Score all unscored ({unscored})
-            </button>
-          )}
-          {hidden > 0 && (
-            <button
-              type="button"
-              aria-pressed={showDismissed}
-              onClick={() => setShowDismissed(!showDismissed)}
-              className="underline-offset-3 hover:text-ink aria-pressed:text-ink aria-pressed:underline"
-            >
-              {hidden === 1 ? "1 dismissed posting hidden" : `${hidden} dismissed postings hidden`} · {showDismissed ? "Hide" : "Show"}
-            </button>
-          )}
-          {filteredOut > 0 && (
-            <Link href={viewHref("filtered")} className="underline-offset-3 hover:text-ink hover:underline">
-              {plural(filteredOut, "posting", "postings")} below {minScore} in Filtered
-            </Link>
-          )}
-        </p>
-
+            </p>
+            {!props.scoreInClaude && !scoringAll && unscored > 0 && <ScoreAllButton count={unscored} onClick={() => void scoreEvery()} />}
+          </div>
+        )}
+      </div>
+      {Object.entries(scoring).map(([key, { jobId }]) =>
+        jobId ? <ScoreWatcher key={jobId} jobId={jobId} onChange={(job) => scoringChanged(key, job)} /> : null,
+      )}
+      <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-3">
         {scoringAll && <ScoreAllProgress {...scoringAll} onStop={stopScoringAll} />}
-
-        {coverage.length > 0 && <details className="rounded-control border border-line p-3 text-sm" open={coverage.some((entry) => entry.error)}><summary className="cursor-pointer">Search coverage and source totals</summary><p className="my-2 text-muted">Loaded counts are before cross-source deduplication. Source totals can overlap and may precede local country filtering. They are not counts of verified suitable vacancies.</p><ul className="flex flex-col gap-2">{coverage.map((entry) => <li key={`${entry.source}:${entry.keywords}`}>{SOURCE_INFO[entry.source].name} · {entry.keywords || "All postings"}: {entry.loaded} loaded{entry.total !== undefined ? ` / ${entry.total.toLocaleString()} reported by source` : " · total not supplied"}{entry.error && <p role="alert" className="text-error">{entry.error}</p>}</li>)}</ul></details>}
         {visible.length === 0 ? (
           <div className="rounded-panel border border-line-card bg-card px-5 py-9 text-center text-sm text-muted">{empty}</div>
         ) : (
@@ -481,6 +485,119 @@ function ScoreAllProgress({ total, done, failed, stopping, onStop }: { total: nu
   );
 }
 
+function ScoreAllButton({ count, onClick }: { count: number; onClick: () => void }) {
+  return (
+    <Button size="sm" variant="secondary" onClick={onClick}>
+      <Gauge size={15} aria-hidden />
+      Score all unscored ({count})
+    </Button>
+  );
+}
+
+/** What a search found, in numbers: totals, what's hidden, and how many came from each source. */
+function ResultsSummary({
+  postings,
+  coverage,
+  ranAt,
+  scored,
+  unscored,
+  onScoreAll,
+  searching,
+  onSearchAgain,
+  hiddenLines,
+}: {
+  postings: ShownPosting[];
+  coverage: SearchCoverage;
+  ranAt: string;
+  scored: number;
+  unscored: number;
+  /** Absent while Score all can't run. */
+  onScoreAll?: () => void;
+  searching: boolean;
+  onSearchAgain: () => void;
+  /** "16 below 65 · Show" and "1 dismissed · Show". */
+  hiddenLines: ReactNode;
+}) {
+  const sources = [...new Set([...postings.map((posting) => posting.source), ...coverage.map((entry) => entry.source)])]
+    .map((source) => {
+      const entries = coverage.filter((entry) => entry.source === source);
+      const totals = entries.flatMap((entry) => (entry.total === undefined ? [] : [entry.total]));
+      return {
+        source,
+        shown: postings.filter((posting) => posting.source === source).length,
+        reported: totals.length > 0 ? totals.reduce((sum, total) => sum + total, 0) : null,
+        errors: entries.flatMap((entry) => (entry.error ? [entry.error] : [])),
+      };
+    })
+    .sort((a, b) => b.shown - a.shown);
+
+  return (
+    <div className="flex flex-col gap-2.5 border-b border-line pb-3.5">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-meta text-muted">
+        <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          {(
+            [
+              ["postings", postings.length],
+              ["scored", scored],
+              ["unscored", unscored],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label} className="flex items-baseline gap-1">
+              <dt>{label}</dt>
+              <dd className="order-first text-field font-semibold text-ink tabular-nums">{value.toLocaleString("en")}</dd>
+            </div>
+          ))}
+        </dl>
+        {onScoreAll && <ScoreAllButton count={unscored} onClick={onScoreAll} />}
+        {hiddenLines}
+        <span className="ml-auto flex items-center gap-1">
+          Searched {ranAt}
+          <IconButton
+            variant="ghost"
+            size="sm"
+            label="Search again"
+            icon={<RefreshCw size={15} aria-hidden className={cn(searching && "motion-safe:animate-spin")} />}
+            aria-disabled={searching || undefined}
+            onClick={searching ? undefined : onSearchAgain}
+          />
+        </span>
+      </div>
+      {sources.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <ul aria-label="Postings by source" className="flex flex-wrap gap-1.5">
+            {sources.map(({ source, shown, reported, errors }) => (
+              <li
+                key={source}
+                className={cn(
+                  "inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs",
+                  errors.length > 0 ? "border-danger-line bg-danger-surface text-error" : "border-line-card text-muted",
+                )}
+              >
+                {errors.length > 0 && <TriangleAlert size={12} role="img" aria-label="Failed" />}
+                {SOURCE_INFO[source].name}
+                <span className="font-medium text-ink tabular-nums">{shown}</span>
+                {reported !== null && <span className="tabular-nums">/ {reported.toLocaleString("en")}</span>}
+              </li>
+            ))}
+          </ul>
+          <Tooltip label="Postings shown from each source, after merging duplicates, out of the total the source reported. Reported totals can overlap and may include other countries.">
+            <button type="button" aria-label="About these counts" className="grid size-6 place-items-center rounded-full text-muted hover:bg-hover hover:text-ink">
+              <Info size={14} aria-hidden />
+            </button>
+          </Tooltip>
+        </div>
+      )}
+      {sources.flatMap(({ source, errors }) =>
+        errors.map((error, index) => (
+          <p key={`${source}:${index}`} role="alert" className="text-meta text-error">
+            {SOURCE_INFO[source].name}: {error}
+          </p>
+        )),
+      )}
+    </div>
+  );
+}
+
 /** Follows a posting's scoring job (#208). */
 function ScoreWatcher({ jobId, onChange }: { jobId: string; onChange: (job: JobView<PostingFit>) => void }) {
   useJob<PostingFit>(jobId, 0, onChange);
@@ -502,9 +619,6 @@ function withoutState(posting: ShownPosting): FoundPosting {
   void state;
   return found;
 }
-
-/** The Score pill on an unscored posting in the list, and the room the card keeps for it. */
-const pill = "inline-flex h-6 items-center rounded-full border px-2 text-xs";
 
 function PostingList({
   postings,
@@ -561,7 +675,7 @@ function PostingList({
         const key = postingKey(posting);
         const current = key === selectedKey;
         const title = posting.title || "Untitled posting";
-        const pillLabel = scoring[key] ? "Scoring…" : "Score";
+        const scoreLabel = scoring[key] ? "Scoring…" : "Score";
         return (
           <li key={key} className={cn("group relative", posting.state.dismissed && "opacity-60")}>
             <button
@@ -570,23 +684,16 @@ function PostingList({
               aria-pressed={current}
               onClick={() => onSelect(key, { reveal: true })}
               className={cn(
-                "flex h-full w-full items-center gap-3 rounded-card border bg-card py-3.5 pr-4 pl-11 text-left group-hover:border-line-strong",
+                "flex h-full w-full items-start gap-3 rounded-card border bg-card py-3.5 pr-4 pl-11 text-left group-hover:border-line-strong",
                 current ? "border-primary bg-selected shadow-[0_0_0_1px_var(--color-primary)]" : "border-line-card",
               )}
             >
-              <span className="flex min-w-0 flex-1 flex-col gap-1 self-start">
-                <span className="flex items-start justify-between gap-3">
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="flex flex-wrap items-start gap-x-2 gap-y-1">
                   <span className="text-field font-medium text-pretty">{title}</span>
-                  <span className="flex shrink-0 items-center gap-1.5">
-                    <StateBadges state={posting.state} />
-                    {!posting.state.score && (
-                      <span aria-hidden className={cn(pill, "invisible")}>
-                        {pillLabel}
-                      </span>
-                    )}
-                  </span>
+                  <StateBadges state={posting.state} />
                 </span>
-                <span className="text-meta text-muted">{[posting.company, posting.place].filter(Boolean).join(" · ")}</span>
+                <span className="line-clamp-1 text-meta text-muted">{[posting.company, posting.place].filter(Boolean).join(" · ")}</span>
                 <PostingChips posting={posting} />
                 <span className="flex items-center justify-between gap-3">
                   <span className="min-w-0 truncate text-xs text-muted">
@@ -595,7 +702,8 @@ function PostingList({
                   <SourceAttribution source={posting.source} url={posting.url} placeholder />
                 </span>
               </span>
-              {posting.state.score && <ScoreRing score={posting.state.score.score} />}
+              {/* The score's corner: the ring, or room for the Score button that lies over it. */}
+              {posting.state.score ? <ScoreRing score={posting.state.score.score} /> : <span aria-hidden className="size-11 shrink-0" />}
             </button>
             {/* A button can't hold a checkbox either: it lies over the room the card keeps on the left, with a hit area the height of the title. */}
             <label className="absolute top-px left-px flex size-11 cursor-pointer items-center justify-center rounded-l-card pt-px">
@@ -608,26 +716,22 @@ function PostingList({
                 className="m-0 size-4 cursor-pointer accent-primary"
               />
             </label>
-            {/* A button can't hold another, so the pill lies over the room the card keeps for it, with the card's border and padding. */}
+            {/* A button can't hold another, so Score lies over the score's corner, inside the card's border and padding. */}
             {!posting.state.score && (
-              <span className="pointer-events-none absolute inset-0 flex items-start justify-end border border-transparent px-4 py-3.5">
-                <button
-                  type="button"
-                  aria-label={`${pillLabel} “${title}”`}
+              <span className="pointer-events-none absolute top-[15px] right-[17px] grid size-11 place-items-center">
+                <IconButton
+                  className="pointer-events-auto border-dashed"
+                  label={`${scoreLabel} “${title}”`}
+                  tooltip={scoring[key] ? "Scoring…" : "Score against your profile"}
+                  icon={scoring[key] ? <LoaderCircle size={17} aria-hidden className="motion-safe:animate-spin" /> : <Gauge size={17} aria-hidden />}
                   aria-disabled={scoring[key] ? true : undefined}
                   onClick={scoring[key] ? undefined : () => onScore(posting)}
-                  className={cn(
-                    pill,
-                    "pointer-events-auto border-dashed border-line-strong text-muted hover:border-muted hover:text-ink aria-disabled:cursor-default aria-disabled:hover:border-line-strong aria-disabled:hover:text-muted motion-safe:aria-disabled:animate-pulse",
-                  )}
-                >
-                  {pillLabel}
-                </button>
+                />
               </span>
             )}
             {/* Adzuna's label is a link, so it lies over room the card keeps too (E14-2). */}
             {linksAttribution(posting.source) && (
-              <span className={cn("pointer-events-none absolute inset-0 flex items-end justify-end border border-transparent px-4 py-3.5", posting.state.score && "pr-[72px]")}>
+              <span className="pointer-events-none absolute inset-0 flex items-end justify-end border border-transparent py-3.5 pr-[72px] pl-4">
                 <SourceAttribution source={posting.source} url={posting.url} className="pointer-events-auto" />
               </span>
             )}
@@ -762,17 +866,9 @@ function PostingDetail({
     <section
       ref={ref}
       aria-labelledby={headingId}
-      className="relative flex min-w-0 flex-[999_1_420px] scroll-mt-[121px] flex-col gap-4 rounded-panel border border-line-card bg-card p-7 max-lg:order-first max-lg:max-h-[75vh] lg:sticky lg:top-[121px] lg:max-h-[calc(100dvh-145px)]"
+      className="relative flex min-w-0 flex-[999_1_420px] scroll-mt-[121px] flex-col gap-4 rounded-panel border border-line-card bg-card p-5 max-lg:order-first max-lg:max-h-[75vh] sm:p-7 lg:sticky lg:top-[121px] lg:max-h-[calc(100dvh-145px)]"
     >
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Close posting"
-        title="Close posting"
-        className="absolute top-4 right-4 grid size-9 place-items-center rounded-control text-muted hover:bg-hover hover:text-ink"
-      >
-        <X size={18} aria-hidden />
-      </button>
+      <IconButton variant="ghost" label="Close posting" icon={<X size={18} aria-hidden />} onClick={onClose} className="absolute top-4 right-4" />
       <div className="flex flex-col gap-1.5 pr-10">
         <h2 id={headingId} className="font-serif text-section text-pretty">
           {posting.title || "Untitled posting"}
@@ -794,41 +890,59 @@ function PostingDetail({
 
       <div className="flex flex-wrap items-center gap-2">
         {children}
-        {state.dismissed ? (
+        {state.dismissed && (
           <Button variant="secondary" size="sm" onClick={onRestore}>
             Bring back
           </Button>
-        ) : (
-          <Button variant="secondary" size="sm" aria-pressed={state.saved} onClick={state.saved ? onUnsave : onSave}>
-            {state.saved ? "Saved" : "Save"}
-          </Button>
         )}
-        {posting.url && (
-          <Button variant="secondary" size="sm" aria-disabled={opening || undefined} onClick={opening ? undefined : onOpen}>
-            {opening ? "Opening…" : "Open in Chrome"}
-          </Button>
-        )}
-        {posting.url && (
-          <a href={posting.url} target="_blank" rel="noopener noreferrer" className={buttonClassName("secondary", "sm")}>
-            Open posting<span aria-hidden>↗</span>
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        )}
-        {/* A BA posting with a link of its own still links to its ad on arbeitsagentur.de (#223). */}
-        {sourcePage && sourcePage !== posting.url && (
-          <a href={sourcePage} target="_blank" rel="noopener noreferrer" className={buttonClassName("secondary", "sm")}>
-            On arbeitsagentur.de<span aria-hidden>↗</span>
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        )}
-        <Button variant="secondary" size="sm" aria-disabled={scoring ? true : undefined} onClick={scoring ? undefined : onScore}>
-          {scoring ? "Scoring…" : state.score ? "Score again" : "Score"}
-        </Button>
-        {!state.dismissed && (
-          <Button variant="secondary" size="sm" onClick={onDismiss}>
-            Dismiss
-          </Button>
-        )}
+        <span className="flex flex-wrap items-center gap-1.5">
+          {!state.dismissed && (
+            <IconButton
+              size="sm"
+              label={state.saved ? "Saved" : "Save"}
+              tooltip={state.saved ? "Saved. Click to remove" : "Save for later"}
+              aria-pressed={state.saved}
+              icon={state.saved ? <BookmarkCheck size={16} aria-hidden /> : <Bookmark size={16} aria-hidden />}
+              onClick={state.saved ? onUnsave : onSave}
+            />
+          )}
+          {posting.url && (
+            <IconButton
+              size="sm"
+              label="Open in Chrome"
+              tooltip={opening ? "Opening…" : "Open in the shared Chrome"}
+              icon={opening ? <LoaderCircle size={16} aria-hidden className="motion-safe:animate-spin" /> : <AppWindow size={16} aria-hidden />}
+              aria-disabled={opening || undefined}
+              onClick={opening ? undefined : onOpen}
+            />
+          )}
+          {posting.url && (
+            <Tooltip label="Open posting">
+              <a href={posting.url} target="_blank" rel="noopener noreferrer" aria-label="Open posting (opens in a new tab)" className={iconButtonClassName("outline", "sm", "hover:text-ink")}>
+                <ExternalLink size={16} aria-hidden />
+              </a>
+            </Tooltip>
+          )}
+          {/* A BA posting with a link of its own still links to its ad on arbeitsagentur.de (#223). */}
+          {sourcePage && sourcePage !== posting.url && (
+            <Tooltip label="On arbeitsagentur.de">
+              <a href={sourcePage} target="_blank" rel="noopener noreferrer" aria-label="On arbeitsagentur.de (opens in a new tab)" className={iconButtonClassName("outline", "sm", "hover:text-ink")}>
+                <Landmark size={16} aria-hidden />
+              </a>
+            </Tooltip>
+          )}
+          <IconButton
+            size="sm"
+            label={scoring ? "Scoring…" : state.score ? "Score again" : "Score"}
+            tooltip={scoring ? "Scoring…" : state.score ? "Score again" : "Score against your profile"}
+            icon={scoring ? <LoaderCircle size={16} aria-hidden className="motion-safe:animate-spin" /> : <Gauge size={16} aria-hidden />}
+            aria-disabled={scoring ? true : undefined}
+            onClick={scoring ? undefined : onScore}
+          />
+          {!state.dismissed && (
+            <IconButton size="sm" label="Dismiss" tooltip="Dismiss: keep it out of your searches" icon={<EyeOff size={16} aria-hidden />} onClick={onDismiss} />
+          )}
+        </span>
       </div>
 
       {scoring ? (

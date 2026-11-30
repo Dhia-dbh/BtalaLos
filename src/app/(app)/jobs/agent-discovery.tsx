@@ -49,18 +49,17 @@ export function AgentDiscovery({ boards, initialKeywords, initialCountry }: { bo
   };
 
   return (
-    <details className="mx-10 mb-5 rounded-panel border border-line bg-card p-5">
-      <summary className="cursor-pointer text-sm font-medium">Ask the research agent to search job boards</summary>
+    <>
       {jobId && <DiscoveryWatcher jobId={jobId} onChange={changed} />}
       <form
-        className="mt-3 flex flex-col gap-3"
+        className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           void start();
         }}
       >
         <p className="text-sm text-muted">
-          Your host CLI agent (Settings → Job search → Research agent) searches these boards like a person would, never LinkedIn. Btalalos then opens each posting it reports and keeps only the ones whose page it can check, with the employer&apos;s own publish date where the board has one. It takes a few minutes.
+          Your host CLI agent searches these boards like a person would, never LinkedIn. Btalalos keeps only the postings whose page it can check. Takes a few minutes. Set it up in Settings → Job search.
         </p>
         <Input label="What to look for" value={keywords} maxLength={200} required placeholder="python developer" onChange={(event) => setKeywords(event.target.value)} />
         <div className="flex flex-wrap gap-3">
@@ -87,7 +86,7 @@ export function AgentDiscovery({ boards, initialKeywords, initialCountry }: { bo
           </p>
         )}
       </form>
-    </details>
+    </>
   );
 }
 

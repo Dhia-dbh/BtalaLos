@@ -1,8 +1,9 @@
 "use client";
 
+import { Bot, Ellipsis, Globe, Info, Search, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useId, useState, useTransition, type FormEvent, type ReactNode } from "react";
 
 import { ArbeitsagenturNote } from "@/components/arbeitsagentur-note";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,6 +14,10 @@ import { SearchInterests } from "./search-interests";
 import { PageHeader } from "@/components/page-header";
 import { toast, toastResult } from "@/components/toast";
 import { Button, buttonClassName } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import type { Country } from "@/lib/job-search/countries";
 import {
@@ -69,6 +74,8 @@ export type JobsScreenProps = {
 
 const SETTINGS_HREF = "/settings?section=jobs";
 
+type Tool = "interests" | "agent" | "web";
+
 /** Find jobs (E14-6, E14-7, E14-10): the search form and a kept search's postings, past searches, or the postings kept from them. */
 export function JobsScreen({
   source,
@@ -100,18 +107,55 @@ export function JobsScreen({
   });
   // A search that didn't work, with what was asked, for Try again.
   const [failed, setFailed] = useState<{ problem: Problem; query: SearchQuery } | null>(null);
+  // The search tool open under the tabs, one at a time.
+  const [tool, setTool] = useState<Tool | null>(null);
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  const toolPanelId = useId();
+  const tools: { id: Tool; label: string; icon: LucideIcon; panel: ReactNode }[] = [
+    ...(source ? [{ id: "interests" as const, label: "Interests", icon: SlidersHorizontal, panel: <SearchInterests initial={interests} /> }] : []),
+    { id: "agent", label: "Research agent", icon: Bot, panel: <AgentDiscovery boards={discoveryBoards} initialKeywords={query.keywords} initialCountry={query.country} /> },
+    { id: "web", label: "Web discovery", icon: Globe, panel: <WebDiscovery /> },
+  ];
+  const openTool = view === "search" ? tools.find((entry) => entry.id === tool) : undefined;
   const header = (
     <>
       <PageHeader
         title="Find jobs"
         actions={
-          <Button variant="secondary" size="sm" onClick={clearScoresAndCache} disabled={pending || clearing}>
-            {clearing ? "Clearing…" : "Clear scores and search cache"}
-          </Button>
+          <>
+            {view === "search" &&
+              tools.map(({ id, label, icon: Icon }) => (
+                <Button key={id} variant="secondary" size="sm" aria-expanded={tool === id} aria-controls={tool === id ? toolPanelId : undefined} onClick={() => setTool(tool === id ? null : id)} className="aria-expanded:border-primary aria-expanded:bg-selected">
+                  <Icon size={15} aria-hidden />
+                  <span className="max-sm:sr-only">{label}</span>
+                </Button>
+              ))}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton size="sm" label="More actions" icon={<Ellipsis size={16} aria-hidden />} disabled={pending || clearing} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem onSelect={() => setConfirmingClear(true)}>{clearing ? "Clearing…" : "Clear scores and search cache…"}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <ConfirmDialog
+              open={confirmingClear}
+              onOpenChange={setConfirmingClear}
+              title="Clear scores and search cache?"
+              description="Every fit score is deleted, and the next search asks the sources again instead of using cached results. Saved and dismissed postings stay."
+              confirmLabel="Clear scores and search cache"
+              onConfirm={clearScoresAndCache}
+            />
+          </>
         }
-        description="Search selected sources and topics, inspect the evidence, then start an application."
       />
       <ViewTabs view={view} counts={counts} />
+      {openTool && (
+        <section id={toolPanelId} aria-label={openTool.label} className="relative mx-page mb-6 rounded-panel border border-line-card bg-card p-5 pr-14">
+          <IconButton variant="ghost" size="sm" label={`Close ${openTool.label.toLowerCase()}`} icon={<X size={16} aria-hidden />} onClick={() => setTool(null)} className="absolute top-3 right-3" />
+          {openTool.panel}
+        </section>
+      )}
     </>
   );
 
@@ -138,8 +182,6 @@ export function JobsScreen({
       <>
         {header}
         <NoSource />
-        <AgentDiscovery boards={discoveryBoards} initialKeywords={query.keywords} initialCountry={query.country} />
-        <WebDiscovery />
       </>
     );
   }
@@ -166,10 +208,7 @@ export function JobsScreen({
   return (
     <>
       {header}
-      {arbeitsagenturNote && <ArbeitsagenturNote accepted={false} onAccept={acceptArbeitsagentur} className="mx-10 mb-5 max-w-[760px]" />}
-      <SearchInterests initial={interests} />
-      <AgentDiscovery boards={discoveryBoards} initialKeywords={query.keywords} initialCountry={query.country} />
-      <WebDiscovery />
+      {arbeitsagenturNote && <ArbeitsagenturNote accepted={false} onAccept={acceptArbeitsagentur} className="mx-page mb-5 max-w-[760px]" />}
       <SearchForm source={source} availableSources={availableSources ?? [source]} countries={countries} query={query} pending={pending} onSearch={run} />
       {/* Announces each new set of results; the list itself is replaced. */}
       <p role="status" className="sr-only">
@@ -190,7 +229,7 @@ export function JobsScreen({
             searching={pending}
           />
         ) : (
-          <p className="px-10 pb-16 text-sm text-muted">
+          <p className="px-page pb-16 text-sm text-muted">
             {missingSearch
               ? "That search is no longer kept. Search again, or open one from Past searches."
               : "Search for a role, a skill or a company. Every search is kept with what it found, so you can come back to it without spending another search."}
@@ -219,6 +258,8 @@ function SearchForm({
   const [form, setForm] = useState<SearchQuery>({ ...query, requireAllTerms: query.requireAllTerms ?? false });
   const [alternativeText, setAlternativeText] = useState((query.alternatives ?? []).join("\n"));
   const [errors, setErrors] = useState<{ keywords?: string; country?: string }>({});
+  // Open from the start when the search uses what's in it.
+  const [moreOptions, setMoreOptions] = useState(Boolean(query.alternatives?.length || query.requireAllTerms));
   // Back and forward change the URL's search; the form follows.
   const [shown, setShown] = useState(query);
   if (searchHref(query) !== searchHref(shown)) {
@@ -246,27 +287,55 @@ function SearchForm({
     onSearch({ ...form, alternatives, keywords: form.keywords.trim(), place: form.place.trim() });
   };
 
+  const toggleSource = (source: SearchSource, on: boolean) => {
+    const sources = on ? [...selectedSources, source] : selectedSources.filter((entry) => entry !== source);
+    if (sources.length) set({ sources });
+  };
+
   return (
-    <form
-      role="search"
-      aria-label="Search postings"
-      noValidate
-      onSubmit={submit}
-      className="mx-10 mb-7 grid grid-cols-1 items-start gap-x-4 gap-y-4 rounded-panel border border-line-card bg-card p-6 sm:grid-cols-2 lg:grid-cols-[2fr_1.5fr_1.3fr_1fr_1fr]"
-    >
-      <SearchFields value={form} onChange={set} source={filterSource} allowAllCountries={selectedSources.every((source) => source === "FREEHIRE")} countries={countries} errors={errors} />
-      <div className="flex flex-col gap-3 sm:col-span-2 lg:col-span-5">
-        <Textarea label="Alternative searches" rows={2} value={alternativeText} onChange={(event) => setAlternativeText(event.target.value)} hint="Up to two additional queries, one per line. Each runs separately with the same filters. Short topic queries usually retrieve more useful results than a long mixed keyword list." />
-        <fieldset className="flex flex-wrap gap-4"><legend className="mb-2 text-sm font-medium">Search sources</legend>{availableSources.map((selected) => <Checkbox key={selected} label={SOURCE_INFO[selected].name} checked={(form.sources ?? [source]).includes(selected)} onChange={(event) => { const sources = event.target.checked ? [...(form.sources ?? [source]), selected] : (form.sources ?? [source]).filter((entry) => entry !== selected); if (sources.length) set({ sources }); }} />)}</fieldset>
-        <p className="text-sm text-muted">Add source credentials in Settings → Job search. Each search or Show more requests one page per selected source and query: at most 24 requests. Results are merged by URL; source failures stay visible. Freehire supports city searches without a radius.</p>
-        {(form.sources ?? [source]).includes("FREEHIRE") && <Checkbox label="Require every keyword in Freehire" checked={Boolean(form.requireAllTerms)} onChange={(event) => set({ requireAllTerms: event.target.checked })} hint="Freehire otherwise drops trailing words when matches are sparse. Required words may occur anywhere in the posting; this is not exact-phrase matching." />}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-4 sm:col-span-2 lg:col-span-5">
-        <RemoteOnlyField value={form} onChange={set} source={source} />
-        <Button type="submit" aria-disabled={pending || undefined}>
+    <form role="search" aria-label="Search postings" noValidate onSubmit={submit} className="mx-page mb-6 flex flex-col gap-4 rounded-panel border border-line-card bg-card p-4 sm:p-5">
+      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_minmax(6.5rem,0.9fr)_minmax(9rem,1.1fr)_auto]">
+        <SearchFields value={form} onChange={set} source={filterSource} allowAllCountries={selectedSources.every((source) => source === "FREEHIRE")} countries={countries} errors={errors} />
+        <Button type="submit" size="lg" aria-disabled={pending || undefined} className="sm:col-span-2 lg:col-span-1 lg:mt-[25px]">
+          <Search size={16} aria-hidden />
           {pending ? "Searching…" : "Search"}
         </Button>
       </div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <fieldset className="min-w-0">
+          <legend className="sr-only">Search sources</legend>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span aria-hidden className="flex items-center gap-1 text-label font-medium">
+              Sources
+            </span>
+            {availableSources.map((entry) => (
+              <Checkbox key={entry} label={SOURCE_INFO[entry].name} checked={selectedSources.includes(entry)} onChange={(event) => toggleSource(entry, event.target.checked)} />
+            ))}
+            <Tooltip label="Each search asks every selected source for one page per query, 24 requests at most. Results are merged by URL. Add keys in Settings → Job search.">
+              <button type="button" aria-label="About sources" className="grid size-6 place-items-center rounded-full text-muted hover:bg-hover hover:text-ink">
+                <Info size={14} aria-hidden />
+              </button>
+            </Tooltip>
+          </div>
+        </fieldset>
+        <RemoteOnlyField value={form} onChange={set} source={source} />
+        <button type="button" aria-expanded={moreOptions} onClick={() => setMoreOptions(!moreOptions)} className="text-sm leading-6 text-muted underline underline-offset-3 hover:text-ink">
+          {moreOptions ? "Fewer options" : "More options"}
+        </button>
+      </div>
+      {moreOptions && (
+        <div className="grid gap-4 border-t border-line pt-4 lg:grid-cols-2">
+          <Textarea label="Alternative searches" rows={2} value={alternativeText} onChange={(event) => setAlternativeText(event.target.value)} hint="Up to two more queries, one per line, with the same filters. Short topics find more than long keyword lists." />
+          {selectedSources.includes("FREEHIRE") && (
+            <Checkbox
+              label="Require every keyword in Freehire"
+              checked={Boolean(form.requireAllTerms)}
+              onChange={(event) => set({ requireAllTerms: event.target.checked })}
+              hint="Otherwise Freehire drops trailing words when matches are few. Words may appear anywhere; this isn't phrase matching."
+            />
+          )}
+        </div>
+      )}
     </form>
   );
 }
@@ -284,7 +353,7 @@ function ViewTabs({ view, counts }: { view: JobsView; counts: Counts }) {
     { view: "filtered", label: "Filtered", href: viewHref("filtered"), count: counts.filtered },
   ] as const;
   return (
-    <nav aria-label="Find jobs views" className="flex flex-wrap gap-1.5 px-10 pb-[18px]">
+    <nav aria-label="Find jobs views" className="flex flex-wrap gap-1.5 px-page pb-[18px]">
       {tabs.map((tab) => (
         <Link
           key={tab.view}
@@ -306,7 +375,7 @@ function ViewTabs({ view, counts }: { view: JobsView; counts: Counts }) {
 /** Before a source is chosen: where to set one up. */
 function NoSource() {
   return (
-    <div className="mx-10 mb-16 flex max-w-[640px] flex-col items-start gap-3 rounded-panel border border-line-card bg-card px-7 py-7">
+    <div className="mx-page mb-16 flex max-w-[640px] flex-col items-start gap-3 rounded-panel border border-line-card bg-card px-7 py-7">
       <h2 className="font-serif text-section">Choose where to search</h2>
       <p className="text-sm text-muted">
         Find jobs searches one job source for you, such as JSearch (LinkedIn, Indeed and more) or Adzuna. Pick one in Settings. Until then,
@@ -323,7 +392,7 @@ function NoSource() {
 function SearchProblem({ problem, message, onRetry }: { problem: Problem["problem"]; message: string; onRetry: () => void }) {
   const toSettings = problem === "no-key" || problem === "key" || problem === "country" || problem === "changed" || problem === "off";
   return (
-    <div role="alert" className="mx-10 mb-16 flex max-w-[640px] flex-col items-start gap-3 rounded-panel border border-line-card bg-card px-7 py-6">
+    <div role="alert" className="mx-page mb-16 flex max-w-[640px] flex-col items-start gap-3 rounded-panel border border-line-card bg-card px-7 py-6">
       <p className="text-sm">{message}</p>
       {toSettings ? (
         <Link href={SETTINGS_HREF} className={buttonClassName("secondary", "sm")}>

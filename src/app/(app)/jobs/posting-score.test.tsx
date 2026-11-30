@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toast } from "@/components/toast";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import type { PostingFit } from "@/lib/fit";
 import type { JobView } from "@/lib/jobs/runner";
 import type { ShownPosting } from "@/lib/job-search/search";
@@ -57,7 +58,7 @@ const posting = (id: string, score: PostingFit | null = null): ShownPosting => (
   complete: true,
   state: { postingId: "row", saved: true, dismissed: false, opened: false, applicationId: null, applied: false, score },
 });
-const open = (postings: ShownPosting[]) => render(<PostingResults mode="saved" postings={postings} today="2026-10-20T10:00:00.000Z" />);
+const open = (postings: ShownPosting[]) => render(<PostingResults mode="saved" postings={postings} today="2026-10-20T10:00:00.000Z" />, { wrapper: TooltipProvider });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -137,7 +138,7 @@ describe("Score in Claude (#221)", () => {
     const tab = { closed: false, opener: {}, location: { href: "about:blank" }, close: vi.fn() };
     const windowOpen = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
     vi.mocked(startScoringPosting).mockResolvedValueOnce({ ok: true, data: { handoff: "https://claude.ai/new?q=score" } });
-    render(<PostingResults mode="saved" postings={[posting("a")]} today="2026-10-20T10:00:00.000Z" scoreInClaude />);
+    render(<PostingResults mode="saved" postings={[posting("a")]} today="2026-10-20T10:00:00.000Z" scoreInClaude />, { wrapper: TooltipProvider });
     await user.click(screen.getByRole("button", { name: "Score" }));
     expect(windowOpen).toHaveBeenCalledWith("about:blank", "_blank");
     expect(tab.location.href).toBe("https://claude.ai/new?q=score");
@@ -151,7 +152,7 @@ describe("Score in Claude (#221)", () => {
     const user = userEvent.setup();
     const tab = { closed: false, opener: {}, location: { href: "about:blank" }, close: vi.fn() };
     const windowOpen = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
-    render(<PostingResults mode="saved" postings={[posting("a")]} today="2026-10-20T10:00:00.000Z" scoreInClaude />);
+    render(<PostingResults mode="saved" postings={[posting("a")]} today="2026-10-20T10:00:00.000Z" scoreInClaude />, { wrapper: TooltipProvider });
     await user.click(screen.getByRole("button", { name: "Score" }));
     expect(tab.close).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Scoring…" })).toBeInTheDocument();
@@ -212,7 +213,7 @@ describe("Score all", () => {
   });
 
   it("isn't offered when Claude scores", () => {
-    render(<PostingResults mode="saved" postings={[posting("a")]} today="2026-10-20T10:00:00.000Z" scoreInClaude />);
+    render(<PostingResults mode="saved" postings={[posting("a")]} today="2026-10-20T10:00:00.000Z" scoreInClaude />, { wrapper: TooltipProvider });
     expect(screen.queryByRole("button", { name: /Score all/ })).not.toBeInTheDocument();
   });
 });
@@ -226,14 +227,14 @@ describe("the score filter", () => {
   const list = () => within(screen.getByRole("list", { name: "Postings" }));
 
   it("keeps postings scored below the minimum out of a search, with a link to Filtered", () => {
-    render(<PostingResults mode="search" search={search([found("a", 80), found("b", 50), found("c", null)])} onSearchAgain={vi.fn()} searching={false} minScore={65} today="2026-10-20T10:00:00.000Z" />);
+    render(<PostingResults mode="search" search={search([found("a", 80), found("b", 50), found("c", null)])} onSearchAgain={vi.fn()} searching={false} minScore={65} today="2026-10-20T10:00:00.000Z" />, { wrapper: TooltipProvider });
     expect(list().getAllByRole("listitem").map((item) => item.textContent)).toEqual([expect.stringContaining("Designer a"), expect.stringContaining("Designer c")]);
     expect(screen.getByRole("link", { name: "1 posting below 65 in Filtered" })).toHaveAttribute("href", "/jobs?view=filtered");
   });
 
   it("moves a posting to Filtered once it scores below the minimum", async () => {
     const user = userEvent.setup();
-    render(<PostingResults mode="search" search={search([found("a", null), found("b", null)])} onSearchAgain={vi.fn()} searching={false} minScore={65} today="2026-10-20T10:00:00.000Z" />);
+    render(<PostingResults mode="search" search={search([found("a", null), found("b", null)])} onSearchAgain={vi.fn()} searching={false} minScore={65} today="2026-10-20T10:00:00.000Z" />, { wrapper: TooltipProvider });
     await user.click(screen.getByRole("button", { name: "Score" }));
     await waitFor(() => expect(jobs.listeners.has("score-job")).toBe(true));
     finish({ status: "DONE", result: { ...fit, score: 40 } });
@@ -243,13 +244,13 @@ describe("the score filter", () => {
   });
 
   it("lists the filtered postings in the Filtered tab", () => {
-    render(<PostingResults mode="filtered" postings={[found("a", 60), found("b", 70)]} minScore={65} today="2026-10-20T10:00:00.000Z" />);
+    render(<PostingResults mode="filtered" postings={[found("a", 60), found("b", 70)]} minScore={65} today="2026-10-20T10:00:00.000Z" />, { wrapper: TooltipProvider });
     expect(screen.getByText("1 posting scored below 65, kept out of your searches")).toBeInTheDocument();
     expect(list().getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("keeps everything in the search while it's off", () => {
-    render(<PostingResults mode="search" search={search([found("a", 10), found("b", 90)])} onSearchAgain={vi.fn()} searching={false} minScore={0} today="2026-10-20T10:00:00.000Z" />);
+    render(<PostingResults mode="search" search={search([found("a", 10), found("b", 90)])} onSearchAgain={vi.fn()} searching={false} minScore={0} today="2026-10-20T10:00:00.000Z" />, { wrapper: TooltipProvider });
     expect(list().getAllByRole("listitem")).toHaveLength(2);
   });
 });
