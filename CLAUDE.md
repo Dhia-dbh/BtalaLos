@@ -78,6 +78,7 @@ Verification on 2026-11-29 (company follow-up, working tree): `typecheck` and `t
 - Tests next to code: `*.test.ts` (node), `*.db.test.ts` (real Postgres, `_test` DB, `resetDatabase()`), `*.test.tsx` (jsdom). Host scripts: `node --test`.
 - Comments explain why, often citing issue/epic ids (`E6-7`, `#221`).
 - User-facing strings: short, plain sentences.
+- UI rules (binding, from `PRODUCT.md`): a posting's score sits in the card's top-right corner (ring when scored, `IconButton` when not); repeated per-item actions are `IconButton`s (`src/components/ui/icon-button.tsx`) with a tooltip and accessible name; items hidden by a filter or dismissal show as one line, "16 hidden · Show"; statistics are compact numbers, with explanations in a tooltip. Page side gutters use `px-page`/`mx-page`, never fixed `px-10`.
 
 ## Gotchas
 
