@@ -249,14 +249,14 @@ export function queryFromParams(params: Record<string, string | string[] | undef
 }
 
 /** Find jobs' views: the search, past searches (E14-10), and the postings kept from them (E14-7). */
-export type JobsView = "search" | "history" | "saved" | "dismissed";
+export type JobsView = "search" | "history" | "saved" | "dismissed" | "filtered";
 
 export function viewFromParams(params: Record<string, string | string[] | undefined>): JobsView {
   const view = one(params.view);
-  return view === "history" || view === "saved" || view === "dismissed" ? view : "search";
+  return view === "history" || view === "saved" || view === "dismissed" || view === "filtered" ? view : "search";
 }
 
-export const viewHref = (view: "history" | "saved" | "dismissed") => `/jobs?view=${view}`;
+export const viewHref = (view: "history" | "saved" | "dismissed" | "filtered") => `/jobs?view=${view}`;
 
 /** A kept search on Find jobs (E14-10). */
 export const searchRunHref = (id: string) => `/jobs?search=${encodeURIComponent(id)}`;

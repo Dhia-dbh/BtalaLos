@@ -9,6 +9,7 @@ Last analyzed: 2026-11-21, commit bc783f4 (plus portal-tracking changes)
 - `config.ts` — `resolveAiConfig(saved, env, secret)`, `loadAiConfig()`: saved settings win over `DOSSIER_AI_*`; `PROVIDER_DEFAULTS` (timeout 300 s local / 120 s hosted).
 - `api-key.ts` — API key encryption (`src/lib/secrets.ts`, `AI_API_KEY`). An unreadable key stops hosted providers.
 - `provider-options.ts`, `model-options.ts` (`THINKING_EFFORTS`), `task-options.ts` (`loadTaskOptions(applicationType)`).
+- `task-models.ts` — `AI_TASKS`, `taskModelsSchema`: setting `taskModels` gives a task its own model and thinking effort on the provider in effect (Settings → AI provider → Model per task, `task-models-section.tsx`, `saveTaskModel`). Call sites pass the task: `getAiProvider("scorePosting")` → `loadAiConfig(task)` → `withTaskModel`. Untasked calls (preparation `explain-error`, answer rewrite, browser outreach) use the provider's model. Changing provider clears `taskModels`.
 - `errors.ts` — `AiError` (kinds incl. `provider`, `config`), `toAiError()`.
 
 ## Tasks — `src/lib/ai/tasks`

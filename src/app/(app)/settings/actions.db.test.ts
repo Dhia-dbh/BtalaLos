@@ -22,6 +22,8 @@ import {
   saveJobSearchDetails,
   saveJobSource,
   saveJobSourceKey,
+  saveScoreFilterMin,
+  saveTaskModel,
   setConnector,
   testAiConnection,
   testJobSource,
@@ -98,6 +100,35 @@ describe("saveAiProvider", () => {
     expect((await settings()).apiKeyEnc).not.toBeNull();
     expect(await saveAiProvider({ provider: "OPENAI", baseUrl: "https://llm.example/v1", model: "" })).toMatchObject({ data: { keyState: "none" } });
     expect(await settings()).toMatchObject({ provider: "OPENAI", model: null, apiKeyEnc: null });
+  });
+});
+
+describe("model per task", () => {
+  it("saves and removes a task's own model", async () => {
+    await saveAiProvider({ provider: "OPENAI", baseUrl: "http://127.0.0.1:8790/v1", model: "sonnet" });
+    await saveTaskModel({ task: "scorePosting", model: { model: "haiku", thinkingEffort: "low" } });
+    await saveTaskModel({ task: "writeCoverLetter", model: { model: "opus", thinkingEffort: null } });
+    expect((await settings()).taskModels).toEqual({ scorePosting: { model: "haiku", thinkingEffort: "low" }, writeCoverLetter: { model: "opus", thinkingEffort: null } });
+    await saveTaskModel({ task: "writeCoverLetter", model: null });
+    expect((await settings()).taskModels).toEqual({ scorePosting: { model: "haiku", thinkingEffort: "low" } });
+    expect(await saveTaskModel({ task: "unknown" as never, model: null })).toMatchObject({ ok: false });
+  });
+
+  it("forgets them when the provider changes, since they name its models", async () => {
+    await saveAiProvider({ provider: "OPENAI", baseUrl: "http://127.0.0.1:8790/v1", model: "sonnet" });
+    await saveTaskModel({ task: "scorePosting", model: { model: "haiku", thinkingEffort: null } });
+    await saveAiProvider({ provider: "OPENAI", baseUrl: "http://127.0.0.1:8790/v1", model: "opus" });
+    expect((await settings()).taskModels).toEqual({ scorePosting: { model: "haiku", thinkingEffort: null } });
+    await saveAiProvider({ provider: "LOCAL", baseUrl: "", model: "qwen2.5:3b" });
+    expect((await settings()).taskModels).toEqual({});
+  });
+});
+
+describe("saveScoreFilterMin", () => {
+  it("saves the minimum within 0–100", async () => {
+    expect(await saveScoreFilterMin({ scoreFilterMin: 70 })).toMatchObject({ ok: true });
+    expect((await settings()).scoreFilterMin).toBe(70);
+    expect(await saveScoreFilterMin({ scoreFilterMin: 101 })).toMatchObject({ ok: false });
   });
 });
 

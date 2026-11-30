@@ -23,7 +23,7 @@ export const importProfileJob = defineJob({
   result: z.object({ profile: importedProfileSchema, readWith: z.string() }),
   async run({ resume }, { step, signal }) {
     await step(IMPORT_PROFILE_STEPS[0]);
-    const [provider, options] = await Promise.all([getAiProvider(), loadTaskOptions()]);
+    const [provider, options] = await Promise.all([getAiProvider("extractProfile"), loadTaskOptions()]);
     await step(IMPORT_PROFILE_STEPS[1]);
     const { data, promptVersion } = await extractProfile(provider, { resume }, { ...options, signal });
     return { profile: data, readWith: promptVersion };

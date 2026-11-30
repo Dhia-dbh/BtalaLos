@@ -129,7 +129,7 @@ describe("OpenAICompatibleProvider", () => {
     ["codex_output", 502, "invalid-output", "expected shape"],
     ["codex_failed", 502, "provider", "host service logs"],
     ["claude_bridge_auth", 401, "auth", "Claude bridge rejected"],
-    ["claude_auth_required", 503, "config", "claude-personal auth login"],
+    ["claude_auth_required", 503, "config", "claude auth login"],
     ["claude_unavailable", 503, "config", "DOSSIER_CLAUDE_BIN"],
     ["claude_quota", 429, "rate-limited", "Claude subscription"],
     ["claude_busy", 429, "busy", "three requests"],

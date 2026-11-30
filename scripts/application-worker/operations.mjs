@@ -12,7 +12,7 @@ import {
 import path from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { capabilities, generate, research, revealExport } from "./host-actions.mjs";
+import { capabilities, claudeProfiles, generate, research, revealExport } from "./host-actions.mjs";
 import { hostOperation } from "./host-client.mjs";
 import {
   atomic,
@@ -186,10 +186,11 @@ export async function execute(config, input, signal, operationId) {
 
 async function executeOperation(config, input, signal, operationId, temporary) {
   if (input.kind === "export-files") return exportFiles(config, input, signal, operationId);
-  if (["capabilities", "generate", "research"].includes(input.kind)) {
+  if (["capabilities", "generate", "research", "claude-profiles"].includes(input.kind)) {
     if (config.hostUrl) return hostOperation(config, input, signal, operationId);
     return input.kind === "capabilities"
-      ? capabilities(config, input.provider, signal)
+      ? capabilities(config, input.provider, signal, input.claudeProfile)
+      : input.kind === "claude-profiles" ? claudeProfiles(config, signal)
       : input.kind === "research" ? research(config, input, signal) : generate(config, input, signal);
   }
   if (input.kind === "directories") {

@@ -31,7 +31,7 @@ export const scorePostingJob = defineJob({
       description = (await fullText(posting)) ?? posting.description;
     }
     await step("Scoring it against your profile");
-    const [provider, options, profile] = await Promise.all([getAiProvider(), loadTaskOptions(), loadProfile()]);
+    const [provider, options, profile] = await Promise.all([getAiProvider("scorePosting"), loadTaskOptions(), loadProfile()]);
     const { data, promptVersion } = await scorePosting(
       provider,
       { posting: postingText({ ...posting, description }), title: posting.title, company: posting.company, place: posting.place, workMode: posting.workMode, employmentType: posting.employmentType, salary: posting.salary, profile },

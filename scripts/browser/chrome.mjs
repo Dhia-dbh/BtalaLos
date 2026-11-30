@@ -157,7 +157,8 @@ async function main() {
   if (!binary) throw new Error("Set DOSSIER_BROWSER_BIN to the installed Google Chrome executable.");
   const profile = trackerPaths().chromeProfile;
   await mkdir(profile, { recursive: true, mode: 0o700 });
-  const proxy = await createEgressProxy({ allow: await trackerAllowance() });
+  // Local addresses pass for now, at the user's request (2026-11-30), e.g. to open Btalalos itself.
+  const proxy = await createEgressProxy({ allow: await trackerAllowance(), allowLocal: true });
   const env = Object.fromEntries(ENVIRONMENT.filter((key) => process.env[key]).map((key) => [key, process.env[key]]));
   const child = spawn(binary, applyChromeArgs({ profile, proxyUrl: proxy.url }), { stdio: "ignore", env });
   child.once("error", (error) => { console.error(error.message); proxy.close(); process.exit(1); });

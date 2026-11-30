@@ -55,7 +55,7 @@ Verification on 2026-11-29 (company follow-up, working tree): `typecheck` and `t
 - `src/lib/*.ts` — domain modules (applications, status, settings, data export/import, backups, secrets, env, action/route helpers).
 - `src/generated/prisma/` — generated Prisma client (git-ignored).
 - `src/hooks/`, `src/test/` — client hooks; test helpers (`db.ts`, fixtures, DOM setup).
-- `prisma/` — schema, 44 migrations, seed.
+- `prisma/` — schema, 45 migrations, seed.
 - `scripts/` — application worker (8788), host companion (8789), Codex bridge (8787), Claude bridge (8790), browser runtime, systemd units, `hash-password.ts`.
 - `e2e/` — Playwright specs and fake AI/jobs/Google servers.
 - `docker/` — `bin/yarn`, `start.sh`, `worker.Dockerfile`, studio proxy.

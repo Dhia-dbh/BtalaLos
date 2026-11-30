@@ -1,18 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 
-import { ScoreBadge } from "@/components/score-badge";
+import { ScoreRing } from "@/components/score-badge";
 import { linksAttribution, SourceAttribution } from "@/components/source-attribution";
 import { toast, toastResult } from "@/components/toast";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { useJob } from "@/hooks/use-job";
+import { cancel } from "@/lib/jobs/actions";
 import { openPendingTab, sendPendingTab } from "@/lib/claude-tab";
 import { cn } from "@/lib/cn";
 import { fitBand, type PostingFit } from "@/lib/fit";
 import type { JobView } from "@/lib/jobs/runner";
-import { EMPLOYMENT_LABELS, postedAgo, postingFacts, postingKey, WORK_MODE_LABELS, type FoundPosting, type PostingState, type ShownPosting, type StoredSearch } from "@/lib/job-search/search";
+import { EMPLOYMENT_LABELS, postedAgo, postingFacts, postingKey, viewHref, WORK_MODE_LABELS, type FoundPosting, type PostingState, type ShownPosting, type StoredSearch } from "@/lib/job-search/search";
 import { arbeitsagenturPage, SOURCE_INFO } from "@/lib/job-search/sources";
 
 import { dismissFoundPosting, loadFullText, openPostingsInChrome, restorePosting, savePostingForLater, scorePostings, showMorePostings, startScoringPosting, unsavePosting } from "./actions";
@@ -25,6 +27,8 @@ export type PostingResultsProps = {
   today: string;
   /** Score opens a Claude chat, which scores through the connector: it's on, and Btalalos has no AI model of its own (#221). */
   scoreInClaude?: boolean;
+  /** Postings scored below this leave the search for the Filtered tab; 0 is off. */
+  minScore?: number;
 } & (
   | {
       mode: "search";
@@ -34,30 +38,43 @@ export type PostingResultsProps = {
       onSearchAgain: () => void;
       searching: boolean;
     }
-  | { mode: "saved" | "dismissed"; postings: ShownPosting[] }
+  | { mode: "saved" | "dismissed" | "filtered"; postings: ShownPosting[] }
 );
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 /** Tabs opened at once in Chrome, and postings scored at once. */
 const MAX_TABS = 10;
 const MAX_SCORES = 30;
+/** Postings "Score all" scores at once; the rest wait their turn, so Stop leaves them unstarted. */
+const SCORE_ALL_AT_ONCE = 3;
 
 /**
  * Postings in a list, and the selected one's whole text beside it, or above
  * it on narrow windows: what a kept search found (E14-6, E14-10), with
  * dismissed ones left out unless shown, or the Saved or Dismissed postings
- * (E14-7), which leave the list when they're no longer saved or dismissed.
+ * (E14-7), which leave the list when they're no longer saved or dismissed,
+ * or the Filtered ones, scored below the score filter.
  */
 export function PostingResults(props: PostingResultsProps) {
-  const { mode } = props;
+  const { mode, minScore = 0 } = props;
   const [postings, setPostings] = useState(mode === "search" ? props.search.postings : props.postings);
   const [next, setNext] = useState(mode === "search" ? props.search.next : null);
   const [coverage, setCoverage] = useState(mode === "search" ? props.search.coverage ?? [] : []);
   const [loadingMore, setLoadingMore] = useState(false);
   const [showDismissed, setShowDismissed] = useState(false);
-  const inView = ({ state }: ShownPosting) => (mode === "saved" ? state.saved : mode === "dismissed" ? state.dismissed : showDismissed || !state.dismissed);
+  const below = ({ state }: ShownPosting) => minScore > 0 && state.score !== null && state.score.score < minScore;
+  const inView = (posting: ShownPosting) => {
+    const { state } = posting;
+    if (mode === "saved") return state.saved;
+    if (mode === "dismissed") return state.dismissed;
+    if (mode === "filtered") return below(posting) && !state.dismissed;
+    return (showDismissed || !state.dismissed) && !below(posting);
+  };
   const visible = postings.filter(inView);
   const hidden = mode === "search" ? postings.filter((posting) => posting.state.dismissed).length : 0;
+  const filteredOut = mode === "search" ? postings.filter((posting) => below(posting) && !posting.state.dismissed).length : 0;
+  // Closed, the list has the whole width; picking a posting opens it again.
+  const [detailOpen, setDetailOpen] = useState(true);
   const [selectedKey, setSelectedKey] = useState(visible[0] ? postingKey(visible[0]) : null);
   const selected = visible.find((posting) => postingKey(posting) === selectedKey) ?? visible[0] ?? null;
   const detail = useRef<HTMLElement>(null);
@@ -65,6 +82,11 @@ export function PostingResults(props: PostingResultsProps) {
   const { starting, start } = useStartApplication();
   // Postings being scored (#208), with the step under way, by postingKey.
   const [scoring, setScoring] = useState<Record<string, { jobId: string; step: string | null }>>({});
+  // "Score all": how far it is; whether Stop was pressed; the jobs it runs; the finished scorings it waits for, by postingKey.
+  const [scoringAll, setScoringAll] = useState<{ total: number; done: number; failed: number; stopping: boolean } | null>(null);
+  const stopAll = useRef(false);
+  const allJobs = useRef(new Set<string>());
+  const waiting = useRef(new Map<string, (scored: boolean) => void>());
   // Postings ticked for the selection bar, by postingKey; the anchor of a shift-click range.
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const anchor = useRef<string | null>(null);
@@ -96,6 +118,7 @@ export function PostingResults(props: PostingResultsProps) {
 
   const select = (key: string, { reveal = false } = {}) => {
     setSelectedKey(key);
+    setDetailOpen(true);
     if (reveal && window.matchMedia?.(NARROW).matches) detail.current?.scrollIntoView({ block: "start" });
   };
 
@@ -166,8 +189,18 @@ export function PostingResults(props: PostingResultsProps) {
   const scoringChanged = (key: string, job: JobView<PostingFit>) => {
     if (job.status === "DONE" || job.status === "FAILED") {
       setScoring((current) => without(current, key));
-      if (job.status === "DONE" && job.result) updateState(key, { score: job.result });
-      else toast(job.error ?? "The posting couldn't be scored. Try again.");
+      const posting = postings.find((entry) => postingKey(entry) === key);
+      if (job.status === "DONE" && job.result && posting) change(posting, { score: job.result });
+      const waiter = waiting.current.get(key);
+      waiting.current.delete(key);
+      // "Score all" counts its failures instead of a toast for each.
+      if (waiter) waiter(job.status === "DONE" && job.result !== null);
+      else if (job.status !== "DONE" || !job.result) toast(job.error ?? "The posting couldn't be scored. Try again.");
+      else if (posting && minScore > 0) {
+        const low = job.result.score < minScore;
+        if (mode === "search" && low) toast(`Scored ${job.result.score}, below ${minScore}. Moved to Filtered.`);
+        if (mode === "filtered" && !low) toast(`Scored ${job.result.score}. Back in your searches.`);
+      }
       return;
     }
     setScoring((current) => (current[key] ? { ...current, [key]: { ...current[key], step: job.step } } : current));
@@ -192,6 +225,60 @@ export function PostingResults(props: PostingResultsProps) {
     if (!result.ok) return;
     setScoring((current) => ({ ...current, ...Object.fromEntries(Object.entries(result.data.jobIds).map(([key, jobId]) => [key, { jobId, step: null }])) }));
     clear();
+  };
+
+  /** Scores one posting for "Score all" and waits for it: whether it was scored, or why scoring can't start at all. */
+  const scoreForAll = async (posting: ShownPosting): Promise<boolean | { error: string }> => {
+    const key = postingKey(posting);
+    const result = await scorePostings({ postings: [withoutState(posting)] });
+    if (!result.ok) return { error: result.error };
+    const jobId = result.data.jobIds[key];
+    const finished = new Promise<boolean>((resolve) => waiting.current.set(key, resolve));
+    allJobs.current.add(jobId);
+    setScoring((current) => ({ ...current, [key]: { jobId, step: null } }));
+    // Stop was pressed while this one was starting.
+    if (stopAll.current) void cancel({ id: jobId });
+    const scored = await finished;
+    allJobs.current.delete(jobId);
+    return scored;
+  };
+
+  /** "Score all": every unscored posting in view, a few at a time, until done or stopped. */
+  const scoreEvery = async () => {
+    const todo = visible.filter((posting) => !posting.state.score && !scoring[postingKey(posting)]);
+    if (todo.length === 0 || scoringAll) return;
+    stopAll.current = false;
+    setScoringAll({ total: todo.length, done: 0, failed: 0, stopping: false });
+    let index = 0;
+    let scored = 0;
+    let failed = 0;
+    let broken = false;
+    const lane = async () => {
+      while (!stopAll.current && !broken && index < todo.length) {
+        const result = await scoreForAll(todo[index++]);
+        if (typeof result === "object") {
+          if (!broken) toast(result.error);
+          broken = true;
+          return;
+        }
+        if (result) scored++;
+        // A scoring Stop cancelled isn't a failure.
+        else if (!stopAll.current) failed++;
+        setScoringAll((current) => current && { ...current, done: scored + failed, failed });
+      }
+    };
+    await Promise.all(Array.from({ length: SCORE_ALL_AT_ONCE }, lane));
+    setScoringAll(null);
+    if (broken) return;
+    if (stopAll.current) toast(`Stopped. Scored ${scored} of ${todo.length}.`);
+    else if (failed) toast(`Scored ${scored} of ${todo.length}. ${plural(failed, "posting", "postings")} couldn't be scored; score them again one by one.`);
+    else toast(scored === 1 ? "Scored 1 posting." : `Scored ${scored} postings.`);
+  };
+
+  const stopScoringAll = () => {
+    stopAll.current = true;
+    setScoringAll((current) => current && { ...current, stopping: true });
+    for (const id of allJobs.current) void cancel({ id });
   };
 
   const saveAll = async (list: ShownPosting[]) => {
@@ -232,14 +319,21 @@ export function PostingResults(props: PostingResultsProps) {
     if (result.data.coverage) setCoverage(result.data.coverage);
   };
 
+  const unscored = visible.filter((posting) => !posting.state.score && !scoring[postingKey(posting)]).length;
   const searched = props.mode === "search" ? props.search.query : null;
   const empty =
     mode === "saved"
       ? "Nothing saved yet. Save a posting from your search results to keep it here."
       : mode === "dismissed"
         ? "Nothing dismissed. Postings you dismiss stay out of your searches and wait here."
-        : postings.length > 0 || !searched
-          ? "You've dismissed every posting here."
+        : mode === "filtered"
+          ? minScore > 0
+            ? `Nothing filtered. Postings scored below ${minScore} wait here.`
+            : "The score filter is off. Turn it on in Settings → Job search."
+          : postings.length > 0 || !searched
+          ? filteredOut > 0
+            ? "Every posting here is dismissed or filtered."
+            : "You've dismissed every posting here."
           : `No postings for “${searched.keywords}”${searched.place ? ` within ${searched.radiusKm} km of ${searched.place}` : ""}. Try a bigger radius or fewer words.`;
 
   return (
@@ -254,7 +348,9 @@ export function PostingResults(props: PostingResultsProps) {
               ? `${plural(postings.length, "posting", "postings")} from ${(props.search.query.sources ?? [props.search.source]).map((source) => SOURCE_INFO[source].name).join(", ")}${next ? ", more to come" : ""} · searched ${props.search.ranAt}`
               : mode === "saved"
                 ? plural(visible.length, "saved posting", "saved postings")
-                : `${plural(visible.length, "dismissed posting", "dismissed postings")}, kept out of your searches`}
+                : mode === "filtered"
+                  ? `${plural(visible.length, "posting", "postings")} scored below ${minScore}, kept out of your searches`
+                  : `${plural(visible.length, "dismissed posting", "dismissed postings")}, kept out of your searches`}
           </span>
           {props.mode === "search" && (
             <button
@@ -264,6 +360,11 @@ export function PostingResults(props: PostingResultsProps) {
               className="underline underline-offset-3 hover:text-ink aria-disabled:text-faint"
             >
               Search again
+            </button>
+          )}
+          {!props.scoreInClaude && !scoringAll && unscored > 0 && (
+            <button type="button" onClick={() => void scoreEvery()} className="underline underline-offset-3 hover:text-ink">
+              Score all unscored ({unscored})
             </button>
           )}
           {hidden > 0 && (
@@ -276,7 +377,14 @@ export function PostingResults(props: PostingResultsProps) {
               {hidden === 1 ? "1 dismissed posting hidden" : `${hidden} dismissed postings hidden`} · {showDismissed ? "Hide" : "Show"}
             </button>
           )}
+          {filteredOut > 0 && (
+            <Link href={viewHref("filtered")} className="underline-offset-3 hover:text-ink hover:underline">
+              {plural(filteredOut, "posting", "postings")} below {minScore} in Filtered
+            </Link>
+          )}
         </p>
+
+        {scoringAll && <ScoreAllProgress {...scoringAll} onStop={stopScoringAll} />}
 
         {coverage.length > 0 && <details className="rounded-control border border-line p-3 text-sm" open={coverage.some((entry) => entry.error)}><summary className="cursor-pointer">Search coverage and source totals</summary><p className="my-2 text-muted">Loaded counts are before cross-source deduplication. Source totals can overlap and may precede local country filtering. They are not counts of verified suitable vacancies.</p><ul className="flex flex-col gap-2">{coverage.map((entry) => <li key={`${entry.source}:${entry.keywords}`}>{SOURCE_INFO[entry.source].name} · {entry.keywords || "All postings"}: {entry.loaded} loaded{entry.total !== undefined ? ` / ${entry.total.toLocaleString()} reported by source` : " · total not supplied"}{entry.error && <p role="alert" className="text-error">{entry.error}</p>}</li>)}</ul></details>}
         {visible.length === 0 ? (
@@ -284,7 +392,8 @@ export function PostingResults(props: PostingResultsProps) {
         ) : (
           <PostingList
             postings={visible}
-            selectedKey={selected ? postingKey(selected) : null}
+            wide={!detailOpen}
+            selectedKey={selected && detailOpen ? postingKey(selected) : null}
             now={now}
             onSelect={select}
             scoring={scoring}
@@ -314,12 +423,13 @@ export function PostingResults(props: PostingResultsProps) {
         )}
       </div>
 
-      {selected && (
+      {selected && detailOpen && (
         <PostingDetail
           key={postingKey(selected)}
           ref={detail}
           posting={selected}
           now={now}
+          onClose={() => setDetailOpen(false)}
           onSave={() => void save(selected)}
           onUnsave={() => void unsave(selected)}
           onDismiss={() => void dismiss(selected)}
@@ -350,6 +460,27 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
   return copy;
 }
 
+/** "Score all" under way: how far it is, with Stop. */
+function ScoreAllProgress({ total, done, failed, stopping, onStop }: { total: number; done: number; failed: number; stopping: boolean; onStop: () => void }) {
+  const labelId = useId();
+  return (
+    <div className="flex flex-col gap-2 rounded-card border border-line-card bg-card px-4 py-3">
+      <div className="flex items-center justify-between gap-3 text-meta">
+        <span id={labelId} role="status" className="tabular-nums">
+          {stopping ? "Stopping…" : `Scoring ${done} of ${total}`}
+          {failed > 0 && ` · ${failed} failed`}
+        </span>
+        <Button size="sm" variant="secondary" aria-disabled={stopping || undefined} onClick={stopping ? undefined : onStop}>
+          Stop
+        </Button>
+      </div>
+      <div role="progressbar" aria-labelledby={labelId} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} className="h-1 overflow-hidden rounded-full bg-line">
+        <div className="h-full rounded-full bg-primary motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${(done / total) * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
 /** Follows a posting's scoring job (#208). */
 function ScoreWatcher({ jobId, onChange }: { jobId: string; onChange: (job: JobView<PostingFit>) => void }) {
   useJob<PostingFit>(jobId, 0, onChange);
@@ -377,6 +508,7 @@ const pill = "inline-flex h-6 items-center rounded-full border px-2 text-xs";
 
 function PostingList({
   postings,
+  wide,
   selectedKey,
   now,
   onSelect,
@@ -387,6 +519,8 @@ function PostingList({
   onClear,
 }: {
   postings: ShownPosting[];
+  /** No posting open beside it: the cards fill the width in columns. */
+  wide: boolean;
   selectedKey: string | null;
   now: Date;
   onSelect: (key: string, options?: { reveal?: boolean }) => void;
@@ -422,7 +556,7 @@ function PostingList({
   };
 
   return (
-    <ul aria-label="Postings" className="flex flex-col gap-2" onKeyDown={move}>
+    <ul aria-label="Postings" className={cn("gap-2", wide ? "grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))]" : "flex flex-col")} onKeyDown={move}>
       {postings.map((posting) => {
         const key = postingKey(posting);
         const current = key === selectedKey;
@@ -436,31 +570,32 @@ function PostingList({
               aria-pressed={current}
               onClick={() => onSelect(key, { reveal: true })}
               className={cn(
-                "flex w-full flex-col gap-1 rounded-card border bg-card py-3.5 pr-4 pl-11 text-left group-hover:border-line-strong",
+                "flex h-full w-full items-center gap-3 rounded-card border bg-card py-3.5 pr-4 pl-11 text-left group-hover:border-line-strong",
                 current ? "border-primary bg-selected shadow-[0_0_0_1px_var(--color-primary)]" : "border-line-card",
               )}
             >
-              <span className="flex items-start justify-between gap-3">
-                <span className="text-field font-medium text-pretty">{title}</span>
-                <span className="flex shrink-0 items-center gap-1.5">
-                  <StateBadges state={posting.state} />
-                  {posting.state.score ? (
-                    <ScoreBadge score={posting.state.score.score} size="sm" />
-                  ) : (
-                    <span aria-hidden className={cn(pill, "invisible")}>
-                      {pillLabel}
-                    </span>
-                  )}
+              <span className="flex min-w-0 flex-1 flex-col gap-1 self-start">
+                <span className="flex items-start justify-between gap-3">
+                  <span className="text-field font-medium text-pretty">{title}</span>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <StateBadges state={posting.state} />
+                    {!posting.state.score && (
+                      <span aria-hidden className={cn(pill, "invisible")}>
+                        {pillLabel}
+                      </span>
+                    )}
+                  </span>
+                </span>
+                <span className="text-meta text-muted">{[posting.company, posting.place].filter(Boolean).join(" · ")}</span>
+                <PostingChips posting={posting} />
+                <span className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 truncate text-xs text-muted">
+                    {[postedAgo(posting.postedAt, now), posting.via && `via ${posting.via}`, posting.salary].filter(Boolean).join(" · ")}
+                  </span>
+                  <SourceAttribution source={posting.source} url={posting.url} placeholder />
                 </span>
               </span>
-              <span className="text-meta text-muted">{[posting.company, posting.place].filter(Boolean).join(" · ")}</span>
-              <PostingChips posting={posting} />
-              <span className="flex items-center justify-between gap-3">
-                <span className="min-w-0 truncate text-xs text-muted">
-                  {[postedAgo(posting.postedAt, now), posting.via && `via ${posting.via}`, posting.salary].filter(Boolean).join(" · ")}
-                </span>
-                <SourceAttribution source={posting.source} url={posting.url} placeholder />
-              </span>
+              {posting.state.score && <ScoreRing score={posting.state.score.score} />}
             </button>
             {/* A button can't hold a checkbox either: it lies over the room the card keeps on the left, with a hit area the height of the title. */}
             <label className="absolute top-px left-px flex size-11 cursor-pointer items-center justify-center rounded-l-card pt-px">
@@ -492,7 +627,7 @@ function PostingList({
             )}
             {/* Adzuna's label is a link, so it lies over room the card keeps too (E14-2). */}
             {linksAttribution(posting.source) && (
-              <span className="pointer-events-none absolute inset-0 flex items-end justify-end border border-transparent px-4 py-3.5">
+              <span className={cn("pointer-events-none absolute inset-0 flex items-end justify-end border border-transparent px-4 py-3.5", posting.state.score && "pr-[72px]")}>
                 <SourceAttribution source={posting.source} url={posting.url} className="pointer-events-auto" />
               </span>
             )}
@@ -537,7 +672,7 @@ function StateBadges({ state }: { state: PostingState }) {
 function Fit({ fit }: { fit: PostingFit }) {
   return (
     <div className="flex items-start gap-3.5 rounded-card border border-line-card bg-paper px-4 py-3.5">
-      <ScoreBadge score={fit.score} />
+      <ScoreRing score={fit.score} />
       <div className="flex min-w-0 flex-col gap-1.5 text-sm">
         <p className="font-medium">
           {fitBand(fit.score)} · {fit.score} of 100
@@ -571,6 +706,7 @@ function PostingDetail({
   ref,
   posting,
   now,
+  onClose,
   onSave,
   onUnsave,
   onDismiss,
@@ -584,6 +720,8 @@ function PostingDetail({
   ref: Ref<HTMLElement>;
   posting: ShownPosting;
   now: Date;
+  /** Closes it, so the list has the whole width. */
+  onClose: () => void;
   onSave: () => void;
   onUnsave: () => void;
   onDismiss: () => void;
@@ -624,9 +762,18 @@ function PostingDetail({
     <section
       ref={ref}
       aria-labelledby={headingId}
-      className="flex min-w-0 flex-[999_1_420px] scroll-mt-[121px] flex-col gap-4 rounded-panel border border-line-card bg-card p-7 max-lg:order-first max-lg:max-h-[75vh] lg:sticky lg:top-[121px] lg:max-h-[calc(100dvh-145px)]"
+      className="relative flex min-w-0 flex-[999_1_420px] scroll-mt-[121px] flex-col gap-4 rounded-panel border border-line-card bg-card p-7 max-lg:order-first max-lg:max-h-[75vh] lg:sticky lg:top-[121px] lg:max-h-[calc(100dvh-145px)]"
     >
-      <div className="flex flex-col gap-1.5">
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close posting"
+        title="Close posting"
+        className="absolute top-4 right-4 grid size-9 place-items-center rounded-control text-muted hover:bg-hover hover:text-ink"
+      >
+        <X size={18} aria-hidden />
+      </button>
+      <div className="flex flex-col gap-1.5 pr-10">
         <h2 id={headingId} className="font-serif text-section text-pretty">
           {posting.title || "Untitled posting"}
         </h2>

@@ -3,9 +3,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { checkLogin, loadModelCatalog, runCodex } from "../codex-bridge.mjs";
+import { listClaudeProfiles, withClaudeProfile } from "../claude-profile.mjs";
 import { cliEnvironment, command, digest, id, inside, requireValue } from "./tools.mjs";
 
-export async function capabilities(config, provider, signal) {
+// `profile` is the Claude profile chosen in Settings (scripts/claude-profile.mjs);
+// without one, Claude Code runs with the service's own CLAUDE_CONFIG_DIR.
+export async function capabilities(config, provider, signal, profile) {
   requireValue(
     provider === "codex" || provider === "claude",
     "Select Codex or Claude.",
@@ -18,14 +21,14 @@ export async function capabilities(config, provider, signal) {
     };
   }
   const status = JSON.parse(
-    await command(config.claude, ["auth", "status", "--json"], { signal }),
+    await command(config.claude, ["auth", "status", "--json"], { signal, env: withClaudeProfile(cliEnvironment(), profile) }),
   );
   requireValue(
     status.loggedIn === true &&
       ["claude.ai", "oauth", "subscription"].includes(status.authMethod),
     "Sign in to Claude Code with a subscription on the host.",
   );
-  const help = await command(config.claude, ["--help"], { signal });
+  const help = await command(config.claude, ["--help"], { signal, env: withClaudeProfile(cliEnvironment(), profile) });
   for (const flag of [
     "--tools",
     "--strict-mcp-config",
@@ -48,7 +51,7 @@ export async function capabilities(config, provider, signal) {
 
 
 export async function generate(config, input, signal) {
-  const catalog = await capabilities(config, input.provider, signal);
+  const catalog = await capabilities(config, input.provider, signal, input.claudeProfile);
   const selected = catalog.models.find((model) => model.id === input.model);
   requireValue(
     selected &&
@@ -116,7 +119,7 @@ export async function generate(config, input, signal) {
         "--effort",
         effort,
       ],
-      { signal, cwd: temporary, input: input.prompt, timeout: 900_000 },
+      { signal, cwd: temporary, input: input.prompt, timeout: 900_000, env: withClaudeProfile(cliEnvironment(), input.claudeProfile) },
     );
     const answer = JSON.parse(output);
     requireValue(
@@ -136,7 +139,7 @@ export async function generate(config, input, signal) {
 const RESEARCH_TIMEOUT_MS = 600_000;
 
 export async function research(config, input, signal) {
-  const catalog = await capabilities(config, input.provider, signal);
+  const catalog = await capabilities(config, input.provider, signal, input.claudeProfile);
   const selected = catalog.models.find((model) => model.id === input.model);
   requireValue(selected && (!input.effort || selected.reasoning_efforts.includes(input.effort)), "Select an advertised model and supported effort.");
   requireValue(typeof input.prompt === "string" && input.prompt.length <= 200_000 && input.schema && typeof input.schema === "object", "Invalid research request.");
@@ -159,7 +162,7 @@ export async function research(config, input, signal) {
     );
     return JSON.parse(answer.text);
   }
-  const help = await command(config.claude, ["--help"], { signal });
+  const help = await command(config.claude, ["--help"], { signal, env: withClaudeProfile(cliEnvironment(), input.claudeProfile) });
   for (const flag of ["--allowedTools", "--disallowedTools"]) requireValue(help.includes(flag), `Claude Code must support ${flag}.`);
   const { createEgressProxy } = await import("../browser/network.mjs");
   const proxy = await createEgressProxy();
@@ -179,7 +182,7 @@ export async function research(config, input, signal) {
         "--json-schema", JSON.stringify(input.schema),
         "--model", input.model, "--effort", effort,
       ],
-      { signal: limit, cwd: temporary, input: input.prompt, timeout: RESEARCH_TIMEOUT_MS, env: { ...cliEnvironment(), HTTPS_PROXY: proxy.url, HTTP_PROXY: proxy.url, NO_PROXY: "" } },
+      { signal: limit, cwd: temporary, input: input.prompt, timeout: RESEARCH_TIMEOUT_MS, env: { ...withClaudeProfile(cliEnvironment(), input.claudeProfile), HTTPS_PROXY: proxy.url, HTTP_PROXY: proxy.url, NO_PROXY: "" } },
     );
     const answer = JSON.parse(output);
     requireValue(!answer.is_error && answer.structured_output, "Claude did not return structured research output.");
@@ -188,6 +191,23 @@ export async function research(config, input, signal) {
     proxy.close();
     await rm(temporary, { recursive: true, force: true });
   }
+}
+
+/** The Claude profiles on this machine, each with whether it is signed in with a subscription, for Settings. */
+export async function claudeProfiles(config, signal) {
+  const profiles = [];
+  for (const id of await listClaudeProfiles()) {
+    let status = null;
+    try {
+      status = JSON.parse(await command(config.claude, ["auth", "status", "--json"], { signal, timeout: 15_000, env: withClaudeProfile(cliEnvironment(), id) }));
+    } catch {}
+    profiles.push({
+      id,
+      signedIn: status?.loggedIn === true && ["claude.ai", "oauth", "subscription"].includes(status.authMethod),
+      email: typeof status?.email === "string" ? status.email : null,
+    });
+  }
+  return { profiles };
 }
 
 export async function revealExport(config, input, signal) {
@@ -216,7 +236,8 @@ export async function executeHost(config, input, signal) {
     const { browserOperation } = await import("../browser/runtime.mjs");
     return browserOperation(config, input, signal);
   }
-  if (input.kind === "capabilities") return capabilities(config, input.provider, signal);
+  if (input.kind === "capabilities") return capabilities(config, input.provider, signal, input.claudeProfile);
+  if (input.kind === "claude-profiles") return claudeProfiles(config, signal);
   if (input.kind === "generate") return generate(config, input, signal);
   if (input.kind === "research") return research(config, input, signal);
   if (input.kind === "reveal") return revealExport(config, input, signal);

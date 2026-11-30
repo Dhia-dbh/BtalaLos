@@ -26,13 +26,13 @@ export const readPostingJob = defineJob({
   }),
   async run({ posting }, { step, signal }) {
     await step(READ_POSTING_STEPS[0]);
-    const [provider, options, profile] = await Promise.all([getAiProvider(), loadTaskOptions(), loadProfile()]);
+    const [extractor, matcher, options, profile] = await Promise.all([getAiProvider("extractPosting"), getAiProvider("matchRequirements"), loadTaskOptions(), loadProfile()]);
 
     await step(READ_POSTING_STEPS[1]);
-    const extraction = await extractPosting(provider, { posting }, { ...options, signal });
+    const extraction = await extractPosting(extractor, { posting }, { ...options, signal });
 
     await step(READ_POSTING_STEPS[2]);
-    const matching = await matchRequirements(provider, { requirements: extraction.data.requirements, profile }, { ...options, signal });
+    const matching = await matchRequirements(matcher, { requirements: extraction.data.requirements, profile }, { ...options, signal });
 
     return {
       extracted: extraction.data,

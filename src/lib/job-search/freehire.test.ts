@@ -10,7 +10,7 @@ import { EMPTY_QUERY } from "./search";
 const query = { ...EMPTY_QUERY, keywords: "engineer", country: "de" };
 const job = {
   public_slug: "engineer-acme-123", title: "Engineer &amp; Researcher", company: "Acme", location: "Berlin",
-  description: "<p>Full description</p>", url: "https://careers.example/123", source: "greenhouse",
+  description: "<p>Full description</p>", url: "", apply_url: "https://freehire.me/api/v1/go/engineer-acme-123?src=web", source: "greenhouse",
   countries: ["DE"], work_mode: "remote", posted_at: "2026-11-01T00:00:00Z",
   enrichment: { salary_min: 60000, salary_max: 80000, salary_currency: "EUR", salary_period: "year" },
 };
@@ -44,7 +44,7 @@ describe("Freehire", () => {
     expect(requests[0].headers.get("authorization")).toBe("Bearer fh_key");
     expect(result).toEqual({ next: "offset:50", total: 121, postings: [{
       source: "FREEHIRE", externalId: job.public_slug, title: "Engineer & Researcher", company: "Acme", place: "Berlin",
-      description: "Full description", url: job.url, via: "greenhouse", workMode: "REMOTE", employmentType: null, deadline: null, salary: "EUR 60,000–80,000 per year",
+      description: "Full description", url: job.apply_url, via: "greenhouse", workMode: "REMOTE", employmentType: null, deadline: null, salary: "EUR 60,000–80,000 per year",
       postedAt: "2026-11-01T00:00:00.000Z", complete: true,
     }] });
     expect(await postingDetails("FREEHIRE", { key: "fh_key" }, result.postings[0])).toBe("Full description");

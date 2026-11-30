@@ -1,3 +1,4 @@
+import { claudeProfileSchema } from "@/lib/ai/claude-profile";
 import { emailDraftModeSchema } from "@/lib/email-drafting";
 import { browserAiSchema, mailFilterSchema, submissionModeSchema } from "@/lib/browser/types";
 import { z } from "zod";
@@ -9,6 +10,7 @@ import { companyBoardSchema, EMPTY_QUERY, JOB_SOURCES, JSEARCH_HOSTS, MAX_BOARDS
 import { DEFAULT_DISCOVERY_BOARDS, DEFAULT_RESEARCH_AI, DEFAULT_TITLE_RULES, discoveryBoardSchema, researchAiSchema, titleRulesSchema } from "@/lib/research/types";
 import { startupsRefreshSchema } from "@/lib/startups/types";
 import { THINKING_EFFORTS } from "@/lib/ai/model-options";
+import { taskModelsSchema } from "@/lib/ai/task-models";
 import { answerLibrarySchema } from "@/lib/application-tracking";
 import { DEFAULT_FOLLOWUP_TEMPLATES, followupTemplatesSchema } from "@/lib/preparation/followup-template";
 
@@ -160,8 +162,16 @@ export const settingsSchema = z.object({
   baseUrl: z.string().nullable().catch(null),
   model: z.string().nullable().catch(null),
   thinkingEffort: z.enum(THINKING_EFFORTS).nullable().catch(null),
+  /** A model of its own for each AI task, on the provider above; a task left out uses the provider's model. */
+  taskModels: json(taskModelsSchema).catch({}),
   /** Encrypted with a key derived from DOSSIER_SECRET (E6-2); never sent to the client. */
   apiKeyEnc: z.string().nullable().catch(null),
+  /**
+   * The Claude Code profile every host Claude call uses: preparation, research,
+   * browser AI and the Claude bridge. Null leaves each service on its own
+   * CLAUDE_CONFIG_DIR (DOSSIER_CLAUDE_BIN, claude-personal by default).
+   */
+  claudeProfile: claudeProfileSchema.nullable().catch(null),
   creativity: z.enum(Creativity).catch(Creativity.BALANCED),
   /** "Never invent experience" (SET-4). */
   strict: flag(true),
@@ -209,6 +219,8 @@ export const settingsSchema = z.object({
   // decides. "OFF" is a choice. Each source keeps its own key, encrypted
   // like the AI key, so switching back and forth loses nothing.
   searchInterests: z.string().catch(""),
+  /** Find jobs: postings scored below this leave the search for the Filtered tab. */
+  scoreFilterMin: z.coerce.number().int().min(0).max(100).catch(65),
   /** Standard answers for application forms (Settings → Application answers). */
   answerLibrary: json(answerLibrarySchema).catch([]),
   braveSearchKeyEnc: z.string().nullable().catch(null),

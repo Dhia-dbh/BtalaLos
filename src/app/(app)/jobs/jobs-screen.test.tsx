@@ -26,6 +26,7 @@ const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => null }));
 vi.mock("next/link", () => ({ default: ({ href, ...props }: ComponentProps<"a">) => <a href={href} {...props} /> }));
 vi.mock("@/components/toast", () => ({ toast: vi.fn(), toastResult: (result: unknown) => result }));
+vi.mock("@/lib/jobs/actions", () => ({ cancel: vi.fn() }));
 vi.mock("./actions", () => ({
   acceptArbeitsagenturNote: vi.fn(),
   clearScoresAndSearchCache: vi.fn(),
@@ -74,7 +75,7 @@ const screenProps: ComponentProps<typeof JobsScreen> = {
   view: "search",
   query,
   search: null,
-  counts: { searches: 0, saved: 0, dismissed: 0 },
+  counts: { searches: 0, saved: 0, dismissed: 0, filtered: 0 },
   today: "2026-10-03T12:00:00.000Z",
 };
 
@@ -438,7 +439,7 @@ describe("past searches (E14-10)", () => {
   ];
 
   it("lists them by day, each opening without asking the source again", () => {
-    renderScreen({ view: "history", history, counts: { searches: 3, saved: 0, dismissed: 0 } });
+    renderScreen({ view: "history", history, counts: { searches: 3, saved: 0, dismissed: 0, filtered: 0 } });
     expect(screen.queryByRole("search")).not.toBeInTheDocument();
     const today = screen.getByRole("region", { name: "Today" });
     expect(within(today).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
@@ -471,18 +472,19 @@ describe("past searches (E14-10)", () => {
 
 describe("the Saved and Dismissed views (E14-7)", () => {
   it("has tabs for the search, past searches and the kept postings, with how many each holds", () => {
-    renderScreen({ counts: { searches: 4, saved: 3, dismissed: 1 } });
+    renderScreen({ counts: { searches: 4, saved: 3, dismissed: 1, filtered: 2 } });
     const tabs = within(screen.getByRole("navigation", { name: "Find jobs views" })).getAllByRole("link");
     expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("href"), tab.getAttribute("aria-current")])).toEqual([
       ["Search", "/jobs", "page"],
       ["Past searches4", "/jobs?view=history", null],
       ["Saved3", "/jobs?view=saved", null],
       ["Dismissed1", "/jobs?view=dismissed", null],
+      ["Filtered2", "/jobs?view=filtered", null],
     ]);
   });
 
   it("lists the saved postings, without the search form, even with job search off", () => {
-    renderScreen({ source: null, view: "saved", kept: [posting("a", { state: { ...state, saved: true } })], counts: { searches: 0, saved: 1, dismissed: 0 } });
+    renderScreen({ source: null, view: "saved", kept: [posting("a", { state: { ...state, saved: true } })], counts: { searches: 0, saved: 1, dismissed: 0, filtered: 0 } });
     expect(screen.queryByRole("search")).not.toBeInTheDocument();
     expect(screen.queryByText("Choose where to search")).not.toBeInTheDocument();
     expect(screen.getByText("1 saved posting")).toBeInTheDocument();

@@ -36,15 +36,15 @@ export const writeDocumentsJob = defineJob({
   result: z.object({ resume: unitsSchema, resumeWith: z.string(), letter: unitsSchema, letterWith: z.string() }),
   async run({ posting, extracted, match, tone, note, applicationType = "PHD" }, { step, signal }) {
     await step(WRITE_DOCUMENTS_STEPS[0]);
-    const [provider, options, profile] = await Promise.all([getAiProvider(), loadTaskOptions(applicationType), loadProfile()]);
+    const [tailor, writer, options, profile] = await Promise.all([getAiProvider("tailorResume"), getAiProvider("writeCoverLetter"), loadTaskOptions(applicationType), loadProfile()]);
     // "Anything I should know?" is the application's first fact (APP-15).
     const facts = note.trim() ? [note.trim()] : [];
     const resume = applicationType === "JOB"
       ? { data: resumeUnits(profile, { summary: profile.basics.summary, roles: [], projects: [], skills: profile.skills.map((skill) => skill.name), education: [] }), promptVersion: "base-profile@1" }
-      : await tailorResume(provider, { profile, extracted, match, facts, posting }, { ...options, signal });
+      : await tailorResume(tailor, { profile, extracted, match, facts, posting }, { ...options, signal });
 
     await step(WRITE_DOCUMENTS_STEPS[1]);
-    const letter = await writeCoverLetter(provider, { profile, extracted, match, tone, facts, posting }, { ...options, signal });
+    const letter = await writeCoverLetter(writer, { profile, extracted, match, tone, facts, posting }, { ...options, signal });
 
     return { resume: resume.data, resumeWith: resume.promptVersion, letter: letter.data, letterWith: letter.promptVersion };
   },

@@ -7,6 +7,7 @@ import { loadSettings } from "@/lib/settings-data";
 import { API_KEY_UNREADABLE, ApiKeyUnreadable, apiKeyState, decryptApiKey } from "./api-key";
 import type { AiSettingsView, KeyState } from "./provider-options";
 import type { ThinkingEffort } from "./model-options";
+import type { AiTask, TaskModel } from "./task-models";
 
 // Which provider to use and how to reach it (E6-1): what's saved in Settings,
 // or else the DOSSIER_AI_* variables, or else the defaults below.
@@ -20,6 +21,8 @@ export type AiConfig = {
   apiKeyProblem: string | null;
   timeoutMs: number;
   thinkingEffort?: ThinkingEffort | null;
+  /** Sent to the Claude bridge as x-claude-profile; null for its own default. */
+  claudeProfile?: string | null;
 };
 
 export const PROVIDER_DEFAULTS: Record<AiProvider, { baseUrl: string; model: string | null; timeoutSeconds: number }> = {
@@ -46,6 +49,7 @@ type SavedSettings = {
   model: string | null;
   apiKeyEnc: string | null;
   thinkingEffort?: ThinkingEffort | null;
+  claudeProfile?: string | null;
 };
 
 type AiEnv = Pick<
@@ -85,12 +89,31 @@ export function resolveAiConfig(saved: SavedSettings | null, source: AiEnv, secr
     apiKeyProblem,
     timeoutMs: (source.DOSSIER_AI_TIMEOUT_SECONDS ?? defaults.timeoutSeconds) * 1000,
     ...(provider === AiProvider.OPENAI && useSaved && saved?.thinkingEffort ? { thinkingEffort: saved.thinkingEffort } : {}),
+    ...(provider === AiProvider.OPENAI && saved?.claudeProfile ? { claudeProfile: saved.claudeProfile } : {}),
   };
 }
 
-/** The AI configuration in effect right now. */
-export async function loadAiConfig(): Promise<AiConfig> {
-  return resolveAiConfig(await loadSettings(), env);
+/**
+ * `config` with a task's own model (Settings → Model per task). Its effort
+ * replaces the provider's, which belongs to the provider's model; only the
+ * OpenAI-compatible provider sends one, as in resolveAiConfig.
+ */
+export function withTaskModel(config: AiConfig, taskModel: TaskModel | undefined): AiConfig {
+  if (!taskModel) return config;
+  const { thinkingEffort, ...rest } = config;
+  void thinkingEffort;
+  return {
+    ...rest,
+    model: taskModel.model,
+    ...(config.provider === AiProvider.OPENAI && taskModel.thinkingEffort ? { thinkingEffort: taskModel.thinkingEffort } : {}),
+  };
+}
+
+/** The AI configuration in effect right now, with `task`'s own model when it has one. */
+export async function loadAiConfig(task?: AiTask): Promise<AiConfig> {
+  const saved = await loadSettings();
+  const config = resolveAiConfig(saved, env);
+  return task ? withTaskModel(config, saved.taskModels[task]) : config;
 }
 
 /**

@@ -48,7 +48,7 @@ export const regenerateUnitJob = defineJob({
     const unit = units?.find((entry) => entry.id === unitId);
     if (!application || !units || !unit || unit.text !== from) return { outcome: "changed" as const };
 
-    const [provider, options, profile, facts] = await Promise.all([getAiProvider(), loadTaskOptions(applicationTypeSchema.parse(application.applicationType)), loadProfile(), loadFactTexts(applicationId)]);
+    const [provider, options, profile, facts] = await Promise.all([getAiProvider("regenerateUnit"), loadTaskOptions(applicationTypeSchema.parse(application.applicationType)), loadProfile(), loadFactTexts(applicationId)]);
     const { data } = await regenerateUnit(
       provider,
       {

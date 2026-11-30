@@ -6,7 +6,9 @@ if (args[0] === "login") {
   process.exit(0);
 }
 if (args[0] === "auth") {
-  console.log(JSON.stringify({ loggedIn: true, authMethod: "claude.ai" }));
+  // A profile named "signed-out" isn't signed in; the others say which config directory they read.
+  const config = process.env.CLAUDE_CONFIG_DIR;
+  console.log(JSON.stringify(config?.endsWith("-signed-out") ? { loggedIn: false } : { loggedIn: true, authMethod: "claude.ai", ...(config ? { email: config.split("/").pop() } : {}) }));
   process.exit(0);
 }
 if (args[0] === "--help") {
@@ -90,7 +92,7 @@ if (args[0] === "app-server") {
       }));
   } else if (prompt.includes("RESEARCH FIXTURE")) {
     // Says how it was run, so tests can check the tools and the proxy.
-    answer = { args, proxy: process.env.HTTPS_PROXY ?? null };
+    answer = { args, proxy: process.env.HTTPS_PROXY ?? null, configDir: process.env.CLAUDE_CONFIG_DIR ?? null };
   } else if (prompt.includes("You compare a job's requirements")) {
     answer = { matches: [{ requirement: 0, skill: "Python", language: null, kind: "skill", years: null }] };
   } else if (prompt.includes("Extract only explicit job facts")) {

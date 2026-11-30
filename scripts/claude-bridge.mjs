@@ -5,6 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { BridgeError, MAX_OUTPUT, createBridgeServer, environment, groupStopper, main, validateRequest as validate } from "./bridge-common.mjs";
+import { CLAUDE_PROFILE, withClaudeProfile } from "./claude-profile.mjs";
 
 export { BridgeError };
 
@@ -60,7 +61,7 @@ export function validateRequest(body, catalog) {
 
 function cliFailure(message, status) {
   if (status === 401 || status === 403 || /not logged in|please run \/login|invalid api key|oauth token|authentication/i.test(message)) {
-    return new BridgeError(503, "claude_auth_required", "Sign in again with claude-personal auth login on the host.");
+    return new BridgeError(503, "claude_auth_required", "Sign in again with claude auth login (CLAUDE_CONFIG_DIR set to the chosen profile) on the host.");
   }
   if (status === 429 || /usage limit|rate.?limit|limit reached|quota/i.test(message)) {
     return new BridgeError(429, "claude_quota", "Your Claude subscription has reached its usage limit.");
@@ -77,7 +78,18 @@ function cliFailure(message, status) {
   return new BridgeError(502, "claude_failed", "Claude Code could not complete the request. Check its login and connectivity on the host.");
 }
 
-export async function runClaude(request, config, signal) {
+/**
+ * The Claude profile Btalalos asks for in `x-claude-profile` (Settings → AI
+ * provider), or undefined for the bridge's own CLAUDE_CONFIG_DIR.
+ */
+export function requestedProfile(headers) {
+  const profile = headers["x-claude-profile"];
+  if (profile === undefined) return undefined;
+  if (typeof profile !== "string" || !CLAUDE_PROFILE.test(profile)) throw new BridgeError(400, "claude_profile", "Invalid Claude profile.");
+  return profile;
+}
+
+export async function runClaude(request, config, signal, profile) {
   signal.throwIfAborted();
   const directory = await mkdtemp(path.join(tmpdir(), "btalalos-claude-bridge-"));
   try {
@@ -101,7 +113,7 @@ export async function runClaude(request, config, signal) {
     signal.throwIfAborted();
     return await new Promise((resolve, reject) => {
       const child = spawn(config.binary, args, {
-        cwd: directory, env: claudeEnvironment(), stdio: ["pipe", "pipe", "pipe"], detached: true,
+        cwd: directory, env: withClaudeProfile(claudeEnvironment(), profile), stdio: ["pipe", "pipe", "pipe"], detached: true,
       });
       let stdout = "", stderr = "", bytes = 0, exited = false, localError;
       const stop = groupStopper(child, () => exited);
@@ -157,8 +169,8 @@ export async function runClaude(request, config, signal) {
 export function createBridge(config, catalog = CATALOG) {
   return createBridgeServer({
     token: config.token, timeoutMs: config.timeoutMs, prefix: "claude", name: "Claude Code", owner: "claude-code", catalog,
-    async run(body, signal) {
-      const answer = await runClaude(body, config, signal);
+    async run(body, signal, headers) {
+      const answer = await runClaude(body, config, signal, requestedProfile(headers));
       return {
         text: answer.text,
         usage: answer.usage ? {

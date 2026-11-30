@@ -47,6 +47,7 @@ export class OpenAICompatibleProvider extends BaseProvider {
     model: string | null,
     timeoutMs: number,
     private readonly thinkingEffort?: ThinkingEffort | null,
+    claudeProfile?: string | null,
   ) {
     super(model, timeoutMs);
     // Local servers often need no key, but the SDK insists on one.
@@ -55,6 +56,8 @@ export class OpenAICompatibleProvider extends BaseProvider {
       apiKey: apiKey || "not-needed",
       timeout: timeoutMs,
       maxRetries: 1,
+      // The Claude bridge runs Claude Code with this profile (Settings → AI provider); other servers ignore it.
+      ...(claudeProfile ? { defaultHeaders: { "x-claude-profile": claudeProfile } } : {}),
       // With a key attached, no redirects to other hosts (E11-5).
       ...(apiKey ? { fetch: keyGuardedFetch() } : {}),
     });

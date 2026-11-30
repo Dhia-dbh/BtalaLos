@@ -17,7 +17,7 @@ const resultSchema = z.object({
   company: maybeText,
   location: maybeText,
   description: maybeText,
-  url: maybeText,
+  apply_url: maybeText,
   source: maybeText,
   countries: z.array(z.string()),
   work_mode: maybeText,
@@ -50,7 +50,8 @@ function postingFromResult(result: z.output<typeof resultSchema>): FoundPosting 
     deadline: null,
     salary: range ? [salary?.salary_currency, range, salary?.salary_period ? `per ${salary.salary_period}` : ""].filter(Boolean).join(" ").slice(0, 200) : "",
     postedAt: Number.isNaN(posted) ? null : new Date(posted).toISOString(),
-    url: safeLink(result.url).slice(0, 2000),
+    // Freehire leaves `url` empty and links through its own redirect to the original posting.
+    url: safeLink(result.apply_url).slice(0, 2000),
     via: plainText(result.source).slice(0, 100),
     description: plainText(result.description).slice(0, 100_000),
     complete: true,

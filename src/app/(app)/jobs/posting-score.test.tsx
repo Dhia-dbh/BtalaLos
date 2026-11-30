@@ -7,7 +7,9 @@ import type { PostingFit } from "@/lib/fit";
 import type { JobView } from "@/lib/jobs/runner";
 import type { ShownPosting } from "@/lib/job-search/search";
 
-import { startScoringPosting } from "./actions";
+import { cancel } from "@/lib/jobs/actions";
+
+import { scorePostings, startScoringPosting } from "./actions";
 import { PostingResults } from "./posting-results";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => null }));
@@ -21,7 +23,13 @@ vi.mock("./actions", () => ({
   dismissFoundPosting: vi.fn(),
   restorePosting: vi.fn(),
   startScoringPosting: vi.fn(async () => ({ ok: true, data: { jobId: "score-job" } })),
+  // One job per posting, named after it.
+  scorePostings: vi.fn(async ({ postings }: { postings: { source: string; externalId: string }[] }) => ({
+    ok: true,
+    data: { jobIds: Object.fromEntries(postings.map((p) => [`${p.source}:${p.externalId}`, `job-${p.externalId}`])) },
+  })),
 }));
+vi.mock("@/lib/jobs/actions", () => ({ cancel: vi.fn(async () => ({ ok: true, data: null })) }));
 // The scoring job, as a test moves it along.
 const jobs = vi.hoisted(() => ({ listeners: new Map<string, (job: JobView<PostingFit>) => void>() }));
 vi.mock("@/hooks/use-job", () => ({
@@ -148,5 +156,113 @@ describe("Score in Claude (#221)", () => {
     expect(tab.close).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Scoring…" })).toBeInTheDocument();
     windowOpen.mockRestore();
+  });
+});
+
+describe("Score all", () => {
+  const report = (id: string, job: Partial<JobView<PostingFit>>) =>
+    jobs.listeners.get(`job-${id}`)!({ id: `job-${id}`, type: "posting-score", status: "DONE", step: null, error: null, result: null, ...job });
+
+  it("scores every unscored posting a few at a time, with a progress bar", async () => {
+    const user = userEvent.setup();
+    open([posting("a", fit), posting("b"), posting("c"), posting("d"), posting("e")]);
+    await user.click(screen.getByRole("button", { name: "Score all unscored (4)" }));
+    await waitFor(() => expect(jobs.listeners.size).toBe(3));
+    expect(scorePostings).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuemax", "4");
+
+    report("b", { result: fit });
+    await waitFor(() => expect(jobs.listeners.has("job-e")).toBe(true));
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+    expect(screen.getByText("Scoring 1 of 4")).toBeInTheDocument();
+
+    report("c", { status: "FAILED", error: "The model didn't answer." });
+    report("d", { result: fit });
+    report("e", { result: fit });
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Scored 3 of 4. 1 posting couldn't be scored; score them again one by one."));
+    expect(toast).not.toHaveBeenCalledWith("The model didn't answer.");
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Postings" })).getAllByRole("img", { name: "Score 78 of 100" })).toHaveLength(4);
+  });
+
+  it("stops: cancels what's running and leaves the rest unstarted", async () => {
+    const user = userEvent.setup();
+    open([posting("a"), posting("b"), posting("c"), posting("d")]);
+    await user.click(screen.getByRole("button", { name: "Score all unscored (4)" }));
+    await waitFor(() => expect(jobs.listeners.size).toBe(3));
+    await user.click(screen.getByRole("button", { name: "Stop" }));
+    expect(cancel).toHaveBeenCalledTimes(3);
+    expect(screen.getByText("Stopping…")).toBeInTheDocument();
+
+    report("a", { result: fit });
+    for (const id of ["b", "c"]) report(id, { status: "FAILED", error: "Cancelled." });
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Stopped. Scored 1 of 4."));
+    expect(scorePostings).toHaveBeenCalledTimes(3);
+    expect(jobs.listeners.has("job-d")).toBe(false);
+  });
+
+  it("says once why it can't start", async () => {
+    const user = userEvent.setup();
+    vi.mocked(scorePostings).mockResolvedValue({ ok: false, error: "Choose an AI provider in Settings → AI provider first." });
+    open([posting("a"), posting("b"), posting("c")]);
+    await user.click(screen.getByRole("button", { name: "Score all unscored (3)" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Score all unscored (3)" })).toBeInTheDocument());
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith("Choose an AI provider in Settings → AI provider first.");
+  });
+
+  it("isn't offered when Claude scores", () => {
+    render(<PostingResults mode="saved" postings={[posting("a")]} today="2026-10-20T10:00:00.000Z" scoreInClaude />);
+    expect(screen.queryByRole("button", { name: /Score all/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("the score filter", () => {
+  const found = (id: string, score: number | null): ShownPosting => {
+    const shown = posting(id, score === null ? null : { ...fit, score });
+    return { ...shown, state: { ...shown.state, saved: false } };
+  };
+  const search = (postings: ShownPosting[]) => ({ id: "run-1", source: "JSEARCH" as const, query: { keywords: "designer", place: "", country: "NL", radiusKm: 25, remoteOnly: false } as never, ranAt: "today at 14:32", postings, next: null });
+  const list = () => within(screen.getByRole("list", { name: "Postings" }));
+
+  it("keeps postings scored below the minimum out of a search, with a link to Filtered", () => {
+    render(<PostingResults mode="search" search={search([found("a", 80), found("b", 50), found("c", null)])} onSearchAgain={vi.fn()} searching={false} minScore={65} today="2026-10-20T10:00:00.000Z" />);
+    expect(list().getAllByRole("listitem").map((item) => item.textContent)).toEqual([expect.stringContaining("Designer a"), expect.stringContaining("Designer c")]);
+    expect(screen.getByRole("link", { name: "1 posting below 65 in Filtered" })).toHaveAttribute("href", "/jobs?view=filtered");
+  });
+
+  it("moves a posting to Filtered once it scores below the minimum", async () => {
+    const user = userEvent.setup();
+    render(<PostingResults mode="search" search={search([found("a", null), found("b", null)])} onSearchAgain={vi.fn()} searching={false} minScore={65} today="2026-10-20T10:00:00.000Z" />);
+    await user.click(screen.getByRole("button", { name: "Score" }));
+    await waitFor(() => expect(jobs.listeners.has("score-job")).toBe(true));
+    finish({ status: "DONE", result: { ...fit, score: 40 } });
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Scored 40, below 65. Moved to Filtered."));
+    expect(list().getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: "Designer b" })).toBeInTheDocument();
+  });
+
+  it("lists the filtered postings in the Filtered tab", () => {
+    render(<PostingResults mode="filtered" postings={[found("a", 60), found("b", 70)]} minScore={65} today="2026-10-20T10:00:00.000Z" />);
+    expect(screen.getByText("1 posting scored below 65, kept out of your searches")).toBeInTheDocument();
+    expect(list().getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("keeps everything in the search while it's off", () => {
+    render(<PostingResults mode="search" search={search([found("a", 10), found("b", 90)])} onSearchAgain={vi.fn()} searching={false} minScore={0} today="2026-10-20T10:00:00.000Z" />);
+    expect(list().getAllByRole("listitem")).toHaveLength(2);
+  });
+});
+
+describe("closing the open posting", () => {
+  it("gives the list the whole width until a posting is picked again", async () => {
+    const user = userEvent.setup();
+    open([posting("a"), posting("b")]);
+    await user.click(screen.getByRole("button", { name: "Close posting" }));
+    expect(screen.queryByRole("heading", { name: "Designer a" })).not.toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Postings" })).toHaveClass("grid");
+    await user.click(screen.getByRole("button", { name: /^Designer b/ }));
+    expect(screen.getByRole("heading", { name: "Designer b" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Postings" })).not.toHaveClass("grid");
   });
 });

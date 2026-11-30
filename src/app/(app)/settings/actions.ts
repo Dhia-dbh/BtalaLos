@@ -15,6 +15,9 @@ import { applyApiKeyChange } from "@/lib/ai/api-key";
 import { keyStateOf, loadAiConfig, resolveAiConfig } from "@/lib/ai/config";
 import type { KeyState } from "@/lib/ai/provider-options";
 import { THINKING_EFFORTS } from "@/lib/ai/model-options";
+import { claudeProfileSchema, type ClaudeProfileOption } from "@/lib/ai/claude-profile";
+import { aiTaskSchema, taskModelSchema } from "@/lib/ai/task-models";
+import { workerOperation } from "@/lib/preparation/worker";
 import { OpenAICompatibleProvider } from "@/lib/ai/providers/openai-compatible";
 import { DOCUMENT_LANGUAGES } from "@/lib/document-language";
 import { deletePreparationFiles } from "@/lib/preparation/storage";
@@ -81,7 +84,8 @@ export const saveAiProvider = action(
       baseUrl: baseUrl || null,
       model: model || null,
       thinkingEffort,
-      ...(current.provider !== provider ? { apiKeyEnc: null } : {}),
+      // Task models name the old provider's models too.
+      ...(current.provider !== provider ? { apiKeyEnc: null, taskModels: {} } : {}),
     });
     return { keyState: await currentKeyState() };
   },
@@ -120,6 +124,39 @@ export const listAiModels = action(z.object({}), async () => {
     if (error instanceof AiError) return { models: [], problem: error.message };
     throw error;
   }
+});
+
+/** The Claude profiles on the host (~/.claude, ~/.claude-*), from the host companion, for the profile select. */
+export const listClaudeProfiles = action(z.object({}), async () => {
+  try {
+    const { profiles } = await workerOperation<{ profiles: ClaudeProfileOption[] }>(`claude-profiles-${Date.now()}`, { kind: "claude-profiles" });
+    return { profiles, problem: null };
+  } catch (error) {
+    if (error instanceof AiError) return { profiles: [], problem: error.message };
+    throw error;
+  }
+});
+
+/** The Claude profile for every host Claude call, or null for each service's own default. */
+export const saveClaudeProfile = action(z.object({ profile: claudeProfileSchema.nullable() }), async ({ profile }) => {
+  await saveSettings({ claudeProfile: profile });
+  return null;
+});
+
+/** A task's own model, or null for the provider's (Settings → Model per task). */
+export const saveTaskModel = action(z.object({ task: aiTaskSchema, model: taskModelSchema.nullable() }), async ({ task, model }) => {
+  const { taskModels } = await loadSettings();
+  const next = { ...taskModels };
+  if (model) next[task] = model;
+  else delete next[task];
+  await saveSettings({ taskModels: next });
+  return null;
+});
+
+/** Find jobs: the score below which postings go to the Filtered tab. */
+export const saveScoreFilterMin = action(z.object({ scoreFilterMin: z.number().int().min(0).max(100) }), async ({ scoreFilterMin }) => {
+  await saveSettings({ scoreFilterMin });
+  return null;
 });
 
 /** A test connection on a stop-watch has no business waiting minutes. */

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { CATALOG, checkLogin, createBridge, readConfig, runClaude } from "./claude-bridge.mjs";
+import { claudeConfigDir, listClaudeProfiles, withClaudeProfile } from "./claude-profile.mjs";
 
 const token = "bridge-test-token-with-at-least-32-characters";
 const directory = await mkdtemp(path.join(tmpdir(), "btalalos-claude-bridge-test-"));
@@ -26,7 +27,7 @@ if (mode === 'hang') {
   descendant = spawn(process.execPath, ['-e', 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)'], {stdio: 'inherit'});
   process.on('SIGTERM', () => {});
 }
-fs.appendFileSync(${JSON.stringify(auditPath)}, JSON.stringify({pid: process.pid, descendant: descendant?.pid, cwd: process.cwd(), args, messages, prompt,
+fs.appendFileSync(${JSON.stringify(auditPath)}, JSON.stringify({pid: process.pid, descendant: descendant?.pid, cwd: process.cwd(), configDir: process.env.CLAUDE_CONFIG_DIR ?? null, args, messages, prompt,
   system: value('--system-prompt'), schema: value('--json-schema') && JSON.parse(value('--json-schema')),
   secrets: ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_USE_BEDROCK', 'DOSSIER_CLAUDE_BRIDGE_TOKEN', 'DATABASE_URL', 'CLAUDECODE'].filter(key => process.env[key])}) + '\\n');
 const fail = (result, status) => { console.log(JSON.stringify({type: 'result', is_error: true, result, api_error_status: status ?? null})); process.exit(1); };
@@ -146,6 +147,42 @@ test("passes a JSON schema natively and excludes API keys and application secret
     assert.deepEqual(call.secrets, []);
   } finally {
     for (const name of names) { if (before[name] === undefined) delete process.env[name]; else process.env[name] = before[name]; }
+  }
+});
+
+test("profiles name config directories in the home directory", async () => {
+  const home = await mkdtemp(path.join(tmpdir(), "btalalos-claude-home-"));
+  try {
+    for (const name of [".claude", ".claude-work", ".claude-personal", ".claude-Bad", ".clauder", "other"]) await mkdir(path.join(home, name));
+    await writeFile(path.join(home, ".claude-file"), "");
+    assert.deepEqual(await listClaudeProfiles(home), ["default", "personal", "work"]);
+    assert.equal(claudeConfigDir("default", home), path.join(home, ".claude"));
+    assert.equal(claudeConfigDir("work", home), path.join(home, ".claude-work"));
+    for (const bad of ["", "../x", "a/b", "Work", ".hidden", 1]) assert.throws(() => claudeConfigDir(bad, home), /Invalid Claude profile/);
+    assert.deepEqual(withClaudeProfile({ A: "1" }, undefined, home), { A: "1" });
+    assert.deepEqual(withClaudeProfile({ A: "1" }, "work", home), { A: "1", CLAUDE_CONFIG_DIR: path.join(home, ".claude-work") });
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("runs Claude Code with the profile Btalalos asks for", async (t) => {
+  const { post } = await serve(t);
+  const before = process.env.CLAUDE_CONFIG_DIR;
+  delete process.env.CLAUDE_CONFIG_DIR;
+  try {
+    assert.equal((await post(request())).status, 200);
+    assert.equal((await audit()).at(-1).configDir, null);
+    const chosen = await post(request(), { headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "x-claude-profile": "work" } });
+    assert.equal(chosen.status, 200);
+    assert.equal((await audit()).at(-1).configDir, claudeConfigDir("work"));
+    const count = (await audit()).length;
+    const invalid = await post(request(), { headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "x-claude-profile": "../etc" } });
+    assert.equal(invalid.status, 400);
+    assert.equal((await invalid.json()).error.code, "claude_profile");
+    assert.equal((await audit()).length, count);
+  } finally {
+    if (before !== undefined) process.env.CLAUDE_CONFIG_DIR = before;
   }
 });
 

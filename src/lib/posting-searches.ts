@@ -112,6 +112,32 @@ export async function listSearches({ timeZone, now = new Date() }: { timeZone?: 
 
 export const countSearches = () => prisma.postingSearch.count();
 
+/**
+ * Postings from kept searches scored below `min` and not dismissed: the
+ * Filtered tab. Each once, as its latest search found it; none while the
+ * filter is off (0).
+ */
+async function filteredPostings(min: number): Promise<FoundPosting[]> {
+  if (min <= 0) return [];
+  const rows = await prisma.$queryRaw<{ posting: Prisma.JsonValue }[]>`
+    SELECT DISTINCT ON (s.source, s."externalId") e AS posting
+    FROM "PostingSearch" ps
+    CROSS JOIN LATERAL jsonb_array_elements(ps.postings) e
+    JOIN "PostingScore" s ON s.source::text = e->>'source' AND s."externalId" = e->>'externalId'
+    WHERE s.score < ${min}
+      AND NOT EXISTS (SELECT 1 FROM "Posting" p WHERE p.source = s.source AND p."externalId" = s."externalId" AND p."dismissedAt" IS NOT NULL)
+    ORDER BY s.source, s."externalId", ps."createdAt" DESC`;
+  return postingsOf(rows.map((row) => row.posting));
+}
+
+export const countFiltered = async (min: number) => (await filteredPostings(min)).length;
+
+/** The Filtered tab: best score first, so the nearest misses lead. */
+export async function listFiltered(min: number): Promise<ShownPosting[]> {
+  const shown = await withStates(await filteredPostings(min));
+  return shown.toSorted((a, b) => (b.state.score?.score ?? 0) - (a.state.score?.score ?? 0));
+}
+
 export async function removeSearch(id: string): Promise<void> {
   await prisma.postingSearch.deleteMany({ where: { id } });
 }

@@ -6,6 +6,7 @@ import { loadAiConfig, type AiConfig } from "./config";
 import { AiError } from "./errors";
 import { providerOption } from "./provider-options";
 import type { AIProvider } from "./provider";
+import type { AiTask } from "./task-models";
 import { AnthropicProvider } from "./providers/anthropic";
 import { LocalProvider } from "./providers/local";
 import { LmStudioProvider } from "./providers/lmstudio";
@@ -17,13 +18,13 @@ export type { AIProvider, ChatMessage, CompletionRequest, JsonCompletionRequest 
 
 /** A provider for `config`. A saved key that can't be read stops hosted providers with a clear message. */
 export function createProvider(config: AiConfig): AIProvider {
-  const { provider, baseUrl, model, apiKey, apiKeyProblem, timeoutMs, thinkingEffort } = config;
+  const { provider, baseUrl, model, apiKey, apiKeyProblem, timeoutMs, thinkingEffort, claudeProfile } = config;
   if (apiKeyProblem && providerOption(provider).apiKey) throw AiError.config(apiKeyProblem);
   switch (provider) {
     case AiProvider.LOCAL:
       return new LocalProvider(baseUrl, model, timeoutMs);
     case AiProvider.OPENAI:
-      return new OpenAICompatibleProvider("OPENAI", baseUrl, apiKey, model, timeoutMs, thinkingEffort);
+      return new OpenAICompatibleProvider("OPENAI", baseUrl, apiKey, model, timeoutMs, thinkingEffort, claudeProfile);
     case AiProvider.ANTHROPIC:
       return new AnthropicProvider(baseUrl, apiKey, model, timeoutMs);
     case AiProvider.MISTRAL:
@@ -33,7 +34,7 @@ export function createProvider(config: AiConfig): AIProvider {
   }
 }
 
-/** The provider configured in Settings, or by the DOSSIER_AI_* variables. */
-export async function getAiProvider(): Promise<AIProvider> {
-  return createProvider(await loadAiConfig());
+/** The provider configured in Settings, or by the DOSSIER_AI_* variables, with `task`'s own model when it has one. */
+export async function getAiProvider(task?: AiTask): Promise<AIProvider> {
+  return createProvider(await loadAiConfig(task));
 }

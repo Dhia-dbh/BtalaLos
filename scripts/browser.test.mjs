@@ -301,6 +301,17 @@ test("egress proxy passes only the exact allowed loopback request", async (t) =>
   assert.equal(await proxied(proxy, "POST", `${origin}/applications`), 403);
 });
 
+test("egress proxy with allowLocal passes loopback on any port", async (t) => {
+  const server = http.createServer((request, response) => response.writeHead(200).end());
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const { port } = server.address();
+  const proxy = await createEgressProxy({ allowLocal: true });
+  t.after(() => proxy.close());
+  assert.equal(await proxied(proxy, "GET", `http://127.0.0.1:${port}/jobs`), 200);
+  assert.equal(await proxied(proxy, "GET", `http://localhost:${port}/jobs`), 200);
+});
+
 test("the tracker allowance accepts only a loopback http app address", async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), "btalalos-extension-"));
   t.after(() => rm(directory, { recursive: true, force: true }));

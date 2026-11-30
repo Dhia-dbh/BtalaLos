@@ -58,6 +58,29 @@ test("container operations use the host's two CLI adapters without a worker-loca
   assert.deepEqual(await readdir(path.join(config.data, "operations")), []);
 });
 
+test("Claude runs on the host with the profile from Settings, and the host lists its profiles", async (t) => {
+  const { root, hostConfig } = await fixture(t);
+  const home = path.join(root, "home");
+  for (const name of [".claude", ".claude-work", ".claude-signed-out"]) await mkdir(path.join(home, name), { recursive: true });
+  const before = { HOME: process.env.HOME, CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR };
+  process.env.HOME = home;
+  delete process.env.CLAUDE_CONFIG_DIR;
+  t.after(() => { for (const [name, value] of Object.entries(before)) { if (value === undefined) delete process.env[name]; else process.env[name] = value; } });
+  const hostUrl = await listen(t, await createHost(hostConfig));
+  const config = { data: path.join(root, "worker"), hostUrl, hostToken: hostConfig.token, codex: "/no-container-cli", claude: "/no-container-cli" };
+  const signal = new AbortController().signal;
+  assert.deepEqual(await execute(config, { kind: "claude-profiles" }, signal, "profiles"), { profiles: [
+    { id: "default", signedIn: true, email: ".claude" },
+    { id: "signed-out", signedIn: false, email: null },
+    { id: "work", signedIn: true, email: ".claude-work" },
+  ] });
+  const research = (claudeProfile) => execute(config, { kind: "research", provider: "claude", model: "sonnet", effort: "medium", schema: { type: "object" }, prompt: "RESEARCH FIXTURE", ...(claudeProfile ? { claudeProfile } : {}) }, signal, `research-${String(claudeProfile).replace(/\W/g, "_")}`);
+  assert.equal((await research("work")).configDir, path.join(home, ".claude-work"));
+  assert.equal((await research()).configDir, null);
+  await assert.rejects(research("signed-out"), /Sign in to Claude Code/);
+  await assert.rejects(research("../x"), /Invalid Claude profile/);
+});
+
 test("host companion rejects invalid credentials and non-host operations before creating receipts", async (t) => {
   const { hostConfig } = await fixture(t);
   const url = await listen(t, await createHost(hostConfig));

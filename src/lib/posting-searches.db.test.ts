@@ -3,14 +3,15 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { json, stubFetch } from "@/lib/ai/test-http";
 import { clearJobSearchCache } from "@/lib/job-search/cache";
 import { fullText } from "@/lib/job-search/find";
-import { EMPTY_QUERY } from "@/lib/job-search/search";
-import { savePosting } from "@/lib/postings";
+import { EMPTY_QUERY, type FoundPosting } from "@/lib/job-search/search";
+import { dismissPosting, savePosting } from "@/lib/postings";
+import { saveScore } from "@/lib/posting-scores";
 import { encryptSecret, JOB_SOURCE_KEY } from "@/lib/secrets";
 import { saveSettings } from "@/lib/settings-data";
 import { createTestClient, resetDatabase } from "@/test/db";
 import { jsearchV2LastPage, jsearchV2Page } from "@/test/job-search-fixtures";
 
-import { countSearches, listSearches, loadSearch, removeSearch, runSearch, showMoreFor } from "./posting-searches";
+import { countFiltered, countSearches, listFiltered, listSearches, loadSearch, removeSearch, runSearch, showMoreFor } from "./posting-searches";
 
 const db = vi.hoisted(() => ({ client: undefined as ReturnType<typeof createTestClient> | undefined }));
 vi.mock("@/lib/prisma", async () => {
@@ -227,4 +228,25 @@ it("supports a Freehire browse search with no keyword or country filter", async 
   const result = await runSearch({ ...query, keywords: "", country: "", place: "" });
   expect(result.ok).toBe(true);
   expect(requests[0].url.searchParams.has("countries")).toBe(false);
+});
+
+describe("the Filtered tab", () => {
+  const found = (externalId: string, title = externalId): FoundPosting => ({
+    source: "JSEARCH", externalId, title, company: "Northwind", place: "Berlin", workMode: null, employmentType: null, deadline: null,
+    salary: "", postedAt: null, url: `https://jobs.example/${externalId}`, via: "", description: "The whole posting.", complete: true,
+  });
+  const keep = (postings: FoundPosting[], createdAt: Date) => prisma().postingSearch.create({ data: { source: "JSEARCH", query, postings, found: postings.length, createdAt } });
+  const score = (externalId: string, value: number) => saveScore({ source: "JSEARCH", externalId }, { score: value, reasons: ["Why."], redFlags: [] }, "score-posting@3");
+
+  it("lists each posting scored below the minimum once, best first, as its latest search found it", async () => {
+    await keep([found("a", "Old title"), found("b")], new Date("2026-11-01"));
+    await keep([found("a", "New title"), found("c"), found("d")], new Date("2026-11-02"));
+    await Promise.all([score("a", 60), score("b", 40), score("c", 90), score("d", 64)]);
+    await dismissPosting(found("d"));
+
+    const filtered = await listFiltered(65);
+    expect(filtered.map((posting) => [posting.title, posting.state.score?.score])).toEqual([["New title", 60], ["b", 40]]);
+    expect(await countFiltered(65)).toBe(2);
+    expect(await countFiltered(0)).toBe(0);
+  });
 });

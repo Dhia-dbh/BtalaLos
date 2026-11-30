@@ -24,10 +24,11 @@ Last analyzed: 2026-11-21, commit bc783f4 (plus portal-tracking changes)
 ## Persistence
 
 - `src/lib/postings.ts` — `Posting` table: saved/dismissed/opened/applied postings (`storePosting`, `savePosting`, `dismissPosting`, `openPosting` sets `openedAt`, `postingStates`). `PostingState` has `opened`, `applicationId` and `applied` (the linked application has `sentAt`; otherwise the UI says "Draft"). `unmarkPosting` keeps opened postings.
-- Find jobs bulk actions (`src/app/(app)/jobs/actions.ts`): `openPostingsInChrome` (≤10, host `open-tabs` in the shared Chrome, then `openPosting`), `scorePostings` (≤30 `score-posting` jobs). UI: row checkboxes, `x`/shift-click/Escape, `SelectionBar` in `posting-results.tsx`.
+- Find jobs bulk actions (`src/app/(app)/jobs/actions.ts`): `openPostingsInChrome` (≤10, host `open-tabs` in the shared Chrome, then `openPosting`), `scorePostings` (≤30 `score-posting` jobs). UI: row checkboxes, `x`/shift-click/Escape, `SelectionBar` in `posting-results.tsx`. "Score all unscored" (not with `scoreInClaude`) is a client-side queue in `posting-results.tsx`: three `scorePostings` calls of one posting in flight, `ScoreAllProgress` bar, Stop cancels running jobs (`cancel` in `src/lib/jobs/actions.ts`) and starts no more. It runs only while the page is open.
 - `src/lib/tracker-submissions.ts` — an unmatched submission whose link matches an opened, unlinked `Posting` creates the tracked application from it (company, title, place, description) and links it.
 - `src/lib/posting-searches.ts` — `PostingSearch` rows: every search with its results (`runSearch`, `loadSearch`, `showMoreFor`, `listSearches`, `removeSearch`). Reopening a search does not query the source.
 - `src/lib/posting-scores.ts`, `PostingScore` model — AI fit scores (`score-posting` job).
+- Score filter: setting `scoreFilterMin` (default 65, 0 = off; Settings → Job search, `score-filter-settings.tsx`). In a search, postings scored below it are hidden client-side (`posting-results.tsx`) and listed in the Filtered tab (`?view=filtered`, `listFiltered`/`countFiltered` in `src/lib/posting-searches.ts`: raw SQL over `PostingSearch.postings` joined to `PostingScore`, latest search's copy, not dismissed). Nothing is deleted. Scores show as `ScoreRing` (`src/components/score-badge.tsx`, colours `--color-score-*` in `globals.css`). The open posting has a close button; closed, the list shows in columns.
 
 ## Web discovery (working tree)
 
@@ -44,5 +45,6 @@ The recruiter follow-up (Brave → LinkedIn) was replaced by company research af
 
 - JSearch requires keywords; only Freehire supports browsing without a country.
 - Freehire has no radius search (see research doc).
+- Freehire leaves `url` empty; the link is `apply_url`, a redirect `https://freehire.me/api/v1/go/<public_slug>?src=web`. Migration `20261130120000_freehire_links` filled older Freehire postings from `externalId`.
 - Arbeitsagentur access is unofficial; needs explicit acceptance; the agent never searches it; `DOSSIER_JOBS_ARBEITSAGENTUR=off` removes it.
 - Live tests: `JOBS_LIVE=jsearch|adzuna|arbeitsagentur` (see `DEVELOPMENT.md`). Fixtures: `src/test/job-search-fixtures.ts`.

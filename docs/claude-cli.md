@@ -15,6 +15,18 @@ claude-personal auth status --text
 
 The wrapper runs `claude` with `CLAUDE_CONFIG_DIR=$HOME/.claude-personal`, unless `CLAUDE_CONFIG_DIR` is already set. To use another command, set `DOSSIER_CLAUDE_BIN` to its absolute path. The services' `PATH` must contain the directories of both `claude-personal` and `claude`.
 
+## Choose the Claude profile
+
+**Settings → AI provider → Claude profile** picks the Claude Code account for every Claude call on the host: preparation, research, browser AI and this bridge. A profile is a config directory in your home directory: `~/.claude` is `default`, `~/.claude-work` is `work`. The host companion lists them with their sign-in state.
+
+**Service default** keeps each service on its own `CLAUDE_CONFIG_DIR`, which is `~/.claude-personal` through the wrapper. To sign in to another profile:
+
+```bash
+CLAUDE_CONFIG_DIR=~/.claude-work claude auth login
+```
+
+The app sends the profile name to the bridge in the `x-claude-profile` header. It sends that header to any OpenAI-compatible server while a profile is chosen; it contains only the name.
+
 ## Start the bridge
 
 Use Node.js 22 or later on the host. Create `~/.config/dossier-claude-bridge.env` with permissions `600`:
@@ -63,7 +75,7 @@ Set `DOSSIER_AI_TIMEOUT_SECONDS=300` in the deployment `.env`, recreate the app 
 - Three requests can run at once. Timeout, disconnection and shutdown stop the CLI process group.
 - Error codes start with `claude_` (`claude_auth_required`, `claude_quota`, `claude_model`, `claude_context`, `claude_busy`, `claude_timeout`, ...). Btalalos shows a matching message.
 
-If the login expires, run `claude-personal auth login` on the host.
+If the login expires, run `CLAUDE_CONFIG_DIR=~/.claude-<profile> claude auth login` on the host for the chosen profile, or `claude-personal auth login` for the service default.
 
 ## Tests
 

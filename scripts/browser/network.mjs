@@ -24,10 +24,26 @@ export async function publicAddress(host, resolve = lookup) {
   return addresses[0];
 }
 
+/**
+ * With `allowLocal`, a loopback or private destination on any port, reached by its name so both
+ * address families are tried; otherwise a checked public one, pinned to its address.
+ */
+async function destination(value, allowLocal, resolve = lookup) {
+  if (allowLocal) {
+    const url = new URL(value);
+    const host = url.hostname.replace(/^\[|\]$/g, "");
+    const addresses = net.isIP(host) ? [{ address: host, family: net.isIP(host) }] : await resolve(host, { all: true, verbatim: true }).catch(() => []);
+    if (addresses.length && addresses.every(({ address }) => !isPublicIp(address))) return { url, address: { address: host } };
+  }
+  const url = publicUrl(value);
+  return { url, address: await publicAddress(url.hostname.replace(/^\[|\]$/g, ""), resolve) };
+}
+
 // Chrome uses this proxy for every destination; DNS is checked and pinned at connection time.
 // `allow` lists exact loopback requests to pass, such as the tracker extension's report:
 // { origin: "http://localhost:3000", method: "POST", path: "/api/tracker/submissions" }.
-export async function createEgressProxy({ allow = [] } = {}) {
+// `allowLocal` passes every loopback and private destination.
+export async function createEgressProxy({ allow = [], allowLocal = false } = {}) {
   const sockets = new Set();
   const server = http.createServer(async (req, res) => {
     try {
@@ -44,9 +60,8 @@ export async function createEgressProxy({ allow = [] } = {}) {
         req.pipe(upstream);
         return;
       }
-      const url = publicUrl(req.url);
+      const { url, address } = await destination(req.url, allowLocal);
       if (url.protocol !== "http:") throw new Error("Use CONNECT for HTTPS.");
-      const address = await publicAddress(url.hostname);
       const headers = { ...req.headers, host: url.host };
       delete headers["proxy-authorization"];
       delete headers["proxy-connection"];
@@ -62,8 +77,7 @@ export async function createEgressProxy({ allow = [] } = {}) {
   });
   server.on("connect", async (req, socket, head) => {
     try {
-      const url = publicUrl(`https://${req.url}`);
-      const address = await publicAddress(url.hostname.replace(/^\[|\]$/g, ""));
+      const { url, address } = await destination(`https://${req.url}`, allowLocal);
       const upstream = net.connect({ host: address.address, port: Number(url.port || 443), family: address.family });
       sockets.add(upstream);
       upstream.on("close", () => sockets.delete(upstream));

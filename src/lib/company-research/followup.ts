@@ -88,7 +88,7 @@ async function followupInput(applicationId: string, contactId: string): Promise<
 /** "Write LinkedIn note": at most 200 characters, kept with the research. */
 export async function draftLinkedInNote(applicationId: string, contactId: string): Promise<{ note: string; unverified: string[] }> {
   const { input, type } = await followupInput(applicationId, contactId);
-  const { data } = await writeLinkedInNote(await getAiProvider(), input, await loadTaskOptions(type));
+  const { data } = await writeLinkedInNote(await getAiProvider("writeLinkedInNote"), input, await loadTaskOptions(type));
   await prisma.companyResearch.update({ where: { applicationId }, data: { linkedinNote: data.note } });
   return data;
 }
@@ -96,7 +96,7 @@ export async function draftLinkedInNote(applicationId: string, contactId: string
 /** "Write follow-up email": subject and message, kept with the research. */
 export async function draftFollowupEmail(applicationId: string, contactId: string): Promise<{ subject: string; body: string; unverified: string[] }> {
   const { input, type } = await followupInput(applicationId, contactId);
-  const { data } = await writeFollowupEmail(await getAiProvider(), input, await loadTaskOptions(type));
+  const { data } = await writeFollowupEmail(await getAiProvider("writeFollowupEmail"), input, await loadTaskOptions(type));
   await prisma.companyResearch.update({ where: { applicationId }, data: { followupEmail: json({ subject: data.subject, body: data.body }) } });
   return data;
 }
@@ -115,7 +115,7 @@ export async function draftNativeFollowupLetter(applicationId: string, instructi
   if (view.status === "NONE") throw new ActionError("Research the company first: the letter is written for what it does.");
   const [profile, settings] = await Promise.all([loadProfile(), loadSettings()]);
   const facts = [...(await loadFactTexts(null)), ...(await loadFactTexts(applicationId)), ...(instructions.trim() ? [`For this letter: ${instructions.trim()}`] : [])];
-  const { data } = await writeCoverLetter(await getAiProvider(), {
+  const { data } = await writeCoverLetter(await getAiProvider("writeCoverLetter"), {
     profile, extracted: extractedOf(application), match: matchSchema.safeParse(application.match).data ?? null, tone: application.tone, facts, posting: application.postingText, companyBrief: briefText(view.brief),
   }, await loadTaskOptions(application.applicationType === "PHD" ? "PHD" : "JOB"));
   const units = withFrame(data, newFrame({ basics: profile.basics, company: application.company, location: application.location, date: calendarDay(), dateFormat: settings.dateFormat, lang: undefined }));

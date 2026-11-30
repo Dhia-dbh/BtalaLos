@@ -104,7 +104,7 @@ function send(response, status, body) {
 
 /**
  * OpenAI-compatible HTTP front for a CLI. `prefix` names error codes (`codex_busy`), `name` appears in messages,
- * `run(body, signal)` returns `{ text, usage }` with OpenAI usage fields.
+ * `run(body, signal, headers)` returns `{ text, usage }` with OpenAI usage fields.
  */
 export function createBridgeServer({ token, timeoutMs, prefix, name, owner, catalog, run }) {
   const expected = Buffer.from(`Bearer ${token}`);
@@ -137,7 +137,7 @@ export function createBridgeServer({ token, timeoutMs, prefix, name, owner, cata
     const timer = setTimeout(() => controller.abort(new BridgeError(504, `${prefix}_timeout`, `${name} took too long to answer.`)), timeoutMs);
     try {
       const body = validateRequest(await readBody(request, controller.signal, prefix), catalog, prefix);
-      const answer = await run(body, controller.signal);
+      const answer = await run(body, controller.signal, request.headers);
       send(response, 200, {
         id: `chatcmpl-${randomUUID()}`, object: "chat.completion", created: Math.floor(Date.now() / 1000), model: body.model,
         choices: [{ index: 0, message: { role: "assistant", content: answer.text }, finish_reason: "stop" }],

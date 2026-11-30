@@ -213,7 +213,7 @@ export async function readReply(emailId: string, signal?: AbortSignal): Promise<
     where: { id: emailId },
     include: { application: { select: { company: true, role: true, status: true } } },
   });
-  const [provider, options, settings] = await Promise.all([getAiProvider(), loadTaskOptions(), loadSettings()]);
+  const [provider, options, settings] = await Promise.all([getAiProvider("classifyReply"), loadTaskOptions(), loadSettings()]);
   const { data, promptVersion } = await classifyReply(
     provider,
     {

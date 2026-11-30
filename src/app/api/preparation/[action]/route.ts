@@ -43,11 +43,12 @@ import { checksum, workerOperation } from "@/lib/preparation/worker";
 import { saveBytes, verifiedBytes } from "@/lib/preparation/storage";
 import { emailUnits } from "@/lib/application-email";
 import { getAiProvider } from "@/lib/ai";
+import type { AiTask } from "@/lib/ai/task-models";
 
 const applicationIdSchema = z.object({ applicationId: z.string().min(1) });
-async function configuredProvider() {
+async function configuredProvider(task?: AiTask) {
   if (!(await isAiConfigured())) throw new ActionError("Choose an AI provider in Settings → AI provider first.");
-  return getAiProvider();
+  return getAiProvider(task);
 }
 /** The LaTeX project's CLI as a provider for JSON tasks, through the worker's generate operation. */
 function cliProvider(project: Awaited<ReturnType<typeof loadProject>>): AIProvider {
@@ -594,7 +595,7 @@ export const POST = route<RouteContext<"/api/preparation/[action]">>(
       } else if (action === "draft-answers") {
         const { applicationId, questions } = z.object({ applicationId: z.string().min(1), questions: z.array(z.object({ id: z.string().min(1), question: z.string().trim().min(1).max(4000) })).min(1).max(100) }).parse(input);
         const application = await prisma.application.findUniqueOrThrow({ where: { id: applicationId }, include: { facts: { select: { text: true } } } });
-        const provider = application.documentMode === "LATEX" ? cliProvider(await loadProject()) : await configuredProvider();
+        const provider = application.documentMode === "LATEX" ? cliProvider(await loadProject()) : await configuredProvider("draftAnswers");
         const [profile, settings, options] = await Promise.all([loadProfile(), loadSettings(), loadTaskOptions(applicationTypeSchema.catch("JOB").parse(application.applicationType))]);
         const drafted = await draftAnswers(provider, {
           profile,

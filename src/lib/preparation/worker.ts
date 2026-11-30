@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 import { ActionError } from "@/lib/action";
 import { AiError } from "@/lib/ai/errors";
+import { loadSettings } from "@/lib/settings-data";
 
 export const checksum = (data: string | Uint8Array) =>
   createHash("sha256").update(data).digest("hex");
@@ -21,12 +22,27 @@ function connection() {
     },
   };
 }
+/** Kinds that run Claude Code on the host when their provider is "claude". */
+const CLAUDE_KINDS = ["capabilities", "generate", "research"];
+
+/**
+ * `input` with the Claude profile from Settings → AI provider, for the
+ * operations that run Claude Code; it's part of the operation id, so a
+ * profile change never reuses another profile's result.
+ */
+async function withClaudeProfile(input: Record<string, unknown>) {
+  if (input.provider !== "claude" || !CLAUDE_KINDS.includes(String(input.kind))) return input;
+  const { claudeProfile } = await loadSettings();
+  return claudeProfile ? { ...input, claudeProfile } : input;
+}
+
 export async function workerOperation<T>(
   key: string,
-  input: Record<string, unknown>,
+  request: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<T> {
   const { url, headers } = connection();
+  const input = await withClaudeProfile(request);
   const id = checksum(`${key}:${JSON.stringify(input)}`);
   const endpoint = `${url.replace(/\/$/, "")}/operations/${id}`;
   const stop = () => {

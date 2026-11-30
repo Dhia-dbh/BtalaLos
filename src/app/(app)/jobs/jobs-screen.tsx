@@ -55,12 +55,14 @@ export type JobsScreenProps = {
   search: StoredSearch | null;
   /** The URL names a search that's no longer kept. */
   missingSearch?: boolean;
-  /** The Saved or Dismissed postings, in those views. */
+  /** The Saved, Dismissed or Filtered postings, in those views. */
   kept?: ShownPosting[];
   /** Past searches by day, in that view. */
   history?: PastSearchDay[];
-  /** How many searches, saved and dismissed postings there are, for the tabs. */
-  counts: { searches: number; saved: number; dismissed: number };
+  /** How many searches, saved, dismissed and filtered postings there are, for the tabs. */
+  counts: Counts;
+  /** Postings scored below this go to the Filtered tab; 0 is off (Settings → Job search). */
+  minScore?: number;
   /** Now, from the server, so "3 days ago" reads the same on both sides. */
   today: string;
 };
@@ -83,6 +85,7 @@ export function JobsScreen({
   kept = [],
   history = [],
   counts,
+  minScore = 0,
   today,
 }: JobsScreenProps) {
   const router = useRouter();
@@ -125,7 +128,7 @@ export function JobsScreen({
     return (
       <>
         {header}
-        <PostingResults key={`${view}:${resultsVersion}:${JSON.stringify(kept.map((posting) => posting.state.score))}`} mode={view} postings={kept} today={today} scoreInClaude={scoreInClaude} />
+        <PostingResults key={`${view}:${resultsVersion}:${JSON.stringify(kept.map((posting) => posting.state.score))}`} mode={view} postings={kept} today={today} scoreInClaude={scoreInClaude} minScore={minScore} />
       </>
     );
   }
@@ -182,6 +185,7 @@ export function JobsScreen({
             search={search}
             today={today}
             scoreInClaude={scoreInClaude}
+            minScore={minScore}
             onSearchAgain={() => run(search.query)}
             searching={pending}
           />
@@ -267,14 +271,17 @@ function SearchForm({
   );
 }
 
-/** Search, Past searches (E14-10), Saved and Dismissed (E14-7), with how many each holds. */
-function ViewTabs({ view, counts }: { view: JobsView; counts: { searches: number; saved: number; dismissed: number } }) {
+type Counts = { searches: number; saved: number; dismissed: number; filtered: number };
+
+/** Search, Past searches (E14-10), Saved, Dismissed (E14-7) and Filtered, with how many each holds. */
+function ViewTabs({ view, counts }: { view: JobsView; counts: Counts }) {
   const tabs = [
     // The latest search, as it was kept.
     { view: "search", label: "Search", href: "/jobs", count: null },
     { view: "history", label: "Past searches", href: viewHref("history"), count: counts.searches },
     { view: "saved", label: "Saved", href: viewHref("saved"), count: counts.saved },
     { view: "dismissed", label: "Dismissed", href: viewHref("dismissed"), count: counts.dismissed },
+    { view: "filtered", label: "Filtered", href: viewHref("filtered"), count: counts.filtered },
   ] as const;
   return (
     <nav aria-label="Find jobs views" className="flex flex-wrap gap-1.5 px-10 pb-[18px]">

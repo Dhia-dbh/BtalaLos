@@ -7,7 +7,7 @@ import { JOB_SOURCES } from "@/lib/job-search/search";
 import { credentialsFor, loadJobSearchConfig } from "@/lib/job-search/config";
 import { COUNTRIES } from "@/lib/job-search/countries";
 import { defaultSearch, latestRole, queryFromParams, viewFromParams } from "@/lib/job-search/search";
-import { countSearches, listSearches, loadSearch } from "@/lib/posting-searches";
+import { countFiltered, countSearches, listFiltered, listSearches, loadSearch } from "@/lib/posting-searches";
 import { countPostings, listPostings } from "@/lib/postings";
 import { prisma } from "@/lib/prisma";
 import { userTimeZone } from "@/lib/time-zone";
@@ -20,7 +20,8 @@ export const metadata: Metadata = { title: "Find jobs" };
  * Find jobs (E14-6). Every search is kept with what it found (E14-10):
  * ?search=<id> opens one, and without it the latest one shows, so going back
  * costs no searches. ?view=history lists past searches; ?view=saved and
- * ?view=dismissed the postings kept from them (E14-7). A search written in
+ * ?view=dismissed the postings kept from them (E14-7); ?view=filtered those
+ * scored below the score filter (Settings → Job search). A search written in
  * the URL (?q=…) only fills in the form.
  */
 export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
@@ -37,10 +38,11 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
   ]);
   const now = new Date();
   const settings = await loadSettings();
+  const filtered = await countFiltered(settings.scoreFilterMin);
 
   const search = view === "search" && !typed ? await loadSearch(searchId, { timeZone, now }) : null;
   const [kept, history] = await Promise.all([
-    view === "saved" || view === "dismissed" ? listPostings(view) : undefined,
+    view === "saved" || view === "dismissed" ? listPostings(view) : view === "filtered" ? listFiltered(settings.scoreFilterMin) : undefined,
     view === "history" ? listSearches({ timeZone, now }) : undefined,
   ]);
 
@@ -60,7 +62,8 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
       missingSearch={Boolean(searchId) && !search}
       kept={kept}
       history={history}
-      counts={{ ...postingCounts, searches }}
+      counts={{ ...postingCounts, searches, filtered }}
+      minScore={settings.scoreFilterMin}
       today={now.toISOString()}
     />
   );

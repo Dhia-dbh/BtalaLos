@@ -50,7 +50,7 @@ export const writeEmailJob = defineJob({
     };
     const match = matchSchema.safeParse(application.match);
 
-    const [provider, options, profile, facts] = await Promise.all([getAiProvider(), loadTaskOptions(applicationTypeSchema.parse(application.applicationType)), loadProfile(), loadFactTexts(applicationId)]);
+    const [provider, options, profile, facts] = await Promise.all([getAiProvider("writeEmail"), loadTaskOptions(applicationTypeSchema.parse(application.applicationType)), loadProfile(), loadFactTexts(applicationId)]);
     const packageFile = application.packageProfileId ? await prisma.applicationArtifact.findFirst({ where: { applicationId, role: "package" }, orderBy: { version: "desc" } }) : null;
     if (application.packageProfileId && !packageFile) throw AiError.config("Build the document package before writing its email.");
     const attachmentFacts = packageFile ? [`This email accompanies exactly one merged PDF attachment named ${(packageFile.manifest as { fileName: string }).fileName}. It contains the CV and cover letter. Describe it as one application package.`] : [];

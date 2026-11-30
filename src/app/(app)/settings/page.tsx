@@ -30,6 +30,7 @@ import { USAGE_PING_HOST, usagePingChoice } from "@/lib/usage-ping";
 import { AgentSection } from "./agent-section";
 import { AiBehaviour } from "./ai-behaviour";
 import { AiProviderSection } from "./ai-provider-section";
+import { ClaudeProfileSection } from "./claude-profile-section";
 import { DataSection } from "./data-section";
 import { DocumentsSection } from "./documents-section";
 import { GoogleSection } from "./google-section";
@@ -44,6 +45,8 @@ import { AboutSection, type AboutFacts, type UsagePingView } from "./about-secti
 import { ConnectorSection } from "./connector-section";
 import { settingsSectionFromParam } from "./sections";
 import { SettingsScreen } from "./settings-screen";
+import { ScoreFilterSettings } from "./score-filter-settings";
+import { TaskModelsSection } from "./task-models-section";
 import { ProjectSettings } from "@/components/preparation/project-settings";
 import { PreparationLibrary } from "@/components/preparation/library";
 import { loadDocumentMode, preparationLibrary } from "@/lib/preparation/data";
@@ -81,10 +84,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       ) : section === "ai" ? (
         <>
           <AiProviderSection initial={await loadAiSettingsView()} />
+          <TaskModelsSection initial={settings.taskModels} providerModel={(await loadAiConfig()).model ?? ""} />
+          <ClaudeProfileSection initial={settings.claudeProfile} />
           <AiBehaviour initial={{ creativity: settings.creativity, strict: settings.strict, showDiff: settings.showDiff }} />
         </>
       ) : section === "jobs" ? (
-        <><JobSearchSection initial={jobSearchView(await loadJobSearchConfig())} /><CompanyBoardsSettings initial={settings.companyBoards} /><ResearchSettings initial={{ ai: settings.researchAi, boards: settings.discoveryBoards, rules: settings.discoveryTitleRules, afterApplying: settings.researchAfterApplying }} /><WebSearchSettings configured={Boolean(settings.braveSearchKeyEnc)} /></>
+        <><JobSearchSection initial={jobSearchView(await loadJobSearchConfig())} /><ScoreFilterSettings initial={settings.scoreFilterMin} /><CompanyBoardsSettings initial={settings.companyBoards} /><ResearchSettings initial={{ ai: settings.researchAi, boards: settings.discoveryBoards, rules: settings.discoveryTitleRules, afterApplying: settings.researchAfterApplying }} /><WebSearchSettings configured={Boolean(settings.braveSearchKeyEnc)} /></>
       ) : section === "agent" ? (
         <AgentSection
           initial={{

@@ -6,7 +6,7 @@ import { executeHost } from "./application-worker/host-actions.mjs";
 export async function createHost(config) {
   const host = await createWorker(config, {
     executeOperation: executeHost,
-    allowedKinds: ["capabilities", "generate", "research", "reveal", "browser"],
+    allowedKinds: ["capabilities", "generate", "research", "claude-profiles", "reveal", "browser"],
     maxRequestBytes: 12 * 1024 * 1024,
   });
   const close = host.close;

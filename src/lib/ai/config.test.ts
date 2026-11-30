@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { encryptApiKey } from "./api-key";
-import { isAiUsable, resolveAiConfig } from "./config";
+import { isAiUsable, loadAiConfig, resolveAiConfig, withTaskModel } from "./config";
 import { AiError } from "./errors";
 import { createProvider } from "./index";
 
@@ -18,6 +18,8 @@ describe("resolveAiConfig", () => {
     const saved = { ...nothingSaved, provider: "OPENAI" as const, thinkingEffort: "xhigh" as const };
     expect(resolveAiConfig(saved, noEnv).thinkingEffort).toBe("xhigh");
     expect(resolveAiConfig({ ...saved, provider: "LOCAL" }, noEnv).thinkingEffort).toBeUndefined();
+    expect(resolveAiConfig({ ...saved, claudeProfile: "work" }, noEnv).claudeProfile).toBe("work");
+    expect(resolveAiConfig({ ...saved, provider: "LOCAL", claudeProfile: "work" }, noEnv).claudeProfile).toBeUndefined();
   });
   it("defaults to a local model on the standard Ollama address", () => {
     expect(resolveAiConfig(null, noEnv)).toEqual({
@@ -81,6 +83,29 @@ describe("resolveAiConfig", () => {
     const config = resolveAiConfig(saved, noEnv);
     expect(config).toMatchObject({ apiKey: null, apiKeyProblem: "Your saved API key can't be read. Please enter it again." });
     expect(() => createProvider(config)).toThrow(AiError);
+  });
+});
+
+describe("a task's own model", () => {
+  const bridge = resolveAiConfig({ ...nothingSaved, provider: "OPENAI", model: "sonnet", thinkingEffort: "high" }, noEnv);
+
+  it("replaces the model and its effort, and leaves the rest", () => {
+    expect(withTaskModel(bridge, { model: "haiku", thinkingEffort: "low" })).toEqual({ ...bridge, model: "haiku", thinkingEffort: "low" });
+    // The provider's effort belongs to its model.
+    expect(withTaskModel(bridge, { model: "haiku", thinkingEffort: null })).not.toHaveProperty("thinkingEffort");
+    expect(withTaskModel(bridge, undefined)).toBe(bridge);
+  });
+
+  it("sends no effort to a provider that doesn't take one", () => {
+    const local = resolveAiConfig({ ...nothingSaved, provider: "LOCAL", model: "llama" }, noEnv);
+    expect(withTaskModel(local, { model: "qwen", thinkingEffort: "low" })).toEqual({ ...local, model: "qwen" });
+  });
+
+  it("is used only for its task", async () => {
+    saved.settings = { ...nothingSaved, provider: "OPENAI", model: "sonnet", taskModels: { scorePosting: { model: "haiku", thinkingEffort: null } } };
+    expect((await loadAiConfig("scorePosting")).model).toBe("haiku");
+    expect((await loadAiConfig("writeCoverLetter")).model).toBe("sonnet");
+    expect((await loadAiConfig()).model).toBe("sonnet");
   });
 });
 
