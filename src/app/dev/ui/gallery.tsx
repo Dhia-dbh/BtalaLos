@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { useState, useTransition, type ReactNode } from "react";
 
 import { SavedIndicator } from "@/components/saved-indicator";
@@ -150,7 +151,10 @@ export function Gallery({ application }: { application: DemoApplication | null }
           ))}
         </Row>
         <Row label="aria-disabled (still focusable and clickable)">
-          <Button aria-disabled>Read the posting →</Button>
+          <Button aria-disabled>
+            Read the posting
+            <ArrowRight size={16} aria-hidden />
+          </Button>
         </Row>
       </Section>
 
@@ -248,7 +252,7 @@ export function Gallery({ application }: { application: DemoApplication | null }
             </Button>
           )}
         </Row>
-        <Row label="Toggle (skill chips get a ✓)">
+        <Row label="Toggle (skill chips get a check)">
           {["Figma", "Design systems", "User research"].map((skill) => (
             <ToggleChip
               key={skill}
@@ -299,9 +303,7 @@ export function Gallery({ application }: { application: DemoApplication | null }
             <DropdownMenuTrigger className="flex items-center gap-[9px] rounded-full border border-line-control bg-card px-3.5 py-[9px] text-sm font-medium hover:border-line-strong">
               <StatusDot status={status} />
               {statusInfo(status).label}
-              <span aria-hidden="true" className="text-[10px] text-muted">
-                ▼
-              </span>
+              <ChevronDown size={15} aria-hidden className="-mr-1 text-muted" />
             </DropdownMenuTrigger>
             <DropdownMenuContent>
               <DropdownMenuLabel>Move this application to</DropdownMenuLabel>

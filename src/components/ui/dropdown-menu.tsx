@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { DropdownMenu as MenuPrimitive } from "radix-ui";
 
 import { cn } from "@/lib/cn";
@@ -75,8 +76,8 @@ export function DropdownMenuRadioItem({
       {...props}
     >
       <span className="flex flex-1 items-center gap-2.5">{children}</span>
-      <MenuPrimitive.ItemIndicator className="text-xs" aria-hidden="true">
-        ✓
+      <MenuPrimitive.ItemIndicator aria-hidden="true">
+        <Check size={14} strokeWidth={2.5} />
       </MenuPrimitive.ItemIndicator>
     </MenuPrimitive.RadioItem>
   );

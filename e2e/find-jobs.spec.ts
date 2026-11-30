@@ -57,13 +57,13 @@ test("searches, keeps postings, and starts an application from one", async ({ pa
   await expect(page.getByText("1 saved posting")).toBeVisible();
 
   // Start an application from it: the posting is filled in, to check first.
-  await page.getByRole("button", { name: "Start application →" }).click();
+  await page.getByRole("button", { name: "Start application" }).click();
   await expect(page).toHaveURL(/\/new$/);
   await expect(page.getByLabel("Job posting")).toHaveValue(/^Ledgerly: Senior Product Designer, Payments\n\nRotterdam · EUR 75,000–90,000 a year\n\nLedgerly is hiring/);
   await expect(page.getByLabel(/^Link to the posting/)).toHaveValue("https://jobs.example/e2e-ledgerly");
-  await page.getByRole("button", { name: "Read the posting →" }).click();
+  await page.getByRole("button", { name: "Read the posting" }).click();
   await expect(page.getByRole("heading", { name: "How you match" })).toBeVisible();
-  await page.getByRole("button", { name: "Create application →" }).click();
+  await page.getByRole("button", { name: "Create application" }).click();
   await page.waitForURL(/\/applications\/c/, { timeout: 30_000 });
   const applicationId = new URL(page.url()).pathname.split("/").pop()!;
 

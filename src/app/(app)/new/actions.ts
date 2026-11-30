@@ -16,14 +16,14 @@ import { writeDocumentsJob } from "@/lib/jobs/write-documents";
 import { fetchPosting } from "@/lib/posting-fetch";
 import { prisma } from "@/lib/prisma";
 
-/** "Read the posting →": starts reading it in the background and returns the job's id (E7-2). */
+/** "Read the posting": starts reading it in the background and returns the job's id (E7-2). */
 export const startReadingPosting = action(
   z.object({ posting: z.string().trim().min(1, "Paste a job posting first.").max(100_000) }),
   ({ posting }) => startJob(readPostingJob, { posting }),
 );
 
 /**
- * "Write it with Claude →" (#221, the connector on and no AI model of
+ * "Write it with Claude" (#221, the connector on and no AI model of
  * Btalalos's own): keeps the posting for the connector to read and gives the
  * claude.ai chat to open, where Claude writes the application on the user's
  * own Claude plan.
@@ -57,7 +57,7 @@ async function finishedReading(id: string) {
 }
 
 /**
- * "Create application →": writes the tailored documents in the background
+ * "Create application": writes the tailored documents in the background
  * (E7-6). The details as edited go into the prompts; nothing is saved yet.
  */
 export const startWritingDocuments = action(

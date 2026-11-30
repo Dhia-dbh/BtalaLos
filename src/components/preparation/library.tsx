@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Check, Pencil, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Pencil, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -295,7 +295,7 @@ export function PreparationLibrary({
                   setItems(next);
                 }}
               >
-                ↑
+                <ArrowUp size={14} aria-hidden />
               </Button>
               <Button
                 size="sm"
@@ -311,7 +311,7 @@ export function PreparationLibrary({
                   setItems(next);
                 }}
               >
-                ↓
+                <ArrowDown size={14} aria-hidden />
               </Button>
               <Button
                 size="sm"

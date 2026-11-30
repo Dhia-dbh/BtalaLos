@@ -1,3 +1,5 @@
+import { Check } from "lucide-react";
+
 import { cn } from "@/lib/cn";
 
 export type StepperProps = {
@@ -37,7 +39,7 @@ export function Stepper({
                 state === "upcoming" && "border-line-strong text-muted",
               )}
             >
-              {state === "done" ? "✓" : index + 1}
+              {state === "done" ? <Check size={13} strokeWidth={3} /> : index + 1}
             </span>
             {label}
             {state === "done" && <span className="sr-only"> (done)</span>}

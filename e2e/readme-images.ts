@@ -161,7 +161,7 @@ test.describe("the dashboard's calendar", () => {
 test("a new application: how you match", async ({ page }) => {
   await page.goto("/new?fresh=1");
   await page.getByLabel("Job posting").fill(POSTING);
-  await page.getByRole("button", { name: "Read the posting →" }).click();
+  await page.getByRole("button", { name: "Read the posting" }).click();
   const match = page.getByRole("heading", { name: "How you match" });
   await expect(match).toBeVisible();
   await expect(page.getByText("Experience with Kubernetes")).toBeVisible();

@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useId } from "react";
 
@@ -91,7 +92,7 @@ export function PostingTab({
                 className="break-all text-muted underline underline-offset-2 hover:text-ink"
               >
                 {shortLink(posting.url)}
-                <span aria-hidden="true"> ↗</span>{" "}
+                <ArrowUpRight size={13} aria-hidden className="ml-0.5 inline align-[-1px]" />{" "}
                 <span className="sr-only">(opens in a new tab)</span>
               </a>
             </>

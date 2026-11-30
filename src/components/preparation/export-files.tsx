@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -91,12 +92,12 @@ export function ExportFiles({ applicationId, packages, disabled }: {
                     const next = [...group];
                     [next[position - 1], next[position]] = [next[position], next[position - 1]];
                     updateGroup(groupIndex, next);
-                  }}>↑</Button>
+                  }}><ArrowUp size={14} aria-hidden /></Button>
                   <Button variant="secondary" size="sm" disabled={locked || position === group.length - 1} aria-label={`Move output ${groupIndex + 1} document ${position + 1} down`} onClick={() => {
                     const next = [...group];
                     [next[position + 1], next[position]] = [next[position], next[position + 1]];
                     updateGroup(groupIndex, next);
-                  }}>↓</Button>
+                  }}><ArrowDown size={14} aria-hidden /></Button>
                   <Button variant="text" size="sm" disabled={locked || group.length === 1} onClick={() => updateGroup(groupIndex, group.filter((_, index) => index !== position))}>Remove document</Button>
                 </div>
               ))}

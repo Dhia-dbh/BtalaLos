@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useTransition } from "react";
 
 import { changeStatus } from "@/components/change-status";
@@ -46,9 +47,7 @@ export function StatusChangeDemo({ application }: { application: DemoApplication
         >
           <StatusDot status={application.status} />
           {statusInfo(application.status).label}
-          <span aria-hidden="true" className="text-[10px] text-muted">
-            ▼
-          </span>
+          <ChevronDown size={15} aria-hidden className="-mr-1 text-muted" />
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           <DropdownMenuLabel>Move this application to</DropdownMenuLabel>

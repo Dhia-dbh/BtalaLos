@@ -1,14 +1,18 @@
 "use client";
 
+import { Check, Minus, Plus } from "lucide-react";
+import type { ReactNode } from "react";
+
 import { Button } from "@/components/ui/button";
 import type { Match, MatchResult, Requirement } from "@/lib/application-data";
 import { matchScore } from "@/lib/application-data";
 import { cn } from "@/lib/cn";
 
-const MARKS: Record<MatchResult, { mark: string; label: string; className: string }> = {
-  covered: { mark: "✓", label: "Covered", className: "border-primary bg-primary text-on-primary" },
-  partial: { mark: "~", label: "Partly covered", className: "border-warning-line bg-warning-surface text-warning" },
-  gap: { mark: "–", label: "Not covered", className: "border-line-strong text-muted" },
+// A gap's mark stays an empty ring: not covered, without sounding an alarm.
+const MARKS: Record<MatchResult, { mark: ReactNode; label: string; className: string }> = {
+  covered: { mark: <Check size={13} strokeWidth={3} />, label: "Covered", className: "border-primary bg-primary text-on-primary" },
+  partial: { mark: <Minus size={13} strokeWidth={3} />, label: "Partly covered", className: "border-warning-line bg-warning-surface text-warning" },
+  gap: { mark: null, label: "Not covered", className: "border-line-strong text-muted" },
 };
 
 /**
@@ -53,7 +57,8 @@ export function MatchRows({
               </div>
               {item.result === "gap" && skill && (
                 <Button variant="secondary" size="sm" className="flex-none" onClick={() => onAddSkill(index, skill)}>
-                  + Add to profile
+                  <Plus size={14} aria-hidden />
+                  Add to profile
                 </Button>
               )}
             </li>

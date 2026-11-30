@@ -70,7 +70,7 @@ describe("the paste step (E7-1)", () => {
 
   it("stays focusable but explains itself while there's no posting", async () => {
     render(<NewApplication {...props} />);
-    const read = screen.getByRole("button", { name: "Read the posting →" });
+    const read = screen.getByRole("button", { name: "Read the posting" });
     expect(read).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(read);
     expect(toast).toHaveBeenCalledWith("Paste a job posting first, or try the sample.");
@@ -86,7 +86,7 @@ describe("the paste step (E7-1)", () => {
     sessionStorage.clear();
     render(<NewApplication {...props} samplePosting={null} />);
     expect(screen.queryByRole("button", { name: "Use a sample posting" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Read the posting →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Read the posting" }));
     expect(toast).toHaveBeenCalledWith("Paste a job posting first.");
   });
 
@@ -128,7 +128,7 @@ describe("the paste step (E7-1)", () => {
     expect(screen.getByRole("note")).toHaveTextContent(/Btalalos has no AI model of its own, so Claude writes this one/);
     await userEvent.type(screen.getByLabelText("Job posting"), "Ledgerly is hiring.");
     await userEvent.type(screen.getByLabelText(/^Link to the posting/), "https://jobs.example/1");
-    await userEvent.click(screen.getByRole("button", { name: "Write it with Claude →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Write it with Claude" }));
     // The tab opens during the click, then goes to the chat.
     expect(open).toHaveBeenCalledWith("about:blank", "_blank");
     expect(handOffToClaude).toHaveBeenCalledWith({ posting: "Ledgerly is hiring.", postingUrl: "https://jobs.example/1" });
@@ -144,7 +144,7 @@ describe("the reading step (E7-2)", () => {
   async function startReading() {
     render(<NewApplication {...props} />);
     await userEvent.type(screen.getByLabelText("Job posting"), "Ledgerly is hiring.");
-    await userEvent.click(screen.getByRole("button", { name: "Read the posting →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Read the posting" }));
   }
 
   it("shows the job's own steps as they happen", async () => {
@@ -161,7 +161,7 @@ describe("the reading step (E7-2)", () => {
     emit({ status: "FAILED", step: "Reading the posting", error: "Couldn't reach the server. Check the address and that it's running." });
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't reach the server.");
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "← Back to the posting" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to the posting" }));
     expect(screen.getByLabelText("Job posting")).toHaveValue("Ledgerly is hiring.");
   });
 
@@ -185,7 +185,7 @@ describe("the details (E7-3)", () => {
   it("shows what was read, editable, and leaves what the posting doesn't say empty", async () => {
     render(<NewApplication {...props} />);
     await userEvent.type(screen.getByLabelText("Job posting"), "Ledgerly is hiring.");
-    await userEvent.click(screen.getByRole("button", { name: "Read the posting →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Read the posting" }));
     emit({
       status: "DONE",
       result: {
@@ -236,7 +236,7 @@ describe("how you match (E7-4)", () => {
   async function review() {
     render(<NewApplication {...props} />);
     await userEvent.type(screen.getByLabelText("Job posting"), "Ledgerly is hiring.");
-    await userEvent.click(screen.getByRole("button", { name: "Read the posting →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Read the posting" }));
     emit({ status: "DONE", result: read });
   }
 
@@ -246,21 +246,21 @@ describe("how you match (E7-4)", () => {
     expect(screen.getByText("2 of 4 covered by your profile")).toBeInTheDocument();
     const rows = within(screen.getByRole("list", { name: "Requirements" })).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      "✓Covered: 5+ years of product design3 roles in your profile, since Sep 2015",
-      "–Not covered: Accessibility know-howNot in your profile yet+ Add to profile",
-      "~Partly covered: Strong prototyping in FigmaIn your skills, but not linked to a role yet",
-      "–Not covered: Experience with paymentsNothing in your profile, so I'll address it honestly in the letter",
+      "Covered: 5+ years of product design3 roles in your profile, since Sep 2015",
+      "Not covered: Accessibility know-howNot in your profile yetAdd to profile",
+      "Partly covered: Strong prototyping in FigmaIn your skills, but not linked to a role yet",
+      "Not covered: Experience with paymentsNothing in your profile, so I'll address it honestly in the letter",
     ]);
     expect(screen.getByText(/^Gaps aren't dealbreakers\./)).toBeInTheDocument();
   });
 
   it("adds a missing skill to the profile, which makes it partly covered (NEW-5)", async () => {
     await review();
-    await userEvent.click(screen.getByRole("button", { name: "+ Add to profile" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add to profile" }));
     expect(addSkill).toHaveBeenCalledWith({ name: "Accessibility" });
     expect(toast).toHaveBeenCalledWith("Added “Accessibility” to your skills. Attach it to a role under Experience to make it count.");
     expect(screen.getByText("3 of 4 covered by your profile")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "+ Add to profile" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add to profile" })).not.toBeInTheDocument();
   });
 });
 
@@ -268,7 +268,7 @@ describe("tailoring (E7-5)", () => {
   async function review(tone: "WARM" | "FORMAL" = "WARM") {
     render(<NewApplication {...props} defaultTone={tone} />);
     await userEvent.type(screen.getByLabelText("Job posting"), "Ledgerly is hiring.");
-    await userEvent.click(screen.getByRole("button", { name: "Read the posting →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Read the posting" }));
     emit({
       status: "DONE",
       result: {
@@ -293,7 +293,7 @@ describe("tailoring (E7-5)", () => {
   it("goes back to the posting with everything kept", async () => {
     await review();
     await userEvent.type(screen.getByLabelText("Anything I should know?"), "Lean on research.");
-    await userEvent.click(screen.getByRole("button", { name: "← Back to the posting" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to the posting" }));
     expect(screen.getByLabelText("Job posting")).toHaveValue("Ledgerly is hiring.");
   });
 });
@@ -310,10 +310,10 @@ describe("creating the application (E7-6)", () => {
     vi.mocked(startWritingDocuments).mockResolvedValue({ ok: true, data: "job-2" });
     render(<NewApplication {...props} />);
     await userEvent.type(screen.getByLabelText("Job posting"), "Ledgerly is hiring.");
-    await userEvent.click(screen.getByRole("button", { name: "Read the posting →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Read the posting" }));
     emit({ status: "DONE", result: read });
     await userEvent.type(screen.getByLabelText("Anything I should know?"), "Lean on research.");
-    await userEvent.click(screen.getByRole("button", { name: "Create application →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Create application" }));
   }
 
   it("writes the documents, then saves the application and opens it (NEW-7)", async () => {
@@ -351,10 +351,10 @@ describe("creating the application (E7-6)", () => {
     vi.mocked(startWritingDocuments).mockResolvedValue({ ok: true, data: "job-2" });
     vi.mocked(createApplication).mockResolvedValue({ ok: true, data: "app-1" });
     render(<NewApplication {...props} fromPosting={{ id: "posting-1", text: "Ledgerly: Designer\n\nWe're hiring.", url: "https://jobs.example/1", complete: true }} />);
-    await userEvent.click(screen.getByRole("button", { name: "Read the posting →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Read the posting" }));
     expect(startReadingPosting).toHaveBeenCalledWith({ posting: "Ledgerly: Designer\n\nWe're hiring." });
     emit({ status: "DONE", result: read });
-    await userEvent.click(screen.getByRole("button", { name: "Create application →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Create application" }));
     emit({ id: "job-2", type: "write-documents", status: "DONE", step: "Writing your cover letter" });
     await vi.waitFor(() => expect(createApplication).toHaveBeenCalledWith(expect.objectContaining({ postingUrl: "https://jobs.example/1", postingId: "posting-1" })));
   });
@@ -365,9 +365,9 @@ describe("creating the application (E7-6)", () => {
     render(<NewApplication {...props} fromPosting={{ id: null, startup: { id: "startup-1", company: "Canalworks" }, text: "Canalworks is hiring a designer.", url: "https://news.example/1", complete: true }} />);
     expect(screen.getByLabelText("Job posting")).toHaveValue("Canalworks is hiring a designer.");
     expect(toast).toHaveBeenCalledWith("Here's what Startups knows about Canalworks, without its addresses. Add the role you're after if it doesn't say, then read it.");
-    await userEvent.click(screen.getByRole("button", { name: "Read the posting →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Read the posting" }));
     emit({ status: "DONE", result: read });
-    await userEvent.click(screen.getByRole("button", { name: "Create application →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Create application" }));
     emit({ id: "job-2", type: "write-documents", status: "DONE", step: "Writing your cover letter" });
     await vi.waitFor(() => expect(createApplication).toHaveBeenCalledWith(expect.objectContaining({ postingId: null, startupId: "startup-1" })));
   });
@@ -376,7 +376,7 @@ describe("creating the application (E7-6)", () => {
     await create();
     emit({ id: "job-2", type: "write-documents", status: "FAILED", step: "Tailoring your resume", error: "The model took too long to answer. Try again, or pick a faster model." });
     expect(screen.getByRole("alert")).toHaveTextContent("The model took too long to answer.");
-    await userEvent.click(screen.getByRole("button", { name: "← Back to the details" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to the details" }));
     expect(screen.getByLabelText("Anything I should know?")).toHaveValue("Lean on research.");
   });
 });
@@ -421,7 +421,7 @@ describe("keeping the draft (E7-7)", () => {
   it("goes back and on again without reading the same posting twice", async () => {
     render(<NewApplication {...props} />);
     await userEvent.type(screen.getByLabelText("Job posting"), "Ledgerly is hiring.");
-    await userEvent.click(screen.getByRole("button", { name: "Read the posting →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Read the posting" }));
     emit({
       status: "DONE",
       result: {
@@ -433,14 +433,14 @@ describe("keeping the draft (E7-7)", () => {
     });
     await userEvent.clear(screen.getByLabelText("Company"));
     await userEvent.type(screen.getByLabelText("Company"), "Ledgerly B.V.");
-    await userEvent.click(screen.getByRole("button", { name: "← Back to the posting" }));
-    await userEvent.click(screen.getByRole("button", { name: "Read the posting →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to the posting" }));
+    await userEvent.click(screen.getByRole("button", { name: "Read the posting" }));
     expect(startReadingPosting).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText("Company")).toHaveValue("Ledgerly B.V.");
     // A changed posting is read again.
-    await userEvent.click(screen.getByRole("button", { name: "← Back to the posting" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to the posting" }));
     await userEvent.type(screen.getByLabelText("Job posting"), " Apply now.");
-    await userEvent.click(screen.getByRole("button", { name: "Read the posting →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Read the posting" }));
     expect(startReadingPosting).toHaveBeenCalledTimes(2);
   });
 
@@ -453,7 +453,7 @@ describe("keeping the draft (E7-7)", () => {
       </>,
     );
     await userEvent.type(screen.getByLabelText("Job posting"), "Ledgerly is hiring.");
-    await userEvent.click(screen.getByRole("button", { name: "Read the posting →" }));
+    await userEvent.click(screen.getByRole("button", { name: "Read the posting" }));
     emit({ step: "Reading the posting" });
 
     confirm.mockReturnValueOnce(false);

@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { toast } from "@/components/toast";
@@ -216,9 +217,9 @@ function LanguagesCard({ profile, update }: { profile: ProfileData; update: Upda
                 type="button"
                 aria-label={`Remove ${language.name}`}
                 onClick={() => void remove(language.id)}
-                className="rounded-control px-1.5 py-1 text-base leading-none text-muted hover:text-ink"
+                className="grid size-7 place-items-center rounded-control text-muted hover:bg-hover hover:text-ink"
               >
-                <span aria-hidden="true">×</span>
+                <X size={15} aria-hidden />
               </button>
             </li>
           ))}

@@ -75,8 +75,8 @@ test("finds hiring startups with the addresses they publish, and leaves alone wh
   const posting = page.getByLabel("Job posting");
   await expect(posting).toHaveValue(/Canalworks \(YC W25\) Is Hiring a Product Designer/);
   await expect(posting).not.toHaveValue(/@/);
-  await page.getByRole("button", { name: "Read the posting →" }).click();
-  await page.getByRole("button", { name: "Create application →" }).click();
+  await page.getByRole("button", { name: "Read the posting" }).click();
+  await page.getByRole("button", { name: "Create application" }).click();
   await page.waitForURL(/\/applications\/c/, { timeout: 30_000 });
   await page.getByRole("tab", { name: "Email" }).click();
   await page.getByRole("button", { name: "Write the email" }).click();

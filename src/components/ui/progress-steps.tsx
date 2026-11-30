@@ -1,3 +1,5 @@
+import { Check } from "lucide-react";
+
 import { cn } from "@/lib/cn";
 
 export type ProgressStepsProps = {
@@ -37,7 +39,7 @@ export function ProgressSteps({ steps, current, className }: ProgressStepsProps)
                   state === "upcoming" && "border-line-strong",
                 )}
               >
-                {state === "done" ? "✓" : state === "current" ? "·" : ""}
+                {state === "done" ? <Check size={13} strokeWidth={3} /> : state === "current" ? "·" : ""}
               </span>
               {label}
               {state === "done" && <span className="sr-only"> (done)</span>}

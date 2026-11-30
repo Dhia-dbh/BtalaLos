@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { useId, type ComponentProps, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -103,10 +104,10 @@ export function EntryCard({
         {reorder && (
           <span className="flex flex-none flex-col justify-center gap-0.5 pr-3">
             <MoveButton label={`Move “${title}” up`} disabled={reorder.first} onClick={reorder.moveUp}>
-              ↑
+              <ArrowUp size={14} aria-hidden />
             </MoveButton>
             <MoveButton label={`Move “${title}” down`} disabled={reorder.last} onClick={reorder.moveDown}>
-              ↓
+              <ArrowDown size={14} aria-hidden />
             </MoveButton>
           </span>
         )}

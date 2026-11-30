@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -78,7 +79,8 @@ export function ProfileEditor({ initial, section, order }: { initial: ProfileDat
               Import from a resume
             </Link>
             <Link href="/resume" className={buttonClassName("primary", "md", "hover:text-on-primary")}>
-              See base resume →
+              See base resume
+              <ArrowRight size={16} aria-hidden />
             </Link>
           </>
         }
@@ -122,18 +124,21 @@ export function ProfileEditor({ initial, section, order }: { initial: ProfileDat
           <div className="flex items-center justify-between gap-3 pt-2">
             {previous ? (
               <Link href={sectionHref(previous.id)} className={buttonClassName("text")}>
-                ← {previous.label}
+                <ArrowLeft size={15} aria-hidden />
+                {previous.label}
               </Link>
             ) : (
               <span />
             )}
             {next ? (
               <Link href={sectionHref(next.id)} className={buttonClassName("secondary", "md", "bg-card")}>
-                Next: {next.label} →
+                Next: {next.label}
+                <ArrowRight size={16} aria-hidden />
               </Link>
             ) : (
               <Link href="/resume" className={buttonClassName("primary", "md", "hover:text-on-primary")}>
-                Looks good. See my resume →
+                Looks good. See my resume
+                <ArrowRight size={16} aria-hidden />
               </Link>
             )}
           </div>

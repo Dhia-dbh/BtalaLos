@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -139,9 +140,9 @@ export function RefinePanel({
                     type="button"
                     aria-label={`Stop asking about the ${target.name}`}
                     onClick={onClearTarget}
-                    className="rounded-full px-1 text-[13px] leading-none text-muted hover:text-ink"
+                    className="grid size-6 place-items-center rounded-full text-muted hover:text-ink"
                   >
-                    ×
+                    <X size={13} aria-hidden />
                   </button>
                 </span>
               </div>

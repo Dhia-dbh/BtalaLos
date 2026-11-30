@@ -195,7 +195,7 @@ test("axe: the theme builder and the review step of a new application", async ({
 
   await page.goto("/new?fresh=1");
   await page.getByLabel("Job posting").fill("Ledgerly: Senior Product Designer, Payments\n- Strong prototyping skills in Figma");
-  await page.getByRole("button", { name: "Read the posting →" }).click();
+  await page.getByRole("button", { name: "Read the posting" }).click();
   await expect(page.getByRole("heading", { name: "How you match" })).toBeVisible();
   await expectAccessible(page);
 });
@@ -222,10 +222,10 @@ test("keyboard: a part's toolbar opens from the keyboard, and Escape comes back"
 test("keyboard: each step of a new application takes focus", async ({ page }) => {
   await page.goto("/new?fresh=1");
   await page.getByLabel("Job posting").fill("Ledgerly: Senior Product Designer, Payments\n- Strong prototyping skills in Figma");
-  await page.getByRole("button", { name: "Read the posting →" }).focus();
+  await page.getByRole("button", { name: "Read the posting" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "The application" })).toBeFocused();
-  await page.getByRole("button", { name: "← Back to the posting" }).focus();
+  await page.getByRole("button", { name: "Back to the posting" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Job posting")).toBeFocused();
 });

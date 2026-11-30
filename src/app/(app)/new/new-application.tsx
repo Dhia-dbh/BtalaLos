@@ -1,4 +1,5 @@
 "use client";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { ApplicationType } from "@/lib/application-type";
 import { EmailDraftingSelect } from "@/components/preparation/email-drafting-select";
 import type { EmailDraftMode } from "@/lib/email-drafting";
@@ -443,7 +444,8 @@ export function NewApplication({ aiReady, writeInClaude = false, samplePosting, 
                   aria-disabled={!draft.posting.trim() || starting || undefined}
                   onClick={() => void (starting ? undefined : writeInClaude ? writeWithClaude() : read())}
                 >
-                  {writeInClaude ? "Write it with Claude →" : "Read the posting →"}
+                  {writeInClaude ? "Write it with Claude" : "Read the posting"}
+                  <ArrowRight size={16} aria-hidden />
                 </Button>
               </div>
             </>
@@ -467,10 +469,12 @@ export function NewApplication({ aiReady, writeInClaude = false, samplePosting, 
               <TailoringCard tone={draft.tone} note={draft.note} onTone={(tone) => update({ tone })} onNote={(note) => update({ note })} />
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <Button variant="text" onClick={() => update({ step: "paste" })}>
-                  ← Back to the posting
+                  <ArrowLeft size={15} aria-hidden />
+                  Back to the posting
                 </Button>
                 <Button aria-disabled={starting || undefined} onClick={() => void create()}>
-                  Create application →
+                  Create application
+                  <ArrowRight size={16} aria-hidden />
                 </Button>
               </div>
             </>
@@ -485,7 +489,7 @@ export function NewApplication({ aiReady, writeInClaude = false, samplePosting, 
               error={writeJob?.status === "FAILED" ? writeJob.error : saveError}
               onRetry={() => void retryCreating()}
               onBack={() => update({ step: "review" })}
-              backLabel="← Back to the details"
+              backLabel="Back to the details"
             />
           )}
         </div>

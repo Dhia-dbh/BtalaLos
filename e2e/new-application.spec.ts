@@ -18,7 +18,7 @@ What we're looking for
 test("reads a posting, shows the match and writes tailored documents", async ({ page }) => {
   await page.goto("/new?fresh=1");
   await page.getByLabel("Job posting").fill(POSTING);
-  await page.getByRole("button", { name: "Read the posting →" }).click();
+  await page.getByRole("button", { name: "Read the posting" }).click();
 
   await expect(page.getByRole("heading", { name: "How you match" })).toBeVisible();
   await expect(page.getByLabel("Company")).toHaveValue("Ledgerly");
@@ -26,7 +26,7 @@ test("reads a posting, shows the match and writes tailored documents", async ({ 
   await expect(page.getByText("Experience with Kubernetes")).toBeVisible();
 
   await page.getByLabel("Anything I should know?").fill("I'm moving to Amsterdam in January.");
-  await page.getByRole("button", { name: "Create application →" }).click();
+  await page.getByRole("button", { name: "Create application" }).click();
   await page.waitForURL(/\/applications\/c/, { timeout: 30_000 });
 
   await expect(page.getByRole("heading", { level: 1, name: "Senior Product Designer, Payments · Ledgerly" })).toBeVisible();

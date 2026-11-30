@@ -10,9 +10,9 @@ test.beforeAll(resetData);
 test("restores the first draft after a change from the chat", async ({ page }) => {
   await page.goto("/new?fresh=1");
   await page.getByLabel("Job posting").fill("Ledgerly: Senior Product Designer, Payments\n- Strong prototyping skills in Figma\n- 5+ years of product design");
-  await page.getByRole("button", { name: "Read the posting →" }).click();
+  await page.getByRole("button", { name: "Read the posting" }).click();
   await expect(page.getByRole("heading", { name: "How you match" })).toBeVisible();
-  await page.getByRole("button", { name: "Create application →" }).click();
+  await page.getByRole("button", { name: "Create application" }).click();
   await page.waitForURL(/\/applications\/c/, { timeout: 30_000 });
 
   const summary = page.locator('[data-unit="summary"]');

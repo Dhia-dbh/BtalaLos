@@ -701,7 +701,7 @@ describe("the Job posting tab (E8-7)", () => {
   it("adds a missing skill to the profile", async () => {
     const user = userEvent.setup();
     open();
-    await user.click(screen.getByRole("button", { name: "+ Add to profile" }));
+    await user.click(screen.getByRole("button", { name: "Add to profile" }));
     expect(addMatchSkill).toHaveBeenCalledWith({ id: "app-1", index: 1 });
     expect(toast).toHaveBeenCalledWith("Added “Kubernetes” to your skills. Attach it to a role under Experience to make it count.");
   });

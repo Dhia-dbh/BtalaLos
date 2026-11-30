@@ -3,7 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 
 // Helpers for adding to the profile's lists, shared by the profile editor
-// and the application page ("+ Add to profile").
+// and the application page ("Add to profile").
 
 /** The next `sort` value, so new entries go last. */
 export async function nextSort(model: {

@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -154,7 +155,8 @@ export function ProfileImport({
               />
             </div>
             <Button aria-disabled={!aiReady || !file || uploading || undefined} onClick={() => void (aiReady && !uploading ? read() : undefined)}>
-              {uploading ? "Sending…" : "Read my resume →"}
+              {uploading ? "Sending…" : "Read my resume"}
+              {!uploading && <ArrowRight size={16} aria-hidden />}
             </Button>
           </Card>
         )}
@@ -167,7 +169,7 @@ export function ProfileImport({
             error={job?.status === "FAILED" ? job.error : null}
             onRetry={() => void retry({ id: jobId! }).then((result) => toastResult(result).ok && setRevision((count) => count + 1))}
             onBack={startOver}
-            backLabel="← Choose another file"
+            backLabel="Choose another file"
           />
         )}
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ProgressSteps } from "@/components/ui/progress-steps";
@@ -22,7 +23,7 @@ export function JobProgress({
   error,
   onRetry,
   onBack,
-  backLabel = "← Back to the posting",
+  backLabel = "Back to the posting",
 }: {
   title: string;
   steps: readonly string[];
@@ -46,6 +47,7 @@ export function JobProgress({
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={onRetry}>Retry</Button>
             <Button variant="text" onClick={onBack}>
+              <ArrowLeft size={15} aria-hidden />
               {backLabel}
             </Button>
           </div>

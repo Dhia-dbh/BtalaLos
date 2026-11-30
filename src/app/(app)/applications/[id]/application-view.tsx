@@ -460,7 +460,7 @@ export function ApplicationView({
     });
   };
 
-  /** "+ Add to profile" on the Job posting tab (E8-7). */
+  /** "Add to profile" on the Job posting tab (E8-7). */
   const addSkill = (index: number) =>
     startTransition(async () => {
       const result = await addMatchSkill({ id: application.id, index });

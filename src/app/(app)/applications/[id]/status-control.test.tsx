@@ -52,7 +52,7 @@ describe("the status control (E8-1)", () => {
       "Draft",
       "Sent",
       "Screening",
-      "Interview✓",
+      "Interview",
       "Offer",
       "Accepted",
       "Rejected",

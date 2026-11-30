@@ -290,7 +290,7 @@ export const undoMessage = action(z.object({ id: z.string().min(1), messageId: z
 });
 
 /**
- * "+ Add to profile" on the Job posting tab (E8-7, NEW-5): adds a missing
+ * "Add to profile" on the Job posting tab (E8-7, NEW-5): adds a missing
  * skill to the profile, and the requirement becomes partly covered.
  */
 export const addMatchSkill = action(z.object({ id: z.string().min(1), index: z.number().int().min(0) }), async ({ id, index }) => {
