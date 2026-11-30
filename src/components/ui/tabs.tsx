@@ -28,7 +28,9 @@ export function TabsList({ variant = "underline", className, ...props }: TabsLis
         className={cn(
           "flex",
           variant === "underline"
-            ? "flex-wrap gap-x-7 border-b border-line"
+            ? // Scrolls sideways instead of wrapping, which would break the underline; the line is a shadow
+              // because the scroll box would clip the active tab's border where it overlaps a real one.
+              "gap-x-5 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-line)] [scrollbar-width:none] sm:gap-x-7"
             : "rounded-[10px] bg-track p-[3px]",
           className,
         )}
@@ -40,7 +42,7 @@ export function TabsList({ variant = "underline", className, ...props }: TabsLis
 
 const triggerClassNames: Record<TabsVariant, string> = {
   underline:
-    "-mb-px border-b-2 border-transparent pt-2.5 pb-[13px] text-sm text-muted hover:text-ink data-[state=active]:border-primary data-[state=active]:font-medium data-[state=active]:text-ink",
+    "shrink-0 border-b-2 border-transparent pt-2.5 pb-[13px] text-sm whitespace-nowrap text-muted hover:text-ink data-[state=active]:border-primary data-[state=active]:font-medium data-[state=active]:text-ink",
   segmented:
     "flex-1 rounded-control p-2 text-control font-medium data-[state=active]:bg-card data-[state=active]:shadow-raised",
 };

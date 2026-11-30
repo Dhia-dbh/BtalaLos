@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useOptimistic, useRef, useState, useTransition } from "react";
 
 import { changeStatus } from "@/components/change-status";
@@ -62,9 +63,7 @@ export function StatusControl({
           >
             <StatusDot status={shown} />
             {label}
-            <span aria-hidden="true" className="text-[10px] text-muted">
-              ▼
-            </span>
+            <ChevronDown size={15} aria-hidden className="-mr-1 text-muted" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent

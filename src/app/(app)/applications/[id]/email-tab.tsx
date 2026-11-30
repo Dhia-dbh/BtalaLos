@@ -37,6 +37,10 @@ export function EmailTab({
   onWrite,
   attachments,
   gmail,
+  embedded = false,
+  editing = false,
+  onEdit,
+  editor,
 }: {
   applicationId: string;
   /** The email's units; null until it's written. */
@@ -55,10 +59,17 @@ export function EmailTab({
   attachments: Attachments;
   /** Sending with Gmail (E15-2): who it sends from, and whether it went out that way before. */
   gmail?: { sender: GmailSender; sentBefore: boolean };
+  /** Inside another panel (preparation): aligned with what's around it, without a ground of its own. */
+  embedded?: boolean;
+  /** "Edit email" in the actions, for an email edited as plain fields; `editor` shows under them while open. */
+  editing?: boolean;
+  onEdit?: () => void;
+  editor?: ReactNode;
 }) {
+  const frame = embedded ? "flex flex-col items-start gap-4" : "flex flex-1 flex-col items-center gap-4 overflow-auto bg-canvas px-page pt-11 pb-16";
   if (!units) {
     return (
-      <div className="flex flex-1 flex-col items-center overflow-auto bg-canvas px-page pt-11 pb-16">
+      <div className={frame}>
         <div className="flex w-full max-w-[560px] flex-col items-start gap-3 rounded-panel border border-line-card bg-card px-7 py-7">
           <h2 className="font-display text-section">An email to send it with</h2>
           <p className="text-sm text-muted">
@@ -78,7 +89,7 @@ export function EmailTab({
     toast((await copyText(text)) ? `Copied the ${what}.` : "That didn't copy. Select the text and copy it yourself.");
 
   return (
-    <div className="flex flex-1 flex-col items-center gap-4 overflow-auto bg-canvas px-page pt-11 pb-16">
+    <div className={frame}>
       <div className="flex w-full max-w-[680px] flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted">
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span>Email · {aboutWords([body])}</span>
@@ -113,7 +124,7 @@ export function EmailTab({
             <h3 className="text-meta text-muted">Attach</h3>
             {attachments.stale && <p className="text-sm text-warning">The resume or cover letter changed after this package was built. Build the document package again from Preparation to include those changes.</p>}
             <ul className="flex flex-col gap-2">
-              {attachments.package && <li className="flex items-center justify-between gap-3 rounded-control border border-line-card bg-input p-3"><span className="truncate text-control">{attachments.package.fileName}</span><PackageFolderButton applicationId={applicationId} /><a className={buttonClassName("secondary", "sm")} href={`/api/artifacts/${attachments.package.id}`}>Download</a></li>}
+              {attachments.package && <li className="flex items-center gap-2 rounded-control border border-line-card bg-input py-2 pr-2 pl-3"><span className="min-w-0 flex-1 truncate text-control">{attachments.package.fileName}</span><PackageFolderButton applicationId={applicationId} /><a className={buttonClassName("secondary", "sm")} href={`/api/artifacts/${attachments.package.id}`}>Download</a></li>}
               {attachments.resume && (
                 <Attachment name={attachments.resume} href={`/api/pdf?doc=resume&application=${applicationId}`} what="tailored resume" />
               )}
@@ -145,10 +156,16 @@ export function EmailTab({
         <a href={mailtoHref({ to, subject, body })} className={buttonClassName("secondary", "md")}>
           Open in mail app
         </a>
+        {onEdit && (
+          <Button variant="secondary" aria-expanded={editing} onClick={onEdit}>
+            {editing ? "Close editor" : "Edit email"}
+          </Button>
+        )}
         <Button variant="text" className="ml-auto" aria-disabled={writing || undefined} onClick={() => !writing && onWrite()}>
           {writing ? "Rewriting…" : "Rewrite"}
         </Button>
       </div>
+      {editor && <div className="w-full max-w-[680px]">{editor}</div>}
     </div>
   );
 }
@@ -173,7 +190,7 @@ function Attachment({ name, href, what }: { name: string; href: string; what: st
   return (
     <li className="flex items-center justify-between gap-3 rounded-control border border-line-card bg-input py-2 pr-2 pl-3">
       <span className="flex min-w-0 items-center gap-2.5">
-        <span aria-hidden className="rounded-[5px] bg-danger-surface px-1.5 py-0.5 text-[10.5px] font-semibold tracking-wide text-danger">
+        <span aria-hidden className="rounded-[5px] bg-danger-surface px-1.5 py-0.5 text-label font-semibold text-danger">
           PDF
         </span>
         <span className="truncate text-control">{name}</span>

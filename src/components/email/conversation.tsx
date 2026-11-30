@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import { AlertDialog } from "radix-ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
@@ -69,9 +70,7 @@ function Message({ email, aiReady, timeZone, initiallyOpen }: { email: EmailView
         className="flex w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-6 py-4 text-left"
       >
         <span className="flex min-w-0 items-baseline gap-2">
-          <span aria-hidden className="text-muted">
-            {open ? "▾" : "▸"}
-          </span>
+          <ChevronRight size={14} aria-hidden className={cn("shrink-0 self-center text-muted motion-safe:transition-transform", open && "rotate-90")} />
           <span className="font-medium">{who}</span>
           {!outgoing && email.fromName && <span className="truncate text-meta text-muted">&lt;{email.fromAddress}&gt;</span>}
           {email.kind && !outgoing && <KindChip kind={email.kind} />}
@@ -387,7 +386,7 @@ function ReplyDraft({ email, aiReady }: { email: EmailView; aiReady: boolean }) 
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
           <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[min(560px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-dialog border border-line-popover bg-card p-6 shadow-menu">
-            <AlertDialog.Title className="font-display font-semibold text-[22px] leading-tight">Send your answer?</AlertDialog.Title>
+            <AlertDialog.Title className="font-display text-section">Send your answer?</AlertDialog.Title>
             <AlertDialog.Description className="text-sm text-muted">
               To {email.fromName ? `${email.fromName} <${email.fromAddress}>` : email.fromAddress}, in the same thread. This can&apos;t be unsent.
             </AlertDialog.Description>

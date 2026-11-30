@@ -36,13 +36,13 @@ export function ApplicationHeader({
               <li aria-hidden="true">/</li>
             </ol>
           </nav>
-          <h1 className="font-display font-semibold text-[34px] leading-[1.15] tracking-[-0.015em] text-pretty">{name}</h1>
+          <h1 className="font-display text-title text-pretty">{name}</h1>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
       </PageBar>
       <div className="flex flex-col gap-[18px] border-b border-line px-page pt-5">
         {meta.length > 0 && (
-          <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] text-muted">
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-meta text-muted">
             {meta.map((part) => (
               <span key={part}>{part}</span>
             ))}

@@ -178,7 +178,9 @@ describe("skills used in a role", () => {
     await user.click(header(/Senior Product Designer/));
     const group = screen.getByRole("group", { name: "Skills you used here" });
     expect(group).toHaveTextContent("1 of 2 attached");
-    expect(screen.getByRole("button", { name: "Design systems", pressed: true })).toHaveTextContent("✓ Design systems");
+    const picked = screen.getByRole("button", { name: "Design systems", pressed: true });
+    expect(picked).toHaveTextContent("Design systems");
+    expect(picked.querySelector("svg")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Figma", pressed: false })).toBeInTheDocument();
   });
 

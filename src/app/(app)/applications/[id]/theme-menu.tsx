@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { Fragment } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -34,9 +35,7 @@ export function ThemeMenu({
       <DropdownMenuTrigger asChild>
         <Button variant="text" size="sm" aria-label={`Theme: ${current.name}`} className="data-[state=open]:text-ink">
           {current.name} theme
-          <span aria-hidden="true" className="text-[10px]">
-            ▼
-          </span>
+          <ChevronDown size={15} aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto">

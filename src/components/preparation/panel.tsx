@@ -8,7 +8,7 @@ import Link from "next/link";
 import { BrowserRuns } from "@/components/browser/runs";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, FolderOpen } from "lucide-react";
+import { AlertCircle, Download, FolderOpen } from "lucide-react";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -173,20 +173,43 @@ export function PreparationPanel({
     data.extracted?.recruiterEmail;
   const portalOnly = Boolean(applicationUrl && !recruiterEmail && !email?.to);
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-6 overflow-auto bg-canvas p-5 sm:p-8">
+    <div className="flex min-w-0 flex-1 flex-col gap-6 overflow-auto bg-canvas px-page py-5 sm:py-8">
       <BrowserRuns applicationId={applicationId} />
       <Card className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h2 className="font-display text-section">
             {run?.status === "READY"
               ? "Application package ready"
               : "Application preparation"}
           </h2>
-          <span className="text-sm text-muted" role="status">
-            {run?.status.toLowerCase().replace("_", " ") ?? "Not prepared"}
+          {/* Ready, the heading says so: the line gives the package instead. */}
+          <span className="text-meta text-muted" role="status">
+            {run?.status === "READY" && pack
+              ? `Version ${pack.version} · ${pack.pages} pages`
+              : run?.status.toLowerCase().replaceAll("_", " ") ?? "Not prepared"}
           </span>
         </div>
-        <details open={!pack || active || Boolean(run?.error)}>
+        {pack && (
+          <div className="flex flex-wrap items-center gap-3">
+            <a
+              className={buttonClassName("primary", "md")}
+              href={`/api/artifacts/${pack.id}`}
+            >
+              <Download size={16} aria-hidden />
+              Download {pack.fileName}
+            </a>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              aria-label="Open application folder"
+              onClick={() => void work("reveal", { applicationId })}
+            >
+              <FolderOpen size={16} aria-hidden />
+              Open folder
+            </Button>
+          </div>
+        )}
+        <details open={!pack || active || Boolean(run?.error)} className="border-t border-line pt-4">
           <summary className="cursor-pointer text-sm font-medium">
             Preparation controls and progress
           </summary>
@@ -363,28 +386,6 @@ export function PreparationPanel({
           </div>
         </details>
       </Card>
-      {pack && (
-        <div className="flex flex-wrap items-center gap-3">
-          <a
-            className={buttonClassName("primary", "md")}
-            href={`/api/artifacts/${pack.id}`}
-          >
-            Download {pack.fileName}
-          </a>
-          <Button
-            variant="secondary"
-            disabled={busy}
-            aria-label="Open application folder"
-            onClick={() => void work("reveal", { applicationId })}
-          >
-            <FolderOpen size={16} />
-            Open folder
-          </Button>
-          <span className="text-meta text-muted">
-            Version {pack.version} · {pack.pages} pages
-          </span>
-        </div>
-      )}
       {data.artifacts.length > 0 && (
         <Card className="flex flex-col gap-4">
           <Select
@@ -451,21 +452,21 @@ export function PreparationPanel({
                 ? { sender: gmail, sentBefore: data.emailThreadId !== null }
                 : undefined
             }
-          />
-          {email && (
-            <div className="px-4">
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setParts(email);
-                  setEditEmail(!editEmail);
-                }}
-              >
-                {editEmail ? "Close email editor" : "Edit email"}
-              </Button>
-              {editEmail && (
+            embedded
+            editing={editEmail}
+            onEdit={
+              email
+                ? () => {
+                    setParts(email);
+                    setEditEmail(!editEmail);
+                  }
+                : undefined
+            }
+            editor={
+              editEmail ? (
                 <form
-                  className="mt-4 flex flex-col gap-3"
+                  aria-label="Edit email"
+                  className="flex flex-col gap-3 rounded-panel border border-line-card bg-card p-5 sm:p-7"
                   onSubmit={(event) => {
                     event.preventDefault();
                     void work("email", { applicationId, ...parts }).then(() =>
@@ -504,9 +505,9 @@ export function PreparationPanel({
                     Save email
                   </Button>
                 </form>
-              )}
-            </div>
-          )}
+              ) : null
+            }
+          />
         </section>
       )}
     </div>
