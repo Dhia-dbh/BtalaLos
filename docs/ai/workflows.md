@@ -49,7 +49,7 @@ DB test helper: `resetDatabase()` in `src/test/db.ts`; global setup `src/test/db
 - CI (`.github/workflows/ci.yml`): on pull requests and pushes to `main` — lint, typecheck, `test:codex-bridge`, `test:application-worker`, `test:application-host`, `test:coverage` with Postgres service; separate e2e job; builds and pushes `ghcr.io/<owner>/<repo>:<sha>` on `main`.
 - Release (`.github/workflows/release.yml`): push a tag `v*` → waits for the commit's image, tags it with the version and `latest`, creates a GitHub release from the tag message.
 - Website: `.github/workflows/pages.yml`, `site/build.sh`.
-- Version: `package.json` `version` (1.10.0); existing tags end at `v1.9.2`.
+- Version: `package.json` `version` (1.11.0); tags end at `v1.11.0`. The release workflow waits for an image CI only builds on `main`, so releases are made with `gh release create` and the workflow run is cancelled.
 - Local production image: `docker build --target production -t btalalos:local .` then `docker compose -f compose.production.yml up -d`. Worker image: `docker/worker.Dockerfile` via `compose.preparation.yml`.
 - `captain-definition` exists for CapRover deployment (uses `./Dockerfile`).
 
