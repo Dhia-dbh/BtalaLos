@@ -89,6 +89,11 @@ export function requestedProfile(headers) {
   return profile;
 }
 
+// Claude Code's validator has no draft 2020-12 meta-schema, so it rejects the `$schema` key zod 4 adds.
+export function claudeJsonSchema(schema) {
+  return JSON.stringify({ ...schema, $schema: undefined });
+}
+
 export async function runClaude(request, config, signal, profile) {
   signal.throwIfAborted();
   const directory = await mkdtemp(path.join(tmpdir(), "btalalos-claude-bridge-"));
@@ -101,7 +106,7 @@ export async function runClaude(request, config, signal, profile) {
       "--no-session-persistence", "--disable-slash-commands",
       "--model", request.model, "--effort", request.reasoning_effort ?? "medium",
       ...(system ? ["--system-prompt", system] : []),
-      ...(request.response_format ? ["--json-schema", JSON.stringify(request.response_format.json_schema.schema)] : []),
+      ...(request.response_format ? ["--json-schema", claudeJsonSchema(request.response_format.json_schema.schema)] : []),
     ];
     const budget = request.max_completion_tokens ?? request.max_tokens;
     const prompt = [
