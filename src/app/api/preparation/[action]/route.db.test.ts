@@ -226,6 +226,7 @@ it("saves the posting before queueing and retains a visible configuration failur
     data: { name: "PhD", items: [{ role: "cv" }, { role: "letter" }] },
   });
   const result = await request("create", {
+    baseRule: "PHD",
     posting: "Original posting data",
     profileId: profile.id,
     instructions: "",
@@ -389,12 +390,13 @@ it("saves form answers for every application type and keeps them through export/
   expect(await db.application.findUniqueOrThrow({ where: { id: application.id } })).toMatchObject({ applicationType: "JOB", formAnswers: answers });
 });
 
-it("persists the selected application type before starting preparation", async () => {
+it("persists the chosen kind of application and its type before starting preparation", async () => {
   const profile = await db.applicationProfile.create({ data: { name: "Job", items: [{ role: "cv" }, { role: "letter" }] } });
-  const response = await request("create", { applicationType: "JOB", profileId: profile.id, posting: "Job posting", instructions: "" });
+  expect((await request("create", { profileId: profile.id, posting: "Job posting", instructions: "" })).status).toBe(422);
+  const response = await request("create", { baseRule: "EU_ONSITE", profileId: profile.id, posting: "Job posting", instructions: "" });
   expect(response.status).toBe(200);
   const { id } = await response.json();
-  expect((await db.application.findUniqueOrThrow({ where: { id } })).applicationType).toBe("JOB");
+  expect(await db.application.findUniqueOrThrow({ where: { id } })).toMatchObject({ applicationType: "JOB", baseRule: "EU_ONSITE" });
 });
 
 it("saves how an application was submitted and keeps it through export/import", async () => {

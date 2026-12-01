@@ -11,8 +11,8 @@ import { FOLLOWUP_RULE_LABELS, followupTemplateSchema, type FollowupTemplate } f
 import { saveFollowupTemplates } from "./actions";
 
 /**
- * The base letter each kind of application's follow-up letter starts from
- * (company contacts): a branch of the LaTeX project and its letter file.
+ * The base branch each kind of application starts from: its prepared CV and
+ * letter, and its follow-up letter (company contacts) with that letter file.
  */
 export function FollowupTemplatesSettings({ initial }: { initial: FollowupTemplate[] }) {
   const [templates, setTemplates] = useState(initial);
@@ -30,9 +30,9 @@ export function FollowupTemplatesSettings({ initial }: { initial: FollowupTempla
   };
   return (
     <Card className="mt-5 flex flex-col gap-3">
-      <h2 className="font-display text-section">Follow-up letters</h2>
+      <h2 className="font-display text-section">Base branches</h2>
       <p className="text-sm text-muted">
-        After an application is sent, Company contacts can write a letter for that employer. It starts from the branch below for the kind of application, the first rule that fits, on a new branch of its own. Where none fits, you pick the branch.
+        A new application&apos;s CV, letter and read-only files come from the branch for its kind: the one you choose, or for a Find jobs posting, the first rule that fits. After it&apos;s sent, Company contacts writes a letter for that employer from the same branch&apos;s letter file. Where no rule fits, you pick.
       </p>
       <ul className="flex flex-col gap-4">
         {templates.map((template, index) => (
@@ -66,7 +66,7 @@ export function FollowupTemplatesSettings({ initial }: { initial: FollowupTempla
         ))}
       </ul>
       <Button className="self-start" disabled={busy || !valid || JSON.stringify(templates) === saved} onClick={() => void save()}>
-        {busy ? "Saving…" : "Save follow-up letters"}
+        {busy ? "Saving…" : "Save base branches"}
       </Button>
     </Card>
   );

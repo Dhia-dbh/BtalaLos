@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_FOLLOWUP_TEMPLATES, followupRule, followupTemplate, followupTemplatesSchema, type FollowupTarget } from "./followup-template";
+import { DEFAULT_FOLLOWUP_TEMPLATES, followupRule, followupTemplate, followupTemplatesSchema, postingRule, type FollowupTarget } from "./followup-template";
 
 const job = (extra: Partial<FollowupTarget>): FollowupTarget => ({ applicationType: "JOB", location: "", mode: "", posting: null, ...extra });
 
@@ -22,6 +22,20 @@ describe("follow-up letter templates", () => {
     expect(followupRule(job({ location: "Zurich, Switzerland", mode: "On-site" }))).toBeNull();
     expect(followupRule(job({ location: "London, UK", mode: "Hybrid" }))).toBeNull();
     expect(followupTemplate(job({}), DEFAULT_FOLLOWUP_TEMPLATES)).toBeNull();
+  });
+
+  it("follows the kind chosen when the application was created", () => {
+    expect(followupRule(job({ baseRule: "REMOTE", location: "Hannover, Germany", mode: "On-site" }))).toBe("REMOTE");
+    expect(followupRule(job({ baseRule: "EU_ONSITE", location: "Munich" }))).toBe("EU_ONSITE");
+  });
+
+  it("reads a Find jobs posting's kind from its title, place and work mode", () => {
+    expect(postingRule({ title: "PhD position in EEG decoding", place: "Remote", workMode: "REMOTE" })).toBe("PHD");
+    expect(postingRule({ title: "Doctoral researcher (m/f/d)", place: "Dresden, Germany", workMode: null })).toBe("PHD");
+    expect(postingRule({ title: "Machine Learning Engineer", place: "Worldwide", workMode: "REMOTE" })).toBe("REMOTE");
+    expect(postingRule({ title: "Data Engineer", place: "Tunis, Tunisia", workMode: "ONSITE" })).toBe("TUNISIA");
+    expect(postingRule({ title: "AI Engineer", place: "Berlin, Germany", workMode: "HYBRID" })).toBe("EU_ONSITE");
+    expect(postingRule({ title: "AI Engineer", place: "Berlin, Germany", workMode: null })).toBeNull();
   });
 
   it("keeps one safe branch and letter file per rule", () => {

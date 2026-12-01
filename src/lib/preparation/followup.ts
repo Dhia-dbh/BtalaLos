@@ -50,7 +50,7 @@ type Manifest = { commit?: string; baseRef?: string; letterPath?: string };
  */
 async function letterBase(applicationId: string, picked?: string): Promise<Pick<FollowupTemplate, "baseRef" | "letterPath"> | null> {
   const [application, latest, { followupTemplates }] = await Promise.all([
-    prisma.application.findUniqueOrThrow({ where: { id: applicationId }, select: { applicationType: true, location: true, mode: true, posting: { select: { place: true, workMode: true } } } }),
+    prisma.application.findUniqueOrThrow({ where: { id: applicationId }, select: { applicationType: true, baseRule: true, location: true, mode: true, posting: { select: { place: true, workMode: true } } } }),
     prisma.applicationArtifact.findFirst({ where: { applicationId, role: FOLLOWUP_LETTER_ROLE }, orderBy: { version: "desc" }, select: { manifest: true } }),
     loadSettings(),
   ]);

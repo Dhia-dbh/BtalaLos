@@ -1,5 +1,4 @@
 "use client";
-import type { ApplicationType } from "@/lib/application-type";
 import { EmailDraftingSelect } from "./email-drafting-select";
 import type { EmailDraftMode } from "@/lib/email-drafting";
 import Link from "next/link";
@@ -13,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/toast";
 import { CliPicker } from "./cli-picker";
 import { EMPTY_PROJECT, type CliOptions } from "@/lib/preparation/types";
+import { DEFAULT_FOLLOWUP_TEMPLATES, FOLLOWUP_RULE_LABELS, type FollowupRule, type FollowupTemplate } from "@/lib/preparation/followup-template";
 import { preparationRequest } from "./client";
 export function NewLatex({
   profiles,
@@ -21,6 +21,8 @@ export function NewLatex({
   initialCli = EMPTY_PROJECT,
   configured,
   globalEmailDraftMode = "AUTO",
+  templates = DEFAULT_FOLLOWUP_TEMPLATES,
+  detectedRule = null,
 }: {
   profiles: { id: string; name: string }[];
   initialPosting?: string;
@@ -28,9 +30,13 @@ export function NewLatex({
   initialCli?: CliOptions;
   configured: boolean;
   globalEmailDraftMode?: EmailDraftMode;
+  /** The base branch of each kind of application (Settings → LaTeX project). */
+  templates?: FollowupTemplate[];
+  /** The kind read from the Find jobs posting it starts from, if it decides one. */
+  detectedRule?: FollowupRule | null;
 }) {
   const router = useRouter();
-  const [applicationType, setApplicationType] = useState<ApplicationType>("PHD");
+  const [baseRule, setBaseRule] = useState<FollowupRule | "">(detectedRule ?? "");
   const [emailDraftMode, setEmailDraftMode] = useState<EmailDraftMode | null>(null);
   const [cliOverride, setCli] = useState<CliOptions | null>(null);
   const cli = cliOverride ?? initialCli;
@@ -49,7 +55,7 @@ export function NewLatex({
         try {
           const result = await preparationRequest<{ id: string }>("create", {
             posting,
-            applicationType,
+            baseRule,
             postingUrl,
             profileId,
             emailDraftMode,
@@ -66,7 +72,20 @@ export function NewLatex({
     >
       {/* Two to a row, like the native New application's options. */}
       <div className="grid items-start gap-4 sm:grid-cols-2">
-      <Select label="Application type" value={applicationType} onChange={(event) => setApplicationType(event.target.value as ApplicationType)}><option value="PHD">PhD — tailor CV and letter</option><option value="JOB">Job — keep CV, write letter</option></Select>
+      <Select
+        label="Kind of application"
+        value={baseRule}
+        onChange={(event) => setBaseRule(event.target.value as FollowupRule | "")}
+        required
+        hint={detectedRule ? "Read from the posting. Change it if it's wrong." : "Its CV and letter start from this branch."}
+      >
+        <option value="">Choose the kind</option>
+        {templates.map((template) => (
+          <option key={template.rule} value={template.rule}>
+            {FOLLOWUP_RULE_LABELS[template.rule]} · {template.baseRef}
+          </option>
+        ))}
+      </Select>
       <Select
         label="Document mode"
         value="LATEX"
@@ -126,7 +145,7 @@ export function NewLatex({
           maxLength={4000}
         />
         <p className="text-sm text-muted">
-          {applicationType === "JOB" ? "Preparation keeps your base CV unchanged and writes a cover letter." : "Preparation tailors your CV and cover letter."} A merged PDF and email drafting follow your selected policy.
+          {baseRule === "PHD" ? "Preparation tailors your CV and cover letter." : "Preparation keeps your base CV unchanged and writes a cover letter."} A merged PDF and email drafting follow your selected policy.
         </p>
         <div className="flex flex-wrap items-center gap-4">
           <Button

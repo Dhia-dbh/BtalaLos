@@ -73,6 +73,7 @@ it("requires a profile before starting automatic LaTeX preparation and preserves
       initialPosting="Researcher at Example"
     />,
   );
+  await user.selectOptions(screen.getByLabelText("Kind of application"), "PHD");
   await user.selectOptions(screen.getByLabelText("Application profile"), "phd");
   await user.type(
     screen.getByLabelText("Tailoring instructions (optional)"),
@@ -205,6 +206,7 @@ it("uses refreshed CLI defaults and sends the displayed selection, including an 
   rerender(<NewLatex configured profiles={initial.profiles} initialPosting="Researcher" initialCli={{ ...EMPTY_PROJECT, model: "new", effort: "high" }} />);
   expect(screen.getByLabelText("Model")).toHaveValue("new");
   expect(screen.getByLabelText("Thinking effort")).toHaveValue("high");
+  await user.selectOptions(screen.getByLabelText("Kind of application"), "PHD");
   await user.selectOptions(screen.getByLabelText("Application profile"), "phd");
   await user.click(screen.getByRole("button", { name: "Prepare application" }));
   expect(preparationRequest).toHaveBeenCalledWith("create", expect.objectContaining({ cli: { provider: "codex", model: "new", effort: "high" } }));
@@ -216,11 +218,19 @@ it("uses refreshed CLI defaults and sends the displayed selection, including an 
   expect(preparationRequest).toHaveBeenLastCalledWith("create", expect.objectContaining({ cli: { provider: "codex", model: "override", effort: "max" } }));
 });
 
-it("passes the selected job workflow when creating a LaTeX application", async () => {
+it("passes the chosen kind of application when creating a LaTeX application", async () => {
   const user = userEvent.setup();
   render(<NewLatex configured profiles={initial.profiles} initialPosting="Job posting" initialCli={{ ...EMPTY_PROJECT, model: "fixture" }} />);
-  await user.selectOptions(screen.getByLabelText("Application type"), "JOB");
+  expect(screen.getByLabelText("Kind of application")).toHaveValue("");
+  await user.selectOptions(screen.getByLabelText("Kind of application"), "EU_ONSITE");
+  expect(screen.getByRole("option", { name: "On-site or hybrid job in the EU/EEA · base/jobs-eu" })).toBeInTheDocument();
   await user.selectOptions(screen.getByLabelText("Application profile"), "phd");
   await user.click(screen.getByRole("button", { name: "Prepare application" }));
-  expect(preparationRequest).toHaveBeenCalledWith("create", expect.objectContaining({ applicationType: "JOB" }));
+  expect(preparationRequest).toHaveBeenCalledWith("create", expect.objectContaining({ baseRule: "EU_ONSITE" }));
+});
+
+it("preselects the kind read from a Find jobs posting", () => {
+  render(<NewLatex configured profiles={initial.profiles} detectedRule="REMOTE" initialCli={{ ...EMPTY_PROJECT, model: "fixture" }} />);
+  expect(screen.getByLabelText("Kind of application")).toHaveValue("REMOTE");
+  expect(screen.getByText("Read from the posting. Change it if it's wrong.")).toBeInTheDocument();
 });

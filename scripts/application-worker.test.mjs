@@ -69,6 +69,7 @@ test("isolates Git edits, preserves exact source bytes, compiles and exports imm
   assert.equal(inspected.files["cv.tex"], tex);
   await operation({
     kind: "worktree",
+    baseRef: "HEAD",
     repository: repo,
     applicationId: "app1",
     commit: inspected.commit,
@@ -135,6 +136,7 @@ test("rejects traversal, symbolic links, unauthorized replacements and modified 
   const commit = await command("git", ["-C", repo, "rev-parse", "HEAD"]);
   await operation({
     kind: "worktree",
+    baseRef: "HEAD",
     repository: repo,
     applicationId: "app1",
     commit,
@@ -193,7 +195,7 @@ test("rejects traversal, symbolic links, unauthorized replacements and modified 
 test("rejects comment-only replacements without changing any sources", async (t) => {
   const { config, repo, operation } = await fixture(t);
   const commit = await command("git", ["-C", repo, "rev-parse", "HEAD"]);
-  await operation({ kind: "worktree", repository: repo, applicationId: "app1", commit });
+  await operation({ kind: "worktree", baseRef: "HEAD", repository: repo, applicationId: "app1", commit });
   await assert.rejects(operation({
     kind: "apply",
     applicationId: "app1",
@@ -212,6 +214,7 @@ test("rejects source or branch changes before compilation", async (t) => {
   const commit = await command("git", ["-C", repo, "rev-parse", "HEAD"]);
   await operation({
     kind: "worktree",
+    baseRef: "HEAD",
     repository: repo,
     applicationId: "app1",
     commit,
@@ -255,7 +258,7 @@ test("compiles the committed base CV in a temporary worktree and refreshes its r
   await command("git", ["-C", repo, "-c", "user.name=Fixture", "-c", "user.email=test@example.org", "commit", "-m", "Updated CV"]);
   const currentCommit = await command("git", ["-C", repo, "rev-parse", "HEAD"]);
   await writeFile(path.join(repo, "summary.tex"), "Uncommitted CV");
-  await operation({ kind: "worktree", repository: repo, applicationId: "existing", commit: currentCommit });
+  await operation({ kind: "worktree", baseRef: "HEAD", repository: repo, applicationId: "existing", commit: currentCommit });
   const applicationSource = path.join(config.data, "worktrees", "existing", "cv.tex");
   await writeFile(applicationSource, tex.replace("CV", "Existing application CV"));
   const status = await command("git", ["-C", repo, "status", "--porcelain"]);
@@ -506,6 +509,7 @@ test("discovers nested TeX sources and uses the selected repository rather than 
   await operation(
     {
       kind: "worktree",
+      baseRef: "HEAD",
       repository: other,
       applicationId: "other-app",
       commit: inspected.commit,
@@ -530,6 +534,7 @@ test("discovers nested TeX sources and uses the selected repository rather than 
     operation(
       {
         kind: "worktree",
+        baseRef: "HEAD",
         repository: config.repository,
         applicationId: "other-app",
         commit: inspected.commit,
@@ -540,7 +545,7 @@ test("discovers nested TeX sources and uses the selected repository rather than 
   );
 });
 
-test("new applications use master and revisions commit on the same branch", async (t) => {
+test("new applications start from the chosen base branch and revisions commit on the same branch", async (t) => {
   const { config, repo, operation } = await fixture(t);
   await command("git", ["-C", repo, "branch", "-M", "master"]);
   await command("git", ["-C", repo, "config", "user.name", "Fixture"]);
@@ -549,12 +554,12 @@ test("new applications use master and revisions commit on the same branch", asyn
   await command("git", ["-C", repo, "checkout", "-b", "other"]);
   await writeFile(path.join(repo, "cv.tex"), "Other branch");
   await command("git", ["-C", repo, "commit", "-am", "Other"]);
-  const project = { repository: repo, baseRef: "HEAD", cvPath: "cv.tex", letterPath: "letter.tex", editablePaths: ["cv.tex", "letter.tex"] };
+  const project = { repository: repo, baseRef: "master", cvPath: "cv.tex", letterPath: "letter.tex", editablePaths: ["cv.tex", "letter.tex"] };
   const inspected = await operation({ kind: "inspect", ...project });
   assert.equal(inspected.commit, master);
   assert.equal(inspected.files["cv.tex"], tex);
-  await assert.rejects(operation({ kind: "worktree", repository: repo, applicationId: "stale", commit: await command("git", ["-C", repo, "rev-parse", "HEAD"]) }), /Master changed after launch/);
-  await operation({ kind: "worktree", repository: repo, applicationId: "revision", commit: inspected.commit });
+  await assert.rejects(operation({ kind: "worktree", baseRef: "master", repository: repo, applicationId: "stale", commit: await command("git", ["-C", repo, "rev-parse", "HEAD"]) }), /master changed after launch/);
+  await operation({ kind: "worktree", baseRef: "master", repository: repo, applicationId: "revision", commit: inspected.commit });
   let previous = tex;
   let parent = master;
   for (const content of [tex.replace("CV", "First CV"), tex.replace("CV", "Second CV")]) {
@@ -573,18 +578,22 @@ test("new applications use master and revisions commit on the same branch", asyn
   await assert.rejects(operation({ kind: "apply", applicationId: "revision", expected: { "cv.tex": digest(previous) }, files: [{ path: "cv-company.tex", content: tex }] }), /Unauthorized replacement path.*cv-company.tex/);
 });
 
-test("snapshots uncommitted read-only templates without authorizing changes", async (t) => {
+test("reads read-only templates from the base branch, not the checked-out files", async (t) => {
   const { repo, operation } = await fixture(t);
-  const project = { repository: repo, baseRef: "master", cvPath: "cv.tex", letterPath: "letter.tex", editablePaths: ["cv.tex", "letter.tex"], contextPaths: ["eeg.tex", "education.md"] };
+  const git = (...args) => command("git", ["-C", repo, "-c", "user.name=Fixture", "-c", "user.email=test@example.org", ...args]);
+  await git("checkout", "-q", "-b", "base/phd");
   await writeFile(path.join(repo, "eeg.tex"), "Preserve my finished EEG letter.");
   await writeFile(path.join(repo, "education.md"), "Supported course facts.");
+  await symlink(path.join(repo, "education.md"), path.join(repo, "unsafe.md"));
+  await git("add", ".");
+  await git("commit", "-qm", "PhD letters");
+  await git("checkout", "-q", "master");
+  const project = { repository: repo, baseRef: "base/phd", cvPath: "cv.tex", letterPath: "letter.tex", editablePaths: ["cv.tex", "letter.tex"], contextPaths: ["eeg.tex", "education.md"] };
   const inspected = await operation({ kind: "inspect", ...project });
   assert.deepEqual(inspected.readOnlyFiles, { "eeg.tex": "Preserve my finished EEG letter.", "education.md": "Supported course facts." });
   assert.equal(inspected.files["eeg.tex"], undefined);
-  await writeFile(path.join(repo, "eeg.tex"), "Updated later.");
-  assert.equal(inspected.readOnlyFiles["eeg.tex"], "Preserve my finished EEG letter.");
-  await symlink(path.join(repo, "education.md"), path.join(repo, "unsafe.md"));
-  await assert.rejects(operation({ kind: "inspect", ...project, contextPaths: ["unsafe.md"] }), /Symbolic links/);
+  await assert.rejects(operation({ kind: "inspect", ...project, baseRef: "master" }), /eeg.tex isn't a file on master/);
+  await assert.rejects(operation({ kind: "inspect", ...project, contextPaths: ["unsafe.md"] }), /unsafe.md isn't a file on base\/phd/);
   await assert.rejects(operation({ kind: "inspect", ...project, contextPaths: ["../outside.md"] }), /relative path/);
 });
 

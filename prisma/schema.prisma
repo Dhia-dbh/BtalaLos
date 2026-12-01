@@ -389,6 +389,9 @@ enum FunnelStage {
 
 model Application {
   applicationType     String                @default("PHD")
+  /// The kind of application (FOLLOWUP_RULES: PHD, TUNISIA, REMOTE, EU_ONSITE)
+  /// whose base branch, set in Settings → LaTeX project, its LaTeX sources start from.
+  baseRule            String?
   formAnswers         Json                  @default("[]")
   /// How it was submitted: channel, portal link and account (submissionSchema).
   submission          Json?

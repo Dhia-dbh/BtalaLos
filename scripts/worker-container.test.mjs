@@ -89,7 +89,7 @@ test("image prepares linked PDFs with host-only CLI login and persistent editabl
     assert.equal(generated.subject, "Application for Researcher");
   }
   const inspected = await operation({ kind: "inspect", repository: repo, baseRef: "HEAD", cvPath: "cv.tex", letterPath: "letter.tex", editablePaths: Object.keys(files) }, "inspect");
-  await operation({ kind: "worktree", repository: repo, applicationId: "fixture", commit: inspected.commit }, "worktree");
+  await operation({ kind: "worktree", baseRef: "HEAD", repository: repo, applicationId: "fixture", commit: inspected.commit }, "worktree");
   const tailored = source("Tailored CV");
   await operation({ kind: "apply", applicationId: "fixture", expected: { "cv.tex": digest(files["cv.tex"]) }, files: [{ path: "cv.tex", content: tailored }] }, "apply");
   const expected = Object.fromEntries(Object.entries({ ...files, "cv.tex": tailored }).map(([name, text]) => [name, digest(text)]));

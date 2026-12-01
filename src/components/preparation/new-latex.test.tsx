@@ -16,6 +16,7 @@ it("requires an explicit model after changing provider and submits that selectio
   expect(submit).toBeDisabled();
   expect(preparationRequest).not.toHaveBeenCalled();
   await user.type(screen.getByLabelText("Model"), "sonnet");
+  await user.selectOptions(screen.getByLabelText("Kind of application"), "PHD");
   await user.selectOptions(screen.getByLabelText("Application profile"), "profile");
   expect(submit).toBeEnabled();
   await user.click(submit);

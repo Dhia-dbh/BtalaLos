@@ -3,6 +3,7 @@ import { exportSelectionSchema, exportWriteSchema } from "@/lib/preparation/expo
 import { emailDraftModeSchema } from "@/lib/email-drafting";
 import { loadSettings, saveSettings } from "@/lib/settings-data";
 import { applicationTypeSchema, formAnswersSchema, answerRewriteSchema, answerRewritePrompt } from "@/lib/application-type";
+import { followupRuleSchema } from "@/lib/preparation/followup-template";
 import { assessRequirements } from "@/lib/preparation/requirements";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -405,7 +406,7 @@ export const POST = route<RouteContext<"/api/preparation/[action]">>(
       } else if (action === "create") {
         const data = z
           .object({
-            applicationType: applicationTypeSchema.default("PHD"),
+            baseRule: followupRuleSchema,
             posting: z.string().trim().min(1).max(100_000),
             emailDraftMode: emailDraftModeSchema.nullable().default(null),
             profileId: z.string().min(1),
@@ -422,7 +423,8 @@ export const POST = route<RouteContext<"/api/preparation/[action]">>(
         const application = await prisma.application.create({
           data: {
             documentMode: "LATEX",
-            applicationType: data.applicationType,
+            applicationType: data.baseRule === "PHD" ? "PHD" : "JOB",
+            baseRule: data.baseRule,
             emailDraftMode: data.emailDraftMode,
             packageProfileId: profile.id,
             postingText: data.posting,

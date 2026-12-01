@@ -1,4 +1,5 @@
 import { saveSettings } from "@/lib/settings-data";
+import { FOLLOWUP_RULES } from "@/lib/preparation/followup-template";
 import {
   afterAll,
   beforeAll,
@@ -124,6 +125,8 @@ beforeEach(async () => {
       }),
     },
   });
+  // Every kind of application starts from the checked-out branch, which the tests commit to.
+  await saveSettings({ followupTemplates: FOLLOWUP_RULES.map((rule) => ({ rule, baseRef: "HEAD", letterPath: "letter.tex" })) });
 });
 afterAll(async () => {
   await worker?.close();
@@ -414,7 +417,7 @@ it("snapshots inherited policy and leaves existing drafts untouched when a later
 
 it("retains a multi-page base CV for job applications and generates only the letter", async () => {
   const { application } = await createApplication();
-  await db.application.update({ where: { id: application.id }, data: { applicationType: "JOB" } });
+  await db.application.update({ where: { id: application.id }, data: { applicationType: "JOB", baseRule: "REMOTE" } });
   const original = tex.replace("\\end{document}", "\\newpage Original second page\\end{document}");
   await writeFile(path.join(repo, "cv.tex"), original);
   await command("git", ["-C", repo, "add", "cv.tex"]);
@@ -455,19 +458,29 @@ it("preserves a two-page PhD letter within its configured limit", async () => {
   }
 }, 50000);
 
-it("uses a snapshotted uncommitted template and header, preserves originals and records the template diff", async () => {
+it("reads the template and header from the application's base branch, preserves originals and records the template diff", async () => {
   const { application } = await createApplication();
   const template = "\\documentclass{article}\n\\input{phd-header.tex}\n\\begin{document}\\myheader Original letter.\\end{document}\n";
+  const git = (...args: string[]) => command("git", ["-C", repo, "-c", "user.name=Test", "-c", "user.email=test@example.org", ...args]);
+  await git("checkout", "-q", "-b", "base/phd");
   await writeFile(path.join(repo, "eeg.tex"), template);
   await writeFile(path.join(repo, "phd-header.tex"), "\\newcommand{\\myheader}{Preserved template header}\n");
+  await git("add", "eeg.tex", "phd-header.tex");
+  await git("commit", "-qm", "PhD templates");
+  await git("checkout", "-q", "master");
+  await saveSettings({ followupTemplates: FOLLOWUP_RULES.map((rule) => ({ rule, baseRef: rule === "PHD" ? "base/phd" : "HEAD", letterPath: "letter.tex" })) });
   const setting = await db.setting.findUniqueOrThrow({ where: { key: "latexProject" } });
   await db.setting.update({ where: { key: "latexProject" }, data: { value: JSON.stringify({ ...JSON.parse(setting.value), phdContextPaths: ["eeg.tex", "phd-header.tex"] }) } });
-  const run = await finished(await queuePreparation(application.id));
-  expect(run.status, run.error ?? "").toBe("READY");
-  expect(run.snapshot).toMatchObject({ sourceContext: { "eeg.tex": template } });
-  const comparison = await db.applicationArtifact.findFirstOrThrow({ where: { applicationId: application.id, role: "template-diff" } });
-  expect(comparison.manifest).toMatchObject({ templatePath: "eeg.tex" });
-  expect((await verifiedBytes(comparison)).toString()).toContain("+\\begin{document}\\myheader Position-specific alignment.");
-  expect(await readFile(path.join(repo, "eeg.tex"), "utf8")).toBe(template);
-  expect(await command("git", ["-C", repo, "show", "master:letter.tex"])).toBe(tex.trim());
+  try {
+    const run = await finished(await queuePreparation(application.id));
+    expect(run.status, run.error ?? "").toBe("READY");
+    expect(run.snapshot).toMatchObject({ baseRef: "base/phd", sourceContext: { "eeg.tex": template } });
+    const comparison = await db.applicationArtifact.findFirstOrThrow({ where: { applicationId: application.id, role: "template-diff" } });
+    expect(comparison.manifest).toMatchObject({ templatePath: "eeg.tex" });
+    expect((await verifiedBytes(comparison)).toString()).toContain("+\\begin{document}\\myheader Position-specific alignment.");
+    expect(await command("git", ["-C", repo, "show", "base/phd:eeg.tex"], { trim: false })).toBe(template);
+    expect(await command("git", ["-C", repo, "show", "master:letter.tex"])).toBe(tex.trim());
+  } finally {
+    await git("branch", "-D", "base/phd");
+  }
 }, 50000);

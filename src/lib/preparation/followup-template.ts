@@ -4,12 +4,13 @@ import type { WorkMode } from "@/generated/prisma/enums";
 import { countryCodeFor, EU_EEA } from "@/lib/job-search/countries";
 import { WORK_MODE_LABELS } from "@/lib/job-search/search";
 
-// Which branch of the LaTeX project a follow-up letter starts from
-// (company contacts): the user keeps one base letter per kind of job. The
-// rules are fixed and checked in this order; their branches and letter files
-// are edited in Settings → LaTeX project.
+// Which branch of the LaTeX project an application's sources and its
+// follow-up letter (company contacts) start from: the user keeps one base CV
+// and letter per kind of job. The rules are fixed and checked in this order;
+// their branches and letter files are edited in Settings → LaTeX project.
 
 export const FOLLOWUP_RULES = ["PHD", "TUNISIA", "REMOTE", "EU_ONSITE"] as const;
+export const followupRuleSchema = z.enum(FOLLOWUP_RULES);
 export type FollowupRule = (typeof FOLLOWUP_RULES)[number];
 export const FOLLOWUP_RULE_LABELS: Record<FollowupRule, string> = {
   PHD: "PhD",
@@ -40,6 +41,8 @@ export const DEFAULT_FOLLOWUP_TEMPLATES: FollowupTemplate[] = [
 
 export type FollowupTarget = {
   applicationType: string;
+  /** The kind chosen or detected when the application was created; decides alone when set. */
+  baseRule?: string | null;
   /** The application's place, e.g. "Hannover, Germany". */
   location: string;
   /** The application's work arrangement as written; "Remote", "Hybrid" or "On-site" when it came from a posting. */
@@ -66,6 +69,7 @@ function workModeOf({ mode, posting }: FollowupTarget): WorkMode | null {
 
 /** The rule an application falls under, or null when its country or work mode doesn't decide it: the user picks then. */
 export function followupRule(target: FollowupTarget): FollowupRule | null {
+  if (target.baseRule) return followupRuleSchema.parse(target.baseRule);
   if (target.applicationType === "PHD") return "PHD";
   const country = countryOf(target.location, target.posting?.place ?? "");
   if (country === "tn") return "TUNISIA";
@@ -78,4 +82,9 @@ export function followupRule(target: FollowupTarget): FollowupRule | null {
 export function followupTemplate(target: FollowupTarget, templates: readonly FollowupTemplate[]): FollowupTemplate | null {
   const rule = followupRule(target);
   return templates.find((template) => template.rule === rule) ?? null;
+}
+
+/** The rule a Find jobs posting falls under (a PhD by its title), or null when its place and work mode don't decide it. */
+export function postingRule(posting: { title: string; place: string; workMode: WorkMode | null }): FollowupRule | null {
+  return followupRule({ applicationType: /\b(ph\.?\s?d|doctoral|doktorand)/i.test(posting.title) ? "PHD" : "JOB", location: "", mode: "", posting });
 }

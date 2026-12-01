@@ -243,35 +243,24 @@ async function executeOperation(config, input, signal, operationId, temporary) {
   if (input.kind === "inspect") {
     checkProject(input);
     const repository = await repositoryRoot(config, input.repository, signal);
-    requireValue(
-      typeof input.baseRef === "string" && !input.baseRef.startsWith("-"),
-      "Invalid base reference.",
-    );
-    const commit = await command(
-      "git",
-      [
-        "-C",
-        repository,
-        "rev-parse",
-        "--verify",
-        "--end-of-options",
-        "refs/heads/master^{commit}",
-      ],
-      { signal },
-    );
+    // Everything comes from the base branch's commit, not the checked-out files.
+    const commit = await sourceCommit(repository, input.baseRef, signal);
     const contextPaths = input.contextPaths ?? [...(input.phdContextPaths ?? []), ...(input.jobContextPaths ?? [])];
     requireValue(Array.isArray(contextPaths) && contextPaths.length <= 60, "Select at most 30 read-only context files per workflow.");
     const readOnlyFiles = {};
     for (const relative of [...new Set(contextPaths)]) {
       requireValue(typeof relative === "string" && /\.(tex|md|txt)$/i.test(relative), "Read-only context must be .tex, .md or .txt files.");
-      const file = await inside(repository, relative);
-      requireValue((await lstat(file)).isFile() && (await lstat(file)).size <= 1024 * 1024, "Context must be a regular source file under 1 MiB.");
-      const content = await readFile(file, "utf8");
-      readOnlyFiles[relative] = content;
+      await inside(repository, relative, false);
+      requireValue(
+        /^100(644|755) blob /.test(await command("git", ["-C", repository, "ls-tree", commit, "--", relative], { signal })),
+        `${relative} isn't a file on ${input.baseRef}. Add it to that branch or remove it from the read-only files in Settings → LaTeX project.`,
+      );
+      readOnlyFiles[relative] = await command("git", ["-C", repository, "show", `${commit}:${relative}`], { signal, trim: false });
+      requireValue(Buffer.byteLength(readOnlyFiles[relative]) <= 1024 * 1024, "Context must be a source file under 1 MiB.");
     }
     const files = {};
     for (const relative of input.editablePaths) {
-      await inside(repository, relative);
+      await inside(repository, relative, false);
       requireValue(
         relative.endsWith(".tex"),
         "Editable sources must be .tex files.",
@@ -424,8 +413,7 @@ async function executeOperation(config, input, signal, operationId, temporary) {
         "Existing worktree has a different branch.",
       );
     } else {
-      const master = await command("git", ["-C", repository, "rev-parse", "--verify", "refs/heads/master^{commit}"], { signal });
-      requireValue(input.commit === master, "Master changed after launch. Start a fresh preparation from master.");
+      requireValue(input.commit === await sourceCommit(repository, input.baseRef, signal), `${input.baseRef} changed after launch. Start a fresh preparation.`);
       await command(
         "git",
         [

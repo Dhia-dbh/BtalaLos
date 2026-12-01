@@ -5,6 +5,7 @@ import "server-only";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { ActionError } from "@/lib/action";
+import { followupTemplate } from "@/lib/preparation/followup-template";
 import { AiError } from "@/lib/ai/errors";
 import { emailUnits } from "@/lib/application-email";
 import { prisma } from "@/lib/prisma";
@@ -61,6 +62,8 @@ type Snapshot = {
   role: string;
   files?: Record<string, string>;
   masterCv?: string;
+  /** The branch the sources start from (Settings → LaTeX project). */
+  baseRef?: string;
   commit?: string;
   nativeContextHash?: string;
   nativeHashes: Record<string, string>;
@@ -137,7 +140,7 @@ export async function queuePreparation(
 ) {
   const application = await prisma.application.findUniqueOrThrow({
     where: { id: applicationId },
-    include: { packageProfile: true, documents: true },
+    include: { packageProfile: true, documents: true, posting: { select: { place: true, workMode: true } } },
   });
   if (!application.packageProfile)
     throw new ActionError("Select an application profile first.");
@@ -200,6 +203,10 @@ export async function queuePreparation(
     application.extracted as { manualMetadata?: Record<string, unknown> } | null
   )?.manualMetadata;
   if (application.documentMode === "LATEX" && kind === "prepare") {
+    const base = followupTemplate(application, settings.followupTemplates);
+    if (!base)
+      throw new ActionError("Btalalos can't tell which base branch this application starts from. Create it again and choose the kind of application.");
+    snapshot.baseRef = base.baseRef;
     const prior = await prisma.applicationArtifact.findFirst({
       where: { applicationId, role: "sources" },
       orderBy: { version: "desc" },
@@ -212,7 +219,7 @@ export async function queuePreparation(
       kind: "inspect",
       ...project,
       contextPaths: application.applicationType === "JOB" ? project.jobContextPaths ?? [] : project.phdContextPaths ?? [],
-      baseRef: "master",
+      baseRef: base.baseRef,
       ...(prior && !(prior.manifest as { restored?: boolean }).restored
         ? { applicationId }
         : {}),
@@ -224,7 +231,7 @@ export async function queuePreparation(
       const master = await workerOperation<{ files: Record<string, string> }>(`inspect-master-${applicationId}-${Date.now()}`, {
         kind: "inspect",
         ...project,
-        baseRef: "master",
+        baseRef: base.baseRef,
       });
       snapshot.masterCv = master.files[project.cvPath];
     } else {
@@ -530,6 +537,7 @@ async function runPreparation(
           kind: "worktree",
           repository: snapshot.project.repository,
           applicationId,
+          baseRef: snapshot.baseRef,
           commit: snapshot.commit,
           contextFiles,
           editablePaths: snapshot.project.editablePaths,

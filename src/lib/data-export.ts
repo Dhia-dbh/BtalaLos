@@ -1,6 +1,7 @@
 import { applicationTypeSchema, formAnswersSchema } from "@/lib/application-type";
 import { submissionSchema } from "@/lib/application-tracking";
 import { emailDraftModeSchema } from "@/lib/email-drafting";
+import { followupRuleSchema } from "@/lib/preparation/followup-template";
 import "server-only";
 
 import { z } from "zod";
@@ -195,6 +196,8 @@ const chatMessage = z.object({
 const note = z.object({ id: text, body: text, createdAt: date, updatedAt: date });
 const application = z.object({
   applicationType: applicationTypeSchema.default("PHD"),
+  /** Absent before 2026-12-01. */
+  baseRule: followupRuleSchema.nullable().default(null),
   formAnswers: formAnswersSchema.default([]),
   /** Absent before version 12. */
   submission: submissionSchema.nullable().default(null),
@@ -527,7 +530,7 @@ export async function buildExport(
       settings: settings.filter((setting) => !SECRET_SETTINGS.includes(setting.key) && !INSTALL_SETTINGS.includes(setting.key)),
       ...(apiKey ? { apiKey } : {}),
       ...(Object.keys(jobSourceKeys).length > 0 ? { jobSourceKeys } : {}),
-      applications: applications.map((application) => ({ ...application, applicationType: applicationTypeSchema.parse(application.applicationType), formAnswers: formAnswersSchema.parse(application.formAnswers), submission: submissionSchema.nullable().parse(application.submission), emailDraftMode: emailDraftModeSchema.nullable().parse(application.emailDraftMode) })),
+      applications: applications.map((application) => ({ ...application, applicationType: applicationTypeSchema.parse(application.applicationType), baseRule: followupRuleSchema.nullable().parse(application.baseRule), formAnswers: formAnswersSchema.parse(application.formAnswers), submission: submissionSchema.nullable().parse(application.submission), emailDraftMode: emailDraftModeSchema.nullable().parse(application.emailDraftMode) })),
       postings,
       searches,
       agentCandidates,

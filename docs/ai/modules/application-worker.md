@@ -18,6 +18,8 @@ Plain Node ESM (`.mjs`), no TypeScript, no dependency on the Next.js app. Tested
 `browser`, `export-files`, `capabilities`, `generate` (forwarded to host companion when `config.hostUrl` is set), `directories`, `repository`, `inspect`, `base-resume`, `worktree`, `compare-template`, `apply`, `commit`, `compile` (latexmk; lualatex uses `--safer` on host, `--nosocket` in container), `pdf`, `merge` (`merge_pdfs.py`, PyMuPDF pinned in `requirements.txt`), `export`, `reveal`.
 Each operation runs in a temp dir under `<data>/operations`, removed afterwards.
 
+`inspect` resolves `baseRef` (`sourceCommit`) and reads editable and read-only context files from that commit with `git ls-tree`/`git show`, never the checked-out files. An application `worktree` requires `commit` to still equal `baseRef`'s commit.
+
 Follow-up letters (company contacts): `worktree`, `apply`, `compile` and `commit` take `followup: true` to work on `<data>/worktrees/<id>-followup`, branch `dossier-<id>-followup`. That `worktree` creates the branch from `baseRef` (`sourceCommit`), or checks out the existing branch for a refinement; a worktree left by a stopped run is removed first; it returns `{branch, created, commit, files: {[letterPath]}}`. `commit` then requires `message` "Follow-up letter vN". `remove-worktree` (`followup: true` only) runs `git worktree remove --force`. Test: `application-worker.test.mjs` "writes follow-up letters on their own branch…".
 
 Helpers: `tools.mjs` (`inside()` path containment, `atomic()`, `privateDirectory()`, `MAX_FILE` 25 MB, `MAX_PACKAGE` 200 MB), `exports.mjs`, `host-client.mjs`.

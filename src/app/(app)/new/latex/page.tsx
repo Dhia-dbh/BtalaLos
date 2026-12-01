@@ -7,12 +7,13 @@ import { prisma } from "@/lib/prisma";
 import { safeLink, postingText } from "@/lib/job-search/search";
 import { foundFromPosting } from "@/lib/postings";
 import { getStartup, startupPostingText } from "@/lib/startups/store";
+import { postingRule } from "@/lib/preparation/followup-template";
 export const metadata = { title: "New LaTeX application" };
 export default async function NewLatexPage({
   searchParams,
 }: PageProps<"/new/latex">) {
   const { posting, startup, url } = await searchParams;
-  const project = await loadProject();
+  const [project, settings] = await Promise.all([loadProject(), loadSettings()]);
   const profiles = await prisma.applicationProfile.findMany({
     select: { id: true, name: true },
     orderBy: { name: "asc" },
@@ -31,7 +32,9 @@ export default async function NewLatexPage({
       />
       <NewLatex
         profiles={profiles}
-        globalEmailDraftMode={(await loadSettings()).emailDraftMode}
+        globalEmailDraftMode={settings.emailDraftMode}
+        templates={settings.followupTemplates}
+        detectedRule={source ? postingRule(source) : null}
         initialCli={project}
         configured={projectSchema.safeParse(project).success}
         initialPosting={

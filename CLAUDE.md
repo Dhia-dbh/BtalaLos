@@ -88,7 +88,7 @@ Verification at the end of the overhaul (2026-11-30, branch `ui-overhaul`): `typ
 
 - Single instance only: job queue and all schedules (backups, inbox, agent, startups, job sweep) are in-process timers (`src/instrumentation.ts`).
 - App restart fails every active `PreparationRun` (`recoverPreparations`) and interrupted jobs; retry is manual.
-- `src/lib/preparation/worker.ts` reads `process.env.DOSSIER_WORKER_URL/TOKEN` directly; `queuePreparation` hardcodes `baseRef: "master"`.
+- `src/lib/preparation/worker.ts` reads `process.env.DOSSIER_WORKER_URL/TOKEN` directly. A LaTeX preparation starts from the base branch of the application's kind (`Application.baseRule` → setting `followupTemplates`), not `master`; read-only context files come from that commit, not the checked-out files.
 - `yarn lint` scans git-ignored `data/`; local files there (e.g. `data/profile-reconciliation-20261104/apply.ts`) cause errors. `eslint.config.mjs` does not ignore `data/**`.
 - CI (`.github/workflows/ci.yml`) triggers pushes on `main`, but the default branch is `master`: only pull requests are checked.
 - `DEVELOPMENT.md` says imports are capped at 10 MB; code has `IMPORT_MAX_BYTES` 200 MB and `proxyClientMaxBodySize` "280mb".

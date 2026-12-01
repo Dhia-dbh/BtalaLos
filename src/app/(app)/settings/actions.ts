@@ -444,6 +444,6 @@ export const saveAnswerLibrary = action(z.object({ answers: answerLibrarySchema 
 /** Settings → LaTeX project: the branch and letter file each kind of follow-up letter starts from. */
 export const saveFollowupTemplates = action(z.object({ templates: followupTemplatesSchema }), async ({ templates }, { toast }) => {
   await saveSettings({ followupTemplates: templates });
-  toast("Follow-up letters saved.");
+  toast("Base branches saved.");
   return null;
 });

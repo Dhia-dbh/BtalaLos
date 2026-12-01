@@ -296,6 +296,6 @@ test("axe: an application's company contacts and follow-up, and their icons on A
 
 test("axe: the follow-up letters settings", async ({ page }) => {
   await page.goto("/settings?section=latex");
-  await expect(page.getByRole("heading", { name: "Follow-up letters" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Base branches" })).toBeVisible();
   await expectAccessible(page);
 });
