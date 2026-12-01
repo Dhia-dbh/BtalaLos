@@ -4,7 +4,7 @@ import { json, stubFetch } from "@/lib/ai/test-http";
 import { cached, clearJobSearchCache, remember } from "@/lib/job-search/cache";
 import { EMPTY_QUERY, type FoundPosting } from "@/lib/job-search/search";
 import { encryptSecret, JOB_SOURCE_KEY } from "@/lib/secrets";
-import { saveSettings } from "@/lib/settings-data";
+import { loadSettings, saveSettings } from "@/lib/settings-data";
 import { createTestClient, resetDatabase } from "@/test/db";
 import { jsearchV2LastPage } from "@/test/job-search-fixtures";
 
@@ -15,6 +15,7 @@ import {
   removeJobSearch,
   restorePosting,
   runJobSearch,
+  saveDiscoveryProfile,
   savePostingForLater,
   showMorePostings,
   startApplicationFrom,
@@ -164,5 +165,24 @@ describe("Score (#208)", () => {
     const stored = await prisma().posting.findFirstOrThrow({ where: { externalId: "job-1" } });
     expect(result).toMatchObject({ ok: true, data: { handoff: expect.stringMatching(/^https:\/\/claude\.ai\/new\?q=/) } });
     expect(decodeURIComponent((result as { data: { handoff: string } }).data.handoff)).toContain(`posting_id "${stored.id}"`);
+  });
+});
+
+describe("Research agent search profiles", () => {
+  const fields = { keywords: "deep learning engineer", countries: ["de", "nl"], maxAgeDays: 7, boards: ["Wellfound"] };
+
+  it("adds a profile, then updates it in place", async () => {
+    const added = await saveDiscoveryProfile({ id: null, name: "EU deep learning", ...fields });
+    expect(added).toMatchObject({ ok: true, toast: "Profile saved." });
+    const id = (added as { data: { id: string } }).data.id;
+
+    const updated = await saveDiscoveryProfile({ id, name: "EU deep learning", ...fields, maxAgeDays: 14 });
+    expect(updated).toMatchObject({ ok: true, data: { id }, toast: "Profile updated." });
+    expect((await loadSettings()).discoveryProfiles).toEqual([{ id, name: "EU deep learning", ...fields, maxAgeDays: 14 }]);
+  });
+
+  it("refuses to update a profile that's gone", async () => {
+    expect(await saveDiscoveryProfile({ id: "missing", name: "Gone", ...fields })).toMatchObject({ ok: false });
+    expect((await loadSettings()).discoveryProfiles).toEqual([]);
   });
 });

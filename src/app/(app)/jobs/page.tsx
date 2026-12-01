@@ -51,6 +51,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
       source={config.source}
       interests={settings.searchInterests}
       discoveryBoards={settings.discoveryBoards.map((board) => board.name)}
+      discoveryProfiles={settings.discoveryProfiles}
       availableSources={JOB_SOURCES.filter((source) => { try { credentialsFor(config, source); return true; } catch { return false; } })}
       arbeitsagenturNote={config.source === "ARBEITSAGENTUR" && !config.arbeitsagentur.acceptedAt}
       scoreInClaude={scoreInClaude}

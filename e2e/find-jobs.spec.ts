@@ -10,6 +10,7 @@ test.beforeAll(resetData);
 
 test("searches, keeps postings, and starts an application from one", async ({ page }) => {
   await page.goto("/jobs");
+  await page.getByRole("button", { name: "Search sources" }).click();
   const form = page.getByRole("search", { name: "Search postings" });
   // The role and country are visible defaults; a city is applied only when entered.
   await expect(form.getByLabel("What")).toHaveValue("Senior Product Designer");
@@ -78,6 +79,7 @@ test("searches, keeps postings, and starts an application from one", async ({ pa
 test("says when nothing was found", async ({ page }) => {
   // A search written in the URL only fills in the form.
   await page.goto("/jobs?q=nothing&where=Rotterdam&country=nl");
+  await page.getByRole("button", { name: "Search sources" }).click();
   await page.getByRole("search", { name: "Search postings" }).getByRole("button", { name: "Search" }).click();
   await expect(page.getByText("No postings for “nothing” within 25 km of Rotterdam. Try a bigger radius or fewer words.")).toBeVisible();
 });
@@ -94,6 +96,7 @@ test("scores a posting against the profile, and keeps the score (#208)", async (
   // Before the test above, nothing was saved, dismissed or applied for.
   await resetData();
   await page.goto("/jobs");
+  await page.getByRole("button", { name: "Search sources" }).click();
   await page.getByRole("search", { name: "Search postings" }).getByRole("button", { name: "Search" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Senior Product Designer, Payments" })).toBeVisible();
   await page.getByRole("button", { name: "Score", exact: true }).click();
@@ -116,6 +119,7 @@ test("scores a posting against the profile, and keeps the score (#208)", async (
 test("keeps independent topic queries and exposes their source coverage", async ({ page }, testInfo) => {
   await resetData();
   await page.goto("/jobs");
+  await page.getByRole("button", { name: "Search sources" }).click();
   const form = page.getByRole("search", { name: "Search postings" });
   await form.getByLabel("What", { exact: true }).fill("EEG");
   await form.getByLabel("Alternative searches").fill("neural decoding\nbrain computer interface");

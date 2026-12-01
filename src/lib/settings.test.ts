@@ -33,7 +33,7 @@ describe("stored settings", () => {
   it("reads an empty table as the prototype's defaults", () => {
     expect(settingsFromRows([])).toEqual({
       ...DEFAULT_GENERATION_PROMPTS,
-      phdCvPageLimit: 1, phdLetterPageLimit: 2, searchInterests: "", scoreFilterMin: 65, answerLibrary: [], braveSearchKeyEnc: null, companyBoards: [], researchAfterApplying: true, contactRetentionDays: 0, startupPeopleRetentionDays: 0, draftRetentionDays: 14, researchAi: DEFAULT_RESEARCH_AI, discoveryBoards: DEFAULT_DISCOVERY_BOARDS, discoveryTitleRules: DEFAULT_TITLE_RULES, followupTemplates: DEFAULT_FOLLOWUP_TEMPLATES,
+      phdCvPageLimit: 1, phdLetterPageLimit: 2, searchInterests: "", scoreFilterMin: 65, answerLibrary: [], braveSearchKeyEnc: null, companyBoards: [], researchAfterApplying: true, contactRetentionDays: 0, startupPeopleRetentionDays: 0, draftRetentionDays: 14, researchAi: DEFAULT_RESEARCH_AI, discoveryBoards: DEFAULT_DISCOVERY_BOARDS, discoveryTitleRules: DEFAULT_TITLE_RULES, discoveryProfiles: [], followupTemplates: DEFAULT_FOLLOWUP_TEMPLATES,
       emailDraftMode: "AUTO",
       browserEnabled: false,
       browserAi: { source: "cli", provider: "codex", baseUrl: "", model: "", effort: "medium" },

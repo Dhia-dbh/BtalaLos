@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -84,6 +84,13 @@ function renderScreen(props: Partial<ComponentProps<typeof JobsScreen>> = {}) {
   return render(<JobsScreen {...screenProps} {...props} />, { wrapper: TooltipProvider });
 }
 
+/** The source search sits behind its toolbar button. */
+function renderWithForm(props: Partial<ComponentProps<typeof JobsScreen>> = {}) {
+  const rendered = renderScreen(props);
+  fireEvent.click(screen.getByRole("button", { name: "Search sources" }));
+  return rendered;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(clearScoresAndSearchCache).mockResolvedValue({ ok: true, data: null });
@@ -104,17 +111,17 @@ describe("the search form", () => {
   });
 
   it("starts from the search it's given, and says which source it searches", () => {
-    renderScreen();
+    renderWithForm();
     const form = screen.getByRole("search", { name: "Search postings" });
     expect(within(form).getByLabelText("What")).toHaveValue("product designer");
     expect(within(form).getByLabelText("Where")).toHaveValue("Hamburg");
     expect(within(form).getByLabelText("Country")).toHaveValue("de");
     expect(within(form).getByLabelText("Within")).toHaveValue("25");
-    expect(screen.getByText(/Search for a role, a skill or a company/)).toBeInTheDocument();
+    expect(screen.getByText(/Search the sources or ask the research agent/)).toBeInTheDocument();
   });
 
   it("runs the search, which is kept, and opens it (E14-10)", async () => {
-    renderScreen();
+    renderWithForm();
     await userEvent.selectOptions(screen.getByLabelText("Within"), "50");
     await userEvent.click(screen.getByLabelText("Remote only"));
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
@@ -124,7 +131,7 @@ describe("the search form", () => {
 
   it("shows what went wrong, with Try again when the source isn't answering", async () => {
     vi.mocked(runJobSearch).mockResolvedValue({ ok: true, data: { ok: false, problem: "unavailable", message: "JSearch isn't answering right now." } });
-    renderScreen();
+    renderWithForm();
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("JSearch isn't answering right now.");
     expect(router.push).not.toHaveBeenCalled();
@@ -137,7 +144,7 @@ describe("the search form", () => {
 
   it("toasts a failure of the action itself", async () => {
     vi.mocked(runJobSearch).mockResolvedValue({ ok: false, error: "Something went wrong on the server. Please try again." });
-    renderScreen();
+    renderWithForm();
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Something went wrong on the server. Please try again."));
   });
@@ -148,7 +155,7 @@ describe("the search form", () => {
   });
 
   it("asks for keywords and a country first", async () => {
-    renderScreen({ query: EMPTY_QUERY });
+    renderWithForm({ query: EMPTY_QUERY });
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(screen.getByText("JSearch needs keywords; enter a topic or deselect JSearch.")).toBeInTheDocument();
     expect(screen.getByText("Choose a country.")).toBeInTheDocument();
@@ -158,7 +165,7 @@ describe("the search form", () => {
   });
 
   it("says when the source doesn't cover the country", async () => {
-    renderScreen({ source: "ARBEITSAGENTUR" });
+    renderWithForm({ source: "ARBEITSAGENTUR" });
     await userEvent.selectOptions(screen.getByLabelText("Country"), "fr");
     expect(screen.getByText("Bundesagentur für Arbeit doesn't list jobs in France.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
@@ -166,13 +173,13 @@ describe("the search form", () => {
   });
 
   it("warns that Adzuna can only add 'remote' to the words", async () => {
-    renderScreen({ source: "ADZUNA" });
+    renderWithForm({ source: "ADZUNA" });
     await userEvent.click(screen.getByLabelText("Remote only"));
     expect(screen.getByText("Adzuna has no remote filter, so this adds “remote” to your search.")).toBeInTheDocument();
   });
 
   it("follows the URL's search on Back and forward", () => {
-    const { rerender } = renderScreen();
+    const { rerender } = renderWithForm();
     rerender(<JobsScreen {...screenProps} query={{ ...query, keywords: "nurse" }} />);
     expect(screen.getByLabelText("What")).toHaveValue("nurse");
   });
@@ -379,7 +386,7 @@ describe("the results", () => {
 describe("problems", () => {
   const failWith = async (problem: "key" | "quota", message: string) => {
     vi.mocked(runJobSearch).mockResolvedValue({ ok: true, data: { ok: false, problem, message } });
-    renderScreen({ search: stored([posting("a")]) });
+    renderWithForm({ search: stored([posting("a")]) });
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
     return screen.findByRole("alert");
   };
@@ -561,7 +568,7 @@ describe("clearing job scores and search cache", () => {
 });
 
 it("lets Freehire browse without keyword, place or country filters", async () => {
-  renderScreen({ source: "FREEHIRE", query: EMPTY_QUERY });
+  renderWithForm({ source: "FREEHIRE", query: EMPTY_QUERY });
   await userEvent.click(screen.getByRole("button", { name: "Search" }));
   expect(runJobSearch).toHaveBeenCalledWith({ query: { ...EMPTY_QUERY, alternatives: [], requireAllTerms: false } });
 });

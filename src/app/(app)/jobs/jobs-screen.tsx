@@ -20,8 +20,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import type { Country } from "@/lib/job-search/countries";
+import type { DiscoveryProfile } from "@/lib/research/types";
 import {
-  POSTED_WITHIN,
   searchHref,
   searchRunHref,
   viewHref,
@@ -47,6 +47,8 @@ export type JobsScreenProps = {
   interests?: string;
   /** The research agent's boards, by name (Settings → Job search). */
   discoveryBoards?: string[];
+  /** The research agent's saved search profiles. */
+  discoveryProfiles?: DiscoveryProfile[];
   /** The Bundesagentur für Arbeit is chosen, but its note isn't accepted yet: it isn't searched until then (#223). */
   arbeitsagenturNote?: boolean;
   /** Score opens a Claude chat, which scores through the connector (#221). */
@@ -75,7 +77,7 @@ export type JobsScreenProps = {
 
 const SETTINGS_HREF = "/settings?section=jobs";
 
-type Tool = "interests" | "agent" | "web";
+type Tool = "sources" | "interests" | "agent" | "web";
 
 /** Find jobs (E14-6, E14-7, E14-10): the search form and a kept search's postings, past searches, or the postings kept from them. */
 export function JobsScreen({
@@ -83,6 +85,7 @@ export function JobsScreen({
   availableSources,
   interests = "",
   discoveryBoards = [],
+  discoveryProfiles = [],
   arbeitsagenturNote = false,
   scoreInClaude = false,
   countries,
@@ -112,9 +115,21 @@ export function JobsScreen({
   const [tool, setTool] = useState<Tool | null>(null);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const toolPanelId = useId();
+  // Each search is kept and gets its own history entry, so Back returns to it without asking the source again.
+  const run = (next: SearchQuery) =>
+    startTransition(async () => {
+      const result = await runJobSearch({ query: next });
+      if (!result.ok) return void toast(result.error);
+      if (!result.data.ok) return void setFailed({ problem: result.data, query: next });
+      setFailed(null);
+      router.push(searchRunHref(result.data.id), { scroll: false });
+    });
+
+  // The source search sits in a panel like the other tools, so only one search form shows at a time.
   const tools: { id: Tool; label: string; icon: LucideIcon; panel: ReactNode }[] = [
+    ...(source ? [{ id: "sources" as const, label: "Search sources", icon: Search, panel: <SearchForm source={source} availableSources={availableSources ?? [source]} countries={countries} query={query} pending={pending} onSearch={run} /> }] : []),
     ...(source ? [{ id: "interests" as const, label: "Interests", icon: Target, panel: <SearchInterests initial={interests} /> }] : []),
-    { id: "agent", label: "Research agent", icon: Bot, panel: <AgentDiscovery boards={discoveryBoards} initialKeywords={query.keywords} initialCountry={query.country} /> },
+    { id: "agent", label: "Research agent", icon: Bot, panel: <AgentDiscovery boards={discoveryBoards} profiles={discoveryProfiles} initialKeywords={query.keywords} initialCountry={query.country} /> },
     { id: "web", label: "Web discovery", icon: Globe, panel: <WebDiscovery /> },
   ];
   const openTool = view === "search" ? tools.find((entry) => entry.id === tool) : undefined;
@@ -188,16 +203,6 @@ export function JobsScreen({
     );
   }
 
-  // Each search is kept and gets its own history entry, so Back returns to it without asking the source again.
-  const run = (next: SearchQuery) =>
-    startTransition(async () => {
-      const result = await runJobSearch({ query: next });
-      if (!result.ok) return void toast(result.error);
-      if (!result.data.ok) return void setFailed({ problem: result.data, query: next });
-      setFailed(null);
-      router.push(searchRunHref(result.data.id), { scroll: false });
-    });
-
   const acceptArbeitsagentur = async () => {
     const result = toastResult(await acceptArbeitsagenturNote({}));
     if (result.ok) {
@@ -211,7 +216,6 @@ export function JobsScreen({
     <>
       {header}
       {arbeitsagenturNote && <ArbeitsagenturNote accepted={false} onAccept={acceptArbeitsagentur} className="mx-page mb-5 max-w-[760px]" />}
-      <SearchForm source={source} availableSources={availableSources ?? [source]} countries={countries} query={query} pending={pending} onSearch={run} collapsible={Boolean(search) && !failed} />
       {/* Announces each new set of results; the list itself is replaced. */}
       <p role="status" className="sr-only">
         {pending ? "Searching…" : failed ? failed.problem.message : search ? `${search.postings.length} postings found.` : ""}
@@ -234,7 +238,7 @@ export function JobsScreen({
           <p className="px-page pb-16 text-sm text-muted">
             {missingSearch
               ? "That search is no longer kept. Search again, or open one from Past searches."
-              : "Search for a role, a skill or a company. Every search is kept with what it found, so you can come back to it without spending another search."}
+              : "Search the sources or ask the research agent, from the buttons above. Every search is kept with what it found, so you can come back to it without spending another search."}
           </p>
         )}
       </div>
@@ -249,7 +253,6 @@ function SearchForm({
   query,
   pending,
   onSearch,
-  collapsible,
 }: {
   source: SearchSource;
   availableSources: SearchSource[];
@@ -257,8 +260,6 @@ function SearchForm({
   query: SearchQuery;
   pending: boolean;
   onSearch: (query: SearchQuery) => void;
-  /** Results are showing: on phones the form folds to one line, so they're in view. */
-  collapsible: boolean;
 }) {
   const [form, setForm] = useState<SearchQuery>({ ...query, requireAllTerms: query.requireAllTerms ?? false });
   const [alternativeText, setAlternativeText] = useState((query.alternatives ?? []).join("\n"));
@@ -266,8 +267,6 @@ function SearchForm({
   // Sources, Remote only and the rarer options; open from the start when the search uses the rarer ones.
   const [options, setOptions] = useState(Boolean(query.alternatives?.length || query.requireAllTerms));
   const optionsId = useId();
-  // On phones, the form folded to one line until Edit.
-  const [editing, setEditing] = useState(false);
   // Back and forward change the URL's search; the form follows.
   const [shown, setShown] = useState(query);
   if (searchHref(query) !== searchHref(shown)) {
@@ -275,9 +274,7 @@ function SearchForm({
     setForm({ ...query, requireAllTerms: query.requireAllTerms ?? false });
     setAlternativeText((query.alternatives ?? []).join("\n"));
     setErrors({});
-    setEditing(false);
   }
-  const folded = collapsible && !editing;
 
   const set = (patch: Partial<SearchQuery>) => setForm((current) => ({ ...current, ...patch }));
   const selectedSources = form.sources ?? [source];
@@ -310,28 +307,10 @@ function SearchForm({
     radiusShown && `${form.radiusKm} km`,
     form.remoteOnly && "Remote",
   ].filter(Boolean);
-  const summary = [
-    form.place && `${form.place}${form.radiusKm ? `, ${form.radiusKm} km` : ""}`,
-    countries.find((country) => country.code === form.country)?.name,
-    POSTED_WITHIN.find((option) => option.value === form.postedWithin)?.label,
-    form.remoteOnly && "Remote only",
-    `${selectedSources.length} ${selectedSources.length === 1 ? "source" : "sources"}`,
-  ].filter(Boolean);
 
   return (
-    <form role="search" aria-label="Search postings" noValidate onSubmit={submit} className="mx-page mb-6 flex flex-col gap-4 rounded-panel border border-line-card bg-card p-4 sm:p-5">
-      {folded && (
-        <div className="flex items-center justify-between gap-3 sm:hidden">
-          <p className="min-w-0 text-sm">
-            <span className="font-semibold">{form.keywords || "Any role"}</span>
-            <span className="text-muted"> · {summary.join(" · ")}</span>
-          </p>
-          <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
-            Edit
-          </Button>
-        </div>
-      )}
-      <div className={cn("flex flex-col gap-4", folded && "max-sm:hidden")}>
+    <form role="search" aria-label="Search postings" noValidate onSubmit={submit} className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4">
         <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(10rem,2fr)_minmax(7rem,1.2fr)_minmax(8rem,1.1fr)_minmax(8rem,1fr)_auto_auto]">
           <SearchFields value={form} onChange={set} source={filterSource} allowAllCountries={selectedSources.every((source) => source === "FREEHIRE")} countries={countries} errors={errors} radius={false} />
           {/* Says what the options hold, so nothing set there is out of sight. */}

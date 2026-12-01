@@ -7,7 +7,7 @@ import { DEFAULT_GENERATION_PROMPTS } from "@/lib/generation-prompts";
 
 import { AiProvider, Creativity, DateFormat, PaperSize, Tone } from "@/generated/prisma/enums";
 import { companyBoardSchema, EMPTY_QUERY, JOB_SOURCES, JSEARCH_HOSTS, MAX_BOARDS, searchQuerySchema } from "@/lib/job-search/search";
-import { DEFAULT_DISCOVERY_BOARDS, DEFAULT_RESEARCH_AI, DEFAULT_TITLE_RULES, discoveryBoardSchema, researchAiSchema, titleRulesSchema } from "@/lib/research/types";
+import { DEFAULT_DISCOVERY_BOARDS, DEFAULT_RESEARCH_AI, DEFAULT_TITLE_RULES, discoveryBoardSchema, discoveryProfileSchema, researchAiSchema, titleRulesSchema } from "@/lib/research/types";
 import { startupsRefreshSchema } from "@/lib/startups/types";
 import { THINKING_EFFORTS } from "@/lib/ai/model-options";
 import { taskModelsSchema } from "@/lib/ai/task-models";
@@ -233,6 +233,8 @@ export const settingsSchema = z.object({
   discoveryBoards: json(z.array(discoveryBoardSchema).max(30)).catch(DEFAULT_DISCOVERY_BOARDS),
   /** Titles the agent's postings must and must not have. */
   discoveryTitleRules: json(titleRulesSchema).catch(DEFAULT_TITLE_RULES),
+  /** Saved search profiles for the research agent (Find jobs → Research agent). */
+  discoveryProfiles: json(z.array(discoveryProfileSchema).max(30)).catch([]),
   /** The LaTeX branch and letter each kind of application's follow-up letter starts from (Settings → LaTeX project). */
   followupTemplates: json(followupTemplatesSchema).catch(DEFAULT_FOLLOWUP_TEMPLATES),
   jsearchKeyEnc: z.string().nullable().catch(null),

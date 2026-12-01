@@ -34,6 +34,19 @@ export const DEFAULT_DISCOVERY_BOARDS: DiscoveryBoard[] = [
   { name: "Bayt", url: "https://www.bayt.com/en/international/jobs/{keywords}-jobs/" },
 ];
 
+/** A saved set of the research agent's search fields (Find jobs → Research agent), picked from a list. */
+export const discoveryProfileSchema = z.object({
+  id: z.string().min(1).max(100),
+  name: z.string().trim().min(1).max(80),
+  keywords: z.string().trim().min(1).max(200),
+  /** ISO codes in lower case; none for anywhere. */
+  countries: z.array(z.string().regex(/^[a-z]{2}$/)).max(10),
+  maxAgeDays: z.number().int().min(1).max(30),
+  /** Board names; ones no longer in Settings are skipped when the profile is picked. */
+  boards: z.array(z.string().min(1).max(100)).max(30),
+});
+export type DiscoveryProfile = z.infer<typeof discoveryProfileSchema>;
+
 /** Words a found posting's title must have one of (none: any title) and must not have. */
 export const titleRulesSchema = z.object({
   include: z.array(z.string().trim().min(1).max(60)).max(60),

@@ -16,7 +16,8 @@ import { scoreJobKey, scorePostingJob } from "@/lib/jobs/score-posting";
 import { removeSearch, runSearch, showMoreFor } from "@/lib/posting-searches";
 import { dismissPosting, openPosting, savePosting, storePosting, unmarkPosting } from "@/lib/postings";
 import { prisma } from "@/lib/prisma";
-import { saveSettings } from "@/lib/settings-data";
+import { discoveryProfileSchema } from "@/lib/research/types";
+import { loadSettings, saveSettings } from "@/lib/settings-data";
 
 // Find jobs (E14-6). Each search is kept with what it found (E14-10).
 // Postings come back from the screen as the search gave them, checked
@@ -140,6 +141,19 @@ export const scorePostings = action(z.object({ postings: z.array(foundPostingSch
 export const startDiscovery = action(discoveryInputSchema, async (input) => {
   const [unfinished] = await findUnfinishedJobs(DISCOVERY_JOB_KEY);
   return { jobId: unfinished?.id ?? (await startJob(discoverPostingsJob, input, { key: DISCOVERY_JOB_KEY })) };
+});
+
+/** Updates a research agent search profile, or adds it when the id is null; returns the profile's id. */
+export const saveDiscoveryProfile = action(discoveryProfileSchema.extend({ id: z.string().min(1).max(100).nullable() }), async (input, { toast }) => {
+  const { discoveryProfiles } = await loadSettings();
+  if (input.id && !discoveryProfiles.some((profile) => profile.id === input.id)) throw new ActionError("That search profile is gone. Save it as a new one.");
+  if (!input.id && discoveryProfiles.length >= 30) throw new ActionError("You have 30 search profiles. Update one instead.");
+  const profile = { ...input, id: input.id ?? crypto.randomUUID() };
+  await saveSettings({
+    discoveryProfiles: input.id ? discoveryProfiles.map((entry) => (entry.id === profile.id ? profile : entry)) : [...discoveryProfiles, profile],
+  });
+  toast(input.id ? "Profile updated." : "Profile saved.");
+  return { id: profile.id };
 });
 
 export const saveSearchInterests = action(z.object({ text: z.string().trim().max(6000) }), async ({ text }) => {

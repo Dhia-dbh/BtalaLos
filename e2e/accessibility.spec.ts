@@ -178,6 +178,7 @@ test("axe: open menus and dialogs", async ({ page }) => {
 
 test("axe: Find jobs with results, and its past searches (E14)", async ({ page }) => {
   await page.goto("/jobs");
+  await page.getByRole("button", { name: "Search sources" }).click();
   await page.getByRole("search", { name: "Search postings" }).getByRole("button", { name: "Search" }).click();
   await expect(page.getByRole("list", { name: "Postings" })).toBeVisible();
   await page.waitForLoadState("networkidle");
